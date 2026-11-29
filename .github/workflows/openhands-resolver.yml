@@ -15,5 +15,5 @@ permissions:
 jobs:
   resolve:
     if: github.event.label.name == 'openhands:ready'
-    uses: FaserF/repo-template/.github/workflows/reusable-openhands-resolver.yml@v1.0.26
+    uses: FaserF/repo-template/.github/workflows/reusable-openhands-resolver.yml@v1.0.27
     secrets: inherit
