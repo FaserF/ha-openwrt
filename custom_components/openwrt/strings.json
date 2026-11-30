@@ -234,7 +234,7 @@
         },
         "data_description": {
           "tracked_devices": "Leave this and the list below empty to track every device.",
-          "manual_tracked_devices": "MAC addresses of devices that aren't connected right now, so they are tracked once they are."
+          "manual_tracked_devices": "MAC addresses of devices that aren't connected right now. They get a tracker right away, which shows them away until they connect."
         }
       },
       "mqtt_presence": {
@@ -340,14 +340,14 @@
           "custom_firmware_repo": "The GitHub repository whose releases hold your own builds. Leave empty for official OpenWrt releases.",
           "asu_url": "The server that builds firmware images with your installed packages. Keep the default unless you run your own.",
           "target_override": "Only needed when the router reports a target the update check finds no images for. Leave empty otherwise.",
-          "skip_random_mac": "Skips devices that use a private (random) Wi-Fi address, which can change and leave old trackers behind. MQTT presence still reports them.",
+          "skip_random_mac": "Skips devices that use a private (random) Wi-Fi address, which can change and leave old trackers behind.",
           "mqtt_presence": "The router reports Wi-Fi joins and leaves over MQTT, and these replace the built-in device trackers. Needs Device Tracking, which is in the Packages Summary step.",
           "redeploy_user": "Asks for the root login, then recreates the homeassistant user and its permissions on the router.",
           "trust_stale_arp": "Counts devices whose ARP entry is STALE as home. Turn off to mark idle devices away sooner, at the risk of flickering.",
           "trust_bridge_fdb": "Uses the bridge's MAC table to see wired devices that only talk to other local devices. Turn off to rely on ARP alone.",
           "force_wireless_macs": "MAC addresses to treat as Wi-Fi clients, one per line. Use it for devices behind a separate access point, which the router sees as wired and would keep at home.",
           "gps_modem_port": "The modem's AT command port on the router. Needs stty and timeout on the router.",
-          "reverse_dns": "Looks up a name for devices without a DHCP hostname, through Home Assistant's DNS server.",
+          "reverse_dns": "Looks up a name for devices without a DHCP hostname, through the DNS resolver Home Assistant uses.",
           "use_hostname_as_name": "Names the router device after its hostname instead of its model, which tells routers of the same model apart."
         },
         "description": "Configure OpenWrt integration options."
@@ -461,7 +461,7 @@
         },
         "data_description": {
           "tracked_devices": "Leave this and the list below empty to track every device.",
-          "manual_tracked_devices": "MAC addresses of devices that aren't connected right now, so they are tracked once they are."
+          "manual_tracked_devices": "MAC addresses of devices that aren't connected right now. They get a tracker right away, which shows them away until they connect."
         }
       }
     },
