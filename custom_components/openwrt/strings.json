@@ -201,7 +201,7 @@
         "title": "Deployment Failed",
         "description": "The deployment of the MQTT presence scripts failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection and free space.",
         "data": {
-          "action": "Action"
+          "action": "Next Step"
         }
       }
     },
@@ -315,14 +315,14 @@
         "title": "Deployment Failed",
         "description": "The deployment of the MQTT presence scripts failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection and free space.",
         "data": {
-          "action": "Action"
+          "action": "Next Step"
         }
       },
       "options_remove_failed": {
         "title": "Removal Failed",
         "description": "The removal of the MQTT presence scripts from the router failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection.",
         "data": {
-          "action": "Action"
+          "action": "Next Step"
         }
       },
       "options_redeploy_user": {
