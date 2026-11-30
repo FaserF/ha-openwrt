@@ -7,7 +7,11 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import aiohttp
 import pytest
 
-from custom_components.openwrt.api.base import CONNECT_TIMEOUT, LOGIN_TIMEOUT
+from custom_components.openwrt.api.base import (
+    CONNECT_TIMEOUT,
+    LOGIN_TIMEOUT,
+    DiagnosticResult,
+)
 from custom_components.openwrt.api.luci_rpc import LuciRpcClient
 from custom_components.openwrt.api.ssh import SshClient
 from custom_components.openwrt.api.ubus import (
@@ -104,21 +108,38 @@ async def test_ubus_login_skipped_when_redirect_probe_cannot_connect() -> None:
     client.session.post.assert_not_called()
 
 
-async def test_slow_diagnostics_give_up_and_report_the_error(hass) -> None:
-    """Diagnostics that hang end with the plain error instead of a report."""
+@pytest.mark.parametrize("checks_before_hang", [0, 1])
+async def test_slow_diagnostics_keep_the_checks_done(hass, checks_before_hang) -> None:
+    """Diagnostics that hang report the checks done so far, if any."""
     flow = OpenWrtConfigFlow()
     flow.hass = hass
     client = MagicMock(disconnect=AsyncMock())
     client.connect = AsyncMock(side_effect=UbusConnectionError("unreachable"))
-    client.perform_diagnostics = AsyncMock(side_effect=asyncio.Event().wait)
+
+    async def hang(results):
+        results.extend(
+            [DiagnosticResult("Router Web Server", "FAIL", "refused")]
+            * checks_before_hang
+        )
+        await asyncio.Event().wait()
+
+    client.perform_diagnostics = hang
 
     with (
         patch(
             "custom_components.openwrt.config_flow.create_client", return_value=client
         ),
         patch("custom_components.openwrt.flows.auth.DIAGNOSTICS_TIMEOUT", 0),
+        patch(
+            "custom_components.openwrt.flows.auth.translation.async_get_translations",
+            AsyncMock(return_value={}),
+        ),
     ):
         error = await flow._test_connection({"host": HOST, "username": "root"})
 
     assert error == "cannot_connect"
-    assert flow._diagnostic_report is None
+    if checks_before_hang:
+        assert "Router Web Server" in flow._diagnostic_report
+        assert "remaining checks were skipped" in flow._diagnostic_report
+    else:
+        assert flow._diagnostic_report is None

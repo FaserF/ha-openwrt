@@ -17,6 +17,7 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.helpers import device_registry as dr
 
+from ..api.base import DiagnosticResult
 from ..api.luci_rpc import (
     LuciRpcAuthError,
     LuciRpcConnectionError,
@@ -384,10 +385,24 @@ class AuthFlowMixin:
             ):
                 with contextlib.suppress(Exception):
                     if client:
-                        # A router that stops answering after the login would
-                        # hold each check for minutes: report the error alone.
-                        async with asyncio.timeout(DIAGNOSTICS_TIMEOUT):
-                            results = await client.perform_diagnostics()
+                        results: list[DiagnosticResult] = []
+                        try:
+                            # A router that stops answering after the login
+                            # would hold each check for minutes.
+                            async with asyncio.timeout(DIAGNOSTICS_TIMEOUT):
+                                await client.perform_diagnostics(results)
+                        except TimeoutError:
+                            if results:
+                                results.append(
+                                    DiagnosticResult(
+                                        name="Diagnostics",
+                                        status="WARN",
+                                        message=(
+                                            "The router stopped answering, so the"
+                                            " remaining checks were skipped."
+                                        ),
+                                    )
+                                )
                         if results:
                             # Get translations for report
                             translations = await translation.async_get_translations(
