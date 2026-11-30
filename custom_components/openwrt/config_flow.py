@@ -26,7 +26,9 @@ from .const import (
     CONF_ENABLE_FIREWALL,
     CONF_ENABLE_LED,
     CONF_ENABLE_LOAD,
+    CONF_ENABLE_NLBWMON_SENSORS,
     CONF_ENABLE_SERVICES,
+    CONF_ENABLE_SNORT_SENSORS,
     CONF_ENABLE_SQM,
     CONF_ENABLE_VPN,
     CONF_MANUAL_TRACKED_DEVICES,
@@ -191,6 +193,8 @@ class OpenWrtConfigFlow(
             CONF_ENABLE_LED,
             CONF_ENABLE_SQM,
             CONF_ENABLE_LOAD,
+            CONF_ENABLE_NLBWMON_SENSORS,
+            CONF_ENABLE_SNORT_SENSORS,
         ]:
             if key in data:
                 options[key] = data.pop(key)

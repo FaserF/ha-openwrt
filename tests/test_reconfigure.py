@@ -142,3 +142,17 @@ async def test_ssh_secrets(flow, typed_password, expected) -> None:
 
     sent = test.call_args.args[0]
     assert {k: sent[k] for k in expected} == expected
+
+
+async def test_sensor_toggle_saved_over_options(flow) -> None:
+    """A sensor toggle changed in reconfigure wins over the one saved in Options."""
+    entry = flow._get_reconfigure_entry.return_value
+    entry.options = {**ENTRY_OPTIONS, "enable_nlbwmon_sensors": True}
+    await credentials_form(flow)
+    flow._data["enable_nlbwmon_sensors"] = False
+
+    await flow._create_entry()
+
+    saved = flow.async_update_reload_and_abort.call_args.kwargs
+    assert saved["options"]["enable_nlbwmon_sensors"] is False
+    assert "enable_nlbwmon_sensors" not in saved["data_updates"]
