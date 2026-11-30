@@ -65,6 +65,7 @@ from .helpers import (
 )
 from .options_mqtt import OptionsMqttFlowMixin
 from .options_packages import OptionsPackagesFlowMixin
+from .progress import ProgressFlowMixin
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -75,7 +76,9 @@ CONNECTION_TYPE_MAP = {
 }
 
 
-class OpenWrtOptionsFlow(OptionsPackagesFlowMixin, OptionsMqttFlowMixin, OptionsFlow):
+class OpenWrtOptionsFlow(
+    ProgressFlowMixin, OptionsPackagesFlowMixin, OptionsMqttFlowMixin, OptionsFlow
+):
     """Handle options flow for OpenWrt."""
 
     def __init__(self, config_entry: ConfigEntry) -> None:

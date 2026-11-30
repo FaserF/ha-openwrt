@@ -52,6 +52,7 @@ from .helpers import (
     selector,
     translation,
 )
+from .progress import NextStep
 
 
 def create_client(*args: Any, **kwargs: Any) -> Any:
@@ -389,7 +390,15 @@ class FeaturesFlowMixin:
             ),
         )
 
-    async def async_step_do_deploy_mqtt_presence(self) -> ConfigFlowResult:
+    async def async_step_do_deploy_mqtt_presence(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Deploy MQTT presence to the router while showing progress."""
+        return await self._async_progress(
+            "do_deploy_mqtt_presence", self._async_deploy_mqtt_presence, shield=True
+        )
+
+    async def _async_deploy_mqtt_presence(self) -> NextStep:
         """Perform the actual deployment."""
         from ..helpers.mqtt_presence import async_deploy_mqtt_presence
 
@@ -414,7 +423,7 @@ class FeaturesFlowMixin:
                 self.hass, client, mqtt_config, tracked_devices, consider_home
             )
             if success:
-                return await self._create_entry()
+                return self._create_entry
         except Exception as err:
             _LOGGER.exception("Deployment failed")
             error = str(err)
@@ -424,7 +433,7 @@ class FeaturesFlowMixin:
         # A retry creates the login again, so release it in case the user gives up.
         if managed:
             await async_release_broker_user(self.hass, self._data[CONF_MQTT_USERNAME])
-        return self.async_show_form(
+        return lambda: self.async_show_form(
             step_id="deploy_failed",
             description_placeholders={"error": error or "Unknown error"},
         )

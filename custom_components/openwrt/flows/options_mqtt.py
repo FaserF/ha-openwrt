@@ -38,6 +38,7 @@ from .helpers import (
     mqtt_presence_schema,
     should_redeploy_mqtt_presence,
 )
+from .progress import NextStep
 
 
 def create_client(*args: Any, **kwargs: Any) -> Any:
@@ -129,7 +130,17 @@ class OptionsMqttFlowMixin:
             ),
         )
 
-    async def async_step_options_do_deploy_mqtt_presence(self) -> ConfigFlowResult:
+    async def async_step_options_do_deploy_mqtt_presence(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Deploy MQTT presence to the router while showing progress."""
+        return await self._async_progress(
+            "options_do_deploy_mqtt_presence",
+            self._async_deploy_mqtt_presence,
+            shield=True,
+        )
+
+    async def _async_deploy_mqtt_presence(self) -> NextStep:
         """Perform the actual deployment in options flow."""
         from ..helpers.mqtt_presence import async_deploy_mqtt_presence
 
@@ -163,8 +174,8 @@ class OptionsMqttFlowMixin:
                 ):
                     await async_remove_broker_user(self.hass, old[CONF_MQTT_USERNAME])
                 if self._options.get(CONF_REDEPLOY_USER) and not self._root_credentials:
-                    return await self.async_step_options_redeploy_user()
-                return self.async_create_entry(title="", data=self._options)
+                    return self.async_step_options_redeploy_user
+                return lambda: self.async_create_entry(title="", data=self._options)
         except Exception as err:
             _LOGGER.exception("Deployment failed")
             error = str(err)
@@ -175,7 +186,7 @@ class OptionsMqttFlowMixin:
         # it if it was new.
         if current_opts.get(CONF_MQTT_MANAGED):
             await async_release_broker_user(self.hass, current_opts[CONF_MQTT_USERNAME])
-        return self.async_show_form(
+        return lambda: self.async_show_form(
             step_id="options_deploy_failed",
             description_placeholders={"error": error or "Unknown error"},
         )
@@ -199,7 +210,17 @@ class OptionsMqttFlowMixin:
             ),
         )
 
-    async def async_step_options_do_remove_mqtt_presence(self) -> ConfigFlowResult:
+    async def async_step_options_do_remove_mqtt_presence(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Remove MQTT presence from the router while showing progress."""
+        return await self._async_progress(
+            "options_do_remove_mqtt_presence",
+            self._async_remove_mqtt_presence,
+            shield=True,
+        )
+
+    async def _async_remove_mqtt_presence(self) -> NextStep:
         """Perform the actual MQTT presence removal in options flow."""
         from ..helpers.mqtt_presence import async_remove_mqtt_presence
 
@@ -214,20 +235,17 @@ class OptionsMqttFlowMixin:
             await client.connect()
             success, error = await async_remove_mqtt_presence(client)
             if success:
-                return self.async_create_entry(title="", data=self._options)
-
-            return self.async_show_form(
-                step_id="options_remove_failed",
-                description_placeholders={"error": error or "Unknown error"},
-            )
+                return lambda: self.async_create_entry(title="", data=self._options)
         except Exception as err:
             _LOGGER.exception("Failed to clean up MQTT presence on router")
-            return self.async_show_form(
-                step_id="options_remove_failed",
-                description_placeholders={"error": str(err)},
-            )
+            error = str(err)
         finally:
             await client.disconnect()
+
+        return lambda: self.async_show_form(
+            step_id="options_remove_failed",
+            description_placeholders={"error": error or "Unknown error"},
+        )
 
     async def async_step_options_remove_failed(
         self, user_input: dict[str, Any] | None = None

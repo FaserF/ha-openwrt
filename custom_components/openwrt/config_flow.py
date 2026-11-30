@@ -62,6 +62,7 @@ from .flows.helpers import (
     should_remove_mqtt_presence,
 )
 from .flows.options import OpenWrtOptionsFlow
+from .flows.progress import ProgressFlowMixin
 from .flows.provisioning import ProvisioningFlowMixin
 
 _LOGGER = logging.getLogger(__name__)
@@ -74,6 +75,7 @@ CONNECTION_TYPE_MAP = {
 
 
 class OpenWrtConfigFlow(
+    ProgressFlowMixin,
     DiscoveryFlowMixin,
     AuthFlowMixin,
     ProvisioningFlowMixin,
