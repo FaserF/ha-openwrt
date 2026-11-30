@@ -55,7 +55,9 @@ async def test_device_tracker_skips_when_mqtt_enabled(
         )
 
 
-async def test_config_flow_mqtt_steps(hass: HomeAssistant, mock_config_entry) -> None:
+async def test_config_flow_mqtt_steps(
+    hass: HomeAssistant, mock_config_entry, run_step
+) -> None:
     """Test the MQTT presence configuration steps in the config flow."""
     from custom_components.openwrt.config_flow import OpenWrtConfigFlow
 
@@ -102,7 +104,9 @@ async def test_config_flow_mqtt_steps(hass: HomeAssistant, mock_config_entry) ->
         with patch.object(
             flow, "async_create_entry", return_value=created_entry_result
         ) as mock_create_entry:
-            result = await flow.async_step_mqtt_zone({"mqtt_zone": "zone.work"})
+            result = await run_step(
+                flow, flow.async_step_mqtt_zone({"mqtt_zone": "zone.work"})
+            )
 
             assert mock_deploy.called
             assert mock_create_entry.called
@@ -114,7 +118,7 @@ async def test_config_flow_mqtt_steps(hass: HomeAssistant, mock_config_entry) ->
 
 
 async def test_options_flow_mqtt_redeploy(
-    hass: HomeAssistant, mock_config_entry
+    hass: HomeAssistant, mock_config_entry, run_step
 ) -> None:
     """Test the MQTT presence re-deployment in options flow."""
     from custom_components.openwrt.config_flow import OpenWrtOptionsFlow
@@ -175,14 +179,17 @@ async def test_options_flow_mqtt_redeploy(
         assert result["step_id"] == "options_select_devices"
 
         # Submit whitelist selection -> triggers deploy and finishes
-        result = await flow.async_step_options_select_devices(
-            {"tracked_devices": ["11:22:33:44:55:66"]}
+        result = await run_step(
+            flow,
+            flow.async_step_options_select_devices(
+                {"tracked_devices": ["11:22:33:44:55:66"]}
+            ),
         )
         assert mock_deploy.called
 
 
 async def test_options_flow_consider_home_change_triggers_redeploy(
-    hass: HomeAssistant, mock_config_entry
+    hass: HomeAssistant, mock_config_entry, run_step
 ) -> None:
     """Test that changing consider_home when MQTT is enabled auto-redeploys scripts to router."""
     from custom_components.openwrt.config_flow import OpenWrtOptionsFlow
@@ -238,8 +245,11 @@ async def test_options_flow_consider_home_change_triggers_redeploy(
         result = await flow.async_step_options_packages({"track_devices": True})
         assert result["step_id"] == "options_select_devices"
 
-        result = await flow.async_step_options_select_devices(
-            {"tracked_devices": ["11:22:33:44:55:66"]}
+        result = await run_step(
+            flow,
+            flow.async_step_options_select_devices(
+                {"tracked_devices": ["11:22:33:44:55:66"]}
+            ),
         )
         assert mock_deploy.called
         # Verify consider_home parameter passed to async_deploy_mqtt_presence was 300
@@ -247,7 +257,7 @@ async def test_options_flow_consider_home_change_triggers_redeploy(
 
 
 async def test_options_flow_mqtt_removal(
-    hass: HomeAssistant, mock_config_entry
+    hass: HomeAssistant, mock_config_entry, run_step
 ) -> None:
     """Test disabling MQTT presence defers removal to finalization."""
     from custom_components.openwrt.config_flow import OpenWrtOptionsFlow
@@ -291,13 +301,15 @@ async def test_options_flow_mqtt_removal(
         assert not mock_remove.called
 
         # 3. Finalize from packages step
-        result = await flow.async_step_options_packages({"track_devices": False})
+        result = await run_step(
+            flow, flow.async_step_options_packages({"track_devices": False})
+        )
         assert result["type"] in ("create_entry", "CREATE_ENTRY")
         assert mock_remove.called
 
 
 async def test_options_flow_mqtt_disable_in_substep(
-    hass: HomeAssistant, mock_config_entry
+    hass: HomeAssistant, mock_config_entry, run_step
 ) -> None:
     """Test disabling MQTT presence in options_mqtt_presence sub-step correctly removes presence."""
     from custom_components.openwrt.config_flow import OpenWrtOptionsFlow
@@ -345,13 +357,15 @@ async def test_options_flow_mqtt_disable_in_substep(
 
         # Finalize
         result = await flow.async_step_options_permissions({"acknowledge": True})
-        result = await flow.async_step_options_packages({"track_devices": False})
+        result = await run_step(
+            flow, flow.async_step_options_packages({"track_devices": False})
+        )
         assert result["type"] in ("create_entry", "CREATE_ENTRY")
         assert mock_remove.called
 
 
 async def test_options_flow_mqtt_removal_failure(
-    hass: HomeAssistant, mock_config_entry
+    hass: HomeAssistant, mock_config_entry, run_step
 ) -> None:
     """Test that failed removal stops entry creation and shows retry form."""
     from custom_components.openwrt.config_flow import OpenWrtOptionsFlow
@@ -386,7 +400,9 @@ async def test_options_flow_mqtt_removal_failure(
     ):
         result = await flow.async_step_init({CONF_MQTT_PRESENCE: False})
         result = await flow.async_step_options_permissions({"acknowledge": True})
-        result = await flow.async_step_options_packages({"track_devices": False})
+        result = await run_step(
+            flow, flow.async_step_options_packages({"track_devices": False})
+        )
 
         assert result["step_id"] == "options_remove_failed"
         assert mock_remove.called

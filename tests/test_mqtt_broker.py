@@ -254,7 +254,7 @@ async def test_setup_repairs_and_removal_deletes_managed_login() -> None:
         cleanup.assert_not_awaited()
 
 
-async def test_config_flow_creates_login_and_removes_it_on_failure(hass) -> None:
+async def test_config_flow_creates_login_and_removes_it_on_failure(hass, run_step) -> None:
     """The flow creates the login before deploying and drops it if that fails."""
     from custom_components.openwrt.api.base import OpenWrtPermissions
     from custom_components.openwrt.config_flow import OpenWrtConfigFlow
@@ -298,13 +298,13 @@ async def test_config_flow_creates_login_and_removes_it_on_failure(hass) -> None
         username = flow._data[CONF_MQTT_USERNAME]
         assert username.startswith("openwrt-kitchen-")
 
-        result = await flow.async_step_mqtt_zone({"mqtt_zone": "zone.home"})
+        result = await run_step(flow, flow.async_step_mqtt_zone({"mqtt_zone": "zone.home"}))
         assert result["step_id"] == "deploy_failed"
         ensure.assert_awaited_once()
         remove.assert_awaited_once_with(hass, username)
 
         with patch.object(flow, "_create_entry", AsyncMock(return_value="done")):
-            assert await flow.async_step_do_deploy_mqtt_presence() == "done"
+            assert await run_step(flow, flow.async_step_do_deploy_mqtt_presence()) == "done"
         assert ensure.await_count == 2
         assert remove.await_count == 1
 
@@ -324,7 +324,7 @@ def _options_flow(hass, options):
     return flow
 
 
-async def test_options_switch_to_manual_removes_managed_login(hass) -> None:
+async def test_options_switch_to_manual_removes_managed_login(hass, run_step) -> None:
     """Typing a login replaces the managed one, which is then deleted."""
     flow = _options_flow(hass, MANAGED_OPTIONS)
     flow._options = {
@@ -346,13 +346,13 @@ async def test_options_switch_to_manual_removes_managed_login(hass) -> None:
             AsyncMock(return_value=(True, None)),
         ),
     ):
-        result = await flow.async_step_options_do_deploy_mqtt_presence()
+        result = await run_step(flow, flow.async_step_options_do_deploy_mqtt_presence())
     assert result["type"] == "CREATE_ENTRY"
     ensure.assert_not_awaited()
     remove.assert_awaited_once_with(hass, USERNAME)
 
 
-async def test_options_redeploy_rotates_managed_password(hass) -> None:
+async def test_options_redeploy_rotates_managed_password(hass, run_step) -> None:
     """Re-deploy renews the password and deploys it; the login stays."""
     flow = _options_flow(hass, MANAGED_OPTIONS)
     flow._options = {**MANAGED_OPTIONS, CONF_REDEPLOY_MQTT: True}
@@ -381,7 +381,7 @@ async def test_options_redeploy_rotates_managed_password(hass) -> None:
             }
         )
         assert result["step_id"] == "options_mqtt_zone"
-        await flow.async_step_options_do_deploy_mqtt_presence()
+        await run_step(flow, flow.async_step_options_do_deploy_mqtt_presence())
     new_password = flow._options[CONF_MQTT_PASSWORD]
     assert new_password != PASSWORD
     ensure.assert_awaited_once_with(
@@ -391,7 +391,7 @@ async def test_options_redeploy_rotates_managed_password(hass) -> None:
     remove.assert_not_awaited()
 
 
-async def test_options_disable_revokes_login_before_router_cleanup(hass) -> None:
+async def test_options_disable_revokes_login_before_router_cleanup(hass, run_step) -> None:
     """Disabling deletes the login even when the router can't be cleaned."""
     flow = _options_flow(hass, MANAGED_OPTIONS)
     flow._options = {**MANAGED_OPTIONS, CONF_MQTT_PRESENCE: False}
@@ -407,12 +407,12 @@ async def test_options_disable_revokes_login_before_router_cleanup(hass) -> None
             AsyncMock(return_value=(False, "unreachable")),
         ),
     ):
-        result = await flow.async_step_options_do_remove_mqtt_presence()
+        result = await run_step(flow, flow.async_step_options_do_remove_mqtt_presence())
     assert result["step_id"] == "options_remove_failed"
     remove.assert_awaited_once_with(hass, USERNAME)
 
 
-async def test_options_tracking_off_revokes_managed_login(hass) -> None:
+async def test_options_tracking_off_revokes_managed_login(hass, run_step) -> None:
     """Turning Device Tracking off removes presence, managed login included."""
     flow = _options_flow(hass, {**MANAGED_OPTIONS, "track_devices": True})
     hass.data[DOMAIN]["e"] = {"coordinator": MagicMock(_device_history={})}
@@ -435,14 +435,16 @@ async def test_options_tracking_off_revokes_managed_login(hass) -> None:
     ):
         await flow.async_step_init({})
         await flow.async_step_options_permissions({"acknowledge": True})
-        result = await flow.async_step_options_packages({"track_devices": False})
+        result = await run_step(
+            flow, flow.async_step_options_packages({"track_devices": False})
+        )
     assert result["data"][CONF_MQTT_PRESENCE] is False
     revoke.assert_awaited_once_with(hass, USERNAME)
     cleanup.assert_awaited_once()
     ensure.assert_not_awaited()
 
 
-async def test_reconfigure_failed_deploy_keeps_the_entrys_login(hass) -> None:
+async def test_reconfigure_failed_deploy_keeps_the_entrys_login(hass, run_step) -> None:
     """A login a saved entry uses survives a failed deploy, with its password."""
     from custom_components.openwrt.config_flow import OpenWrtConfigFlow
 
@@ -473,7 +475,7 @@ async def test_reconfigure_failed_deploy_keeps_the_entrys_login(hass) -> None:
             AsyncMock(return_value=(False, "FAIL: broker")),
         ),
     ):
-        result = await flow.async_step_do_deploy_mqtt_presence()
+        result = await run_step(flow, flow.async_step_do_deploy_mqtt_presence())
     assert result["step_id"] == "deploy_failed"
     remove.assert_not_awaited()
     restore.assert_awaited_once_with(
@@ -481,7 +483,7 @@ async def test_reconfigure_failed_deploy_keeps_the_entrys_login(hass) -> None:
     )
 
 
-async def test_options_failed_deploy_releases_the_new_login(hass) -> None:
+async def test_options_failed_deploy_releases_the_new_login(hass, run_step) -> None:
     """A failed switch to a managed login deletes it; a failed renewal undoes it."""
     manual = {CONF_MQTT_PRESENCE: True, CONF_MQTT_MANAGED: False}
     renewed = {**MANAGED_OPTIONS, CONF_MQTT_PASSWORD: OLD_PASSWORD}
@@ -509,7 +511,9 @@ async def test_options_failed_deploy_releases_the_new_login(hass) -> None:
                 AsyncMock(return_value=(False, "FAIL: broker")),
             ),
         ):
-            result = await flow.async_step_options_do_deploy_mqtt_presence()
+            result = await run_step(
+                flow, flow.async_step_options_do_deploy_mqtt_presence()
+            )
         assert result["step_id"] == "options_deploy_failed"
         assert remove.await_count == int(removed)
         if not removed:

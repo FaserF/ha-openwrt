@@ -1,5 +1,6 @@
 """Pytest configuration and fixtures for the OpenWrt integration tests."""
 
+import asyncio
 import sys
 import types
 from collections.abc import Generator
@@ -229,6 +230,12 @@ class MockConfigFlow:
     def async_abort(self, *args, **kwargs):
         return {"type": "ABORT", "reason": kwargs.get("reason")}
 
+    def async_show_progress(self, *args, **kwargs):
+        return {"type": "SHOW_PROGRESS", **kwargs}
+
+    def async_show_progress_done(self, *, next_step_id):
+        return {"type": "SHOW_PROGRESS_DONE", "step_id": next_step_id}
+
 
 class MockOptionsFlow(MockConfigFlow):
     """Mock OptionsFlow."""
@@ -365,6 +372,30 @@ def hass() -> MagicMock:
     mock_hass.services.has_service = MagicMock(return_value=False)
     mock_hass.services.async_register = MagicMock()
     return mock_hass
+
+
+async def _run_step(flow: Any, step: Any) -> Any:
+    """Await a flow step and, like Home Assistant, follow it through progress."""
+
+    def create_task(coro: Any, *args: Any, **kwargs: Any) -> asyncio.Task:
+        return asyncio.get_running_loop().create_task(coro)
+
+    with patch.object(flow.hass, "async_create_task", side_effect=create_task):
+        result = await step
+        while isinstance(result, dict) and result["type"] in (
+            "SHOW_PROGRESS",
+            "SHOW_PROGRESS_DONE",
+        ):
+            if result["type"] == "SHOW_PROGRESS":
+                await asyncio.wait({result["progress_task"]})
+            result = await getattr(flow, f"async_step_{result['step_id']}")()
+    return result
+
+
+@pytest.fixture
+def run_step() -> Any:
+    """Return a helper that awaits a flow step through any progress it shows."""
+    return _run_step
 
 
 if sys.platform == "win32":
