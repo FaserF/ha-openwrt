@@ -33,6 +33,8 @@ DYNAMIC_OPTIONS = {
         CONNECTION_TYPE_SSH,
         "manual",
     },
+    # Discovered routers keep their own labels (async_step_select_device)
+    "device": {"manual"},
 }
 
 
@@ -113,6 +115,7 @@ def test_flows_offer_translated_selectors() -> None:
         "connection_type",
         "provision_mode",
         "dhcp_software",
+        "device",
     } <= OFFERED.keys()
 
 

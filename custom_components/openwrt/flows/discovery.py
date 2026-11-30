@@ -271,14 +271,15 @@ class DiscoveryFlowMixin:
             self._discovered_name = router.get("hostname")
             return await self.async_step_confirm_discovery()
 
-        device_options = {
-            r[
-                "host"
-            ]: f"{r.get('hostname', 'OpenWrt')} ({r['host']}) - {r['method'].upper()} [Available: {', '.join(r['capabilities'])}]"
+        # Routers keep their own labels; "manual" is translated
+        device_options = [
+            {
+                "value": r["host"],
+                "label": f"{r.get('hostname', 'OpenWrt')} ({r['host']}) - {r['method'].upper()} [Available: {', '.join(r['capabilities'])}]",
+            }
             for r in self._discovered_routers
-        }
-        # Add manual entry option
-        device_options["manual"] = "Enter details manually..."
+        ]
+        device_options.append({"value": "manual", "label": "manual"})
 
         return self.async_show_form(
             step_id="select_device",
@@ -286,10 +287,15 @@ class DiscoveryFlowMixin:
                 {
                     vol.Required(
                         "device", default=self._discovered_routers[0]["host"]
-                    ): vol.In(device_options),
+                    ): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=device_options,
+                            translation_key="device",
+                            mode=selector.SelectSelectorMode.LIST,
+                        ),
+                    ),
                 },
             ),
-            description_placeholders={"public_info": ""},
         )
 
     def _is_excluded(

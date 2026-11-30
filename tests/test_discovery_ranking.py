@@ -86,13 +86,15 @@ async def test_select_device_lists_best_router_first(hass, scan_order) -> None:
             flow, "_async_get_potential_hosts", AsyncMock(return_value=scan_order)
         ),
         patch.object(flow, "_async_probe_router", side_effect=probe),
+        patch("custom_components.openwrt.config_flow.selector") as mock_selector,
     ):
         result = await flow.async_step_user({"flow_type": "discovery"})
 
     assert result["step_id"] == "select_device"
     (key,) = result["data_schema"].schema
     assert key.default() == "192.0.2.4"
-    assert list(result["data_schema"].schema[key].container) == [
+    options = mock_selector.SelectSelectorConfig.call_args.kwargs["options"]
+    assert [option["value"] for option in options] == [
         "192.0.2.4",
         "192.0.2.9",
         "192.0.2.25",

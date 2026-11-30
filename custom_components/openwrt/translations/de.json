@@ -18,7 +18,7 @@
       },
       "select_device": {
         "title": "Wähle deinen Router",
-        "description": "Es wurden mehrere OpenWrt-Geräte gefunden. Bitte wähle das Gerät aus, das du konfigurieren möchtest:\n\n{public_info}",
+        "description": "Es wurden mehrere OpenWrt-Geräte gefunden. Bitte wähle das Gerät aus, das du konfigurieren möchtest:",
         "data": {
           "device": "Gerät auswählen (oder Details manuell eingeben)"
         }
@@ -364,6 +364,11 @@
         "luci_rpc": "LuCI RPC",
         "ssh": "SSH (nicht empfohlen)",
         "manual": "Manuell konfigurieren..."
+      }
+    },
+    "device": {
+      "options": {
+        "manual": "Details manuell eingeben..."
       }
     },
     "flow_type": {
