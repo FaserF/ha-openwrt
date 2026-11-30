@@ -189,13 +189,17 @@ class DiscoveryFlowMixin:
         with contextlib.suppress(Exception):
             from homeassistant.components import network
 
-            adapters = await network.async_get_adapters(self.hass)
-            for adapter in adapters:
-                for ipv4 in adapter.get("ipv4", []):
-                    local_ip = ipv4.get("address")
-                    if local_ip and (parts := local_ip.split(".")) and len(parts) == 4:
-                        potential_hosts.add(".".join([*parts[:-1], "1"]))
-                        potential_hosts.add(".".join([*parts[:-1], "254"]))
+            # Only the interfaces enabled in Settings > Network (by default the
+            # one with the default route), as core's discovery integrations do.
+            # That leaves out Docker and other container bridges.
+            for local_ip in await network.async_get_enabled_source_ips(self.hass):
+                if (
+                    local_ip.version == 4
+                    and not local_ip.is_loopback
+                    and not local_ip.is_link_local
+                ):
+                    prefix = str(local_ip).rsplit(".", 1)[0]
+                    potential_hosts.update({f"{prefix}.1", f"{prefix}.254"})
 
         # Other OpenWrt devices (e.g. access points) may only be known to an
         # already-configured router, through its DHCP leases or neighbours.
