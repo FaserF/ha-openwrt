@@ -390,7 +390,7 @@ class AuthFlowMixin:
                             # A router that stops answering after the login
                             # would hold each check for minutes.
                             async with asyncio.timeout(DIAGNOSTICS_TIMEOUT):
-                                await client.perform_diagnostics(results)
+                                results = await client.perform_diagnostics(results)
                         except TimeoutError:
                             if results:
                                 results.append(

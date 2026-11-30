@@ -36,8 +36,11 @@ async def test_diagnostics_without_login_do_not_contact_the_router(
     client.execute_command = AsyncMock()
     client._exec = AsyncMock()
 
-    results = await client.perform_diagnostics()
+    passed: list = []
+    results = await client.perform_diagnostics(passed)
 
+    # Checks land in the caller's list, which is what survives a timeout.
+    assert results is passed
     # LuCI also reports the missing session, which the repair step relies on.
     assert [r.name for r in results][1:] in ([], ["LuCI Session"])
     assert "refused" in results[0].message
