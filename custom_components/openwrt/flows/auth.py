@@ -12,6 +12,7 @@ from typing import Any
 import aiohttp
 import voluptuous as vol
 from homeassistant.config_entries import (
+    SOURCE_RECONFIGURE,
     ConfigFlowResult,
 )
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
@@ -102,7 +103,7 @@ class AuthFlowMixin:
     ) -> ConfigFlowResult:
         """Handle credentials step for ubus/LuCI RPC."""
         if user_input is not None:
-            self._data.update(user_input)
+            self._data.update(self._keep_stored_secrets(user_input))
 
             if not user_input.get(CONF_PORT):
                 if self._data.get(CONF_USE_SSL, False):
@@ -146,10 +147,7 @@ class AuthFlowMixin:
                 CONF_USERNAME,
                 default=self._data.get(CONF_USERNAME, DEFAULT_USERNAME),
             ): str,
-            vol.Required(
-                CONF_PASSWORD,
-                default=self._data.get(CONF_PASSWORD, ""),
-            ): str,
+            self._secret_field(vol.Required, CONF_PASSWORD): str,
             vol.Required(
                 CONF_USE_SSL,
                 default=self._data.get(CONF_USE_SSL, DEFAULT_USE_SSL),
@@ -192,7 +190,7 @@ class AuthFlowMixin:
     ) -> ConfigFlowResult:
         """Handle SSH connection step."""
         if user_input is not None:
-            self._data.update(user_input)
+            self._data.update(self._keep_stored_secrets(user_input))
 
             if not user_input.get(CONF_PORT):
                 self._data[CONF_PORT] = DEFAULT_PORT_SSH
@@ -218,14 +216,8 @@ class AuthFlowMixin:
                     CONF_USERNAME,
                     default=self._data.get(CONF_USERNAME, DEFAULT_USERNAME),
                 ): str,
-                vol.Optional(
-                    CONF_PASSWORD,
-                    default=self._data.get(CONF_PASSWORD, ""),
-                ): str,
-                vol.Optional(
-                    CONF_SSH_KEY,
-                    default=self._data.get(CONF_SSH_KEY, ""),
-                ): str,
+                self._secret_field(vol.Optional, CONF_PASSWORD): str,
+                self._secret_field(vol.Optional, CONF_SSH_KEY): str,
                 vol.Optional(
                     CONF_DHCP_SOFTWARE,
                     default=self._data.get(CONF_DHCP_SOFTWARE, "auto"),
@@ -258,6 +250,41 @@ class AuthFlowMixin:
         if self._data.get(CONF_USERNAME) == "root":
             return await self.async_step_provision_user()
         return await self.async_step_permissions()
+
+    def _secret_field(
+        self, marker: type[vol.Required | vol.Optional], key: str
+    ) -> vol.Marker:
+        """Return the schema key of a password or SSH key field.
+
+        Reconfigure leaves it empty: the stored value must not reach the
+        browser, where an admin could reveal it. Empty keeps the stored value
+        (see _keep_stored_secrets).
+        """
+        if self.source == SOURCE_RECONFIGURE:
+            return vol.Optional(key)
+        return marker(key, default=self._data.get(key, ""))
+
+    def _keep_stored_secrets(self, user_input: dict[str, Any]) -> dict[str, Any]:
+        """In reconfigure, fill the secret fields left empty from the entry."""
+        if self.source != SOURCE_RECONFIGURE:
+            return user_input
+        stored = self._get_reconfigure_entry().data
+        if (
+            user_input.get(CONF_PASSWORD)
+            and not user_input.get(CONF_SSH_KEY)
+            and stored.get(CONF_SSH_KEY)
+        ):
+            # The SSH client logs in with a stored key and ignores the
+            # password, so a new password alone replaces the key
+            return {**user_input, CONF_SSH_KEY: ""}
+        return {
+            **user_input,
+            **{
+                key: stored[key]
+                for key in (CONF_PASSWORD, CONF_SSH_KEY)
+                if not user_input.get(key) and key in stored
+            },
+        }
 
     async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
         """Handle re-authentication."""
@@ -351,17 +378,22 @@ class AuthFlowMixin:
         return data
 
     async def _async_abort_if_other_router(self) -> None:
-        """Abort the reauthentication if another router answers at the host.
+        """Abort a reauth or reconfigure if another router answers at the host.
 
         The unique ID is the MAC address the connection test reads. Entries set
         up when no MAC could be read have the host as unique ID until the
         coordinator reads one, and some routers report no MAC: those cannot be
         compared, so they pass instead of being locked out.
         """
+        if self.source == SOURCE_RECONFIGURE:
+            entry, reason = self._get_reconfigure_entry(), "wrong_router"
+        else:
+            # Its message points to Reconfigure to change the address
+            entry, reason = self._get_reauth_entry(), "unique_id_mismatch"
         mac = self._device_info.get("mac_address")
-        if mac and _MAC_UNIQUE_ID.fullmatch(self._get_reauth_entry().unique_id or ""):
+        if mac and _MAC_UNIQUE_ID.fullmatch(entry.unique_id or ""):
             await self.async_set_unique_id(dr.format_mac(mac))
-            self._abort_if_unique_id_mismatch()
+            self._abort_if_unique_id_mismatch(reason=reason)
 
     async def _test_connection(self, data: dict[str, Any]) -> str | None:
         """Test connection to the device. Returns error key or None on success."""
@@ -558,7 +590,10 @@ class AuthFlowMixin:
                         "luci - openwrt",
                         "<title>luci",
                         "ubus rpc",
-                        "cgi-bin/luci",
+                        # Not "cgi-bin/luci": error pages often repeat the path
+                        # ("Cannot GET /cgi-bin/luci/"). LuCI pages link to
+                        # their assets, including the 403 login page.
+                        "luci-static/",
                     ]
                     if any(p in text.lower() for p in patterns) or "uhttpd" in server:
                         return True
@@ -568,7 +603,9 @@ class AuthFlowMixin:
         with contextlib.suppress(Exception):
             async with asyncio.timeout(2):
                 async with session.get(asset_url) as resp:
-                    if resp.status == 200:
+                    # A catch-all web server answers 200 for any path, so check
+                    # that this is LuCI's script: it names its classes "LuCI.*"
+                    if resp.status == 200 and "LuCI." in await resp.text():
                         return True
 
         return False

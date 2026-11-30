@@ -27,10 +27,12 @@ from homeassistant.exceptions import (
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 
-from .api.luci_rpc import LuciRpcAuthError, LuciRpcError
-from .api.ssh import SshAuthError, SshError
-from .api.ubus import UbusAuthError, UbusError
+from .api import AUTH_ERRORS
+from .api.luci_rpc import LuciRpcError
+from .api.ssh import SshError
+from .api.ubus import UbusError
 from .const import (
     CONF_MQTT_MANAGED,
     CONF_MQTT_PASSWORD,
@@ -61,6 +63,11 @@ type OpenWrtConfigEntry = ConfigEntry
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     """Set up integration."""
+    # Older versions raised their own repair on a failed login, which stayed
+    # after the login worked again. Home Assistant's reauthentication replaces it.
+    for domain, issue_id in list(ir.async_get(hass).issues):
+        if domain == DOMAIN and issue_id.startswith("auth_failed_"):
+            ir.async_delete_issue(hass, DOMAIN, issue_id)
     return True
 
 
@@ -294,7 +301,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     try:
         try:
             await client.connect()
-        except (UbusAuthError, LuciRpcAuthError, SshAuthError) as err:
+        except AUTH_ERRORS as err:
             msg = f"Authentication failed: {err}"
             raise ConfigEntryAuthFailed(msg) from err
         except (UbusError, LuciRpcError, SshError) as err:
@@ -335,8 +342,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
         if not hass.services.has_service(DOMAIN, SERVICE_REBOOT):
             register_services(hass)
-
-        entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
         return True
     except Exception:
@@ -426,11 +431,3 @@ async def async_remove_config_entry_device(
             return False
 
     return True
-
-
-async def _async_update_listener(
-    hass: HomeAssistant,
-    entry: OpenWrtConfigEntry,
-) -> None:
-    """Handle options update."""
-    await hass.config_entries.async_reload(entry.entry_id)

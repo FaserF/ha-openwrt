@@ -309,3 +309,23 @@ async def test_reboot_skips_an_expired_poll_timeout(hass) -> None:
     coordinator.async_set_rebooting()
 
     assert coordinator.in_reboot_installation
+
+
+@pytest.mark.parametrize("failing", ["connect", "get_all_data"])
+async def test_coordinator_auth_failure_starts_reauth(hass, failing) -> None:
+    """A rejected login raises ConfigEntryAuthFailed instead of backing off."""
+    from homeassistant.exceptions import ConfigEntryAuthFailed
+
+    from custom_components.openwrt.api.ubus import UbusAuthError
+
+    mock_client = MagicMock()
+    mock_client.connected = failing != "connect"
+    mock_client.connect = AsyncMock()
+    mock_client.get_all_data = AsyncMock()
+    getattr(mock_client, failing).side_effect = UbusAuthError("denied")
+    entry = MagicMock(options={"update_interval": 30}, data={"host": "192.0.2.1"})
+
+    coordinator = OpenWrtDataCoordinator(hass, entry, mock_client)
+    with pytest.raises(ConfigEntryAuthFailed):
+        await coordinator._async_update_data()
+    assert coordinator._current_backoff_interval == 30
