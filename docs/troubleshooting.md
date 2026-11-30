@@ -14,7 +14,7 @@ The password of the provisioned `homeassistant` account is generated during setu
 
 1. Start the re-authentication in one of these ways:
    - Open **Settings > Devices & services > OpenWrt** and select **Reconfigure** on the router's card under **Needs attention**. The **Reconfigure** item in a router's ⋮ menu opens the connection settings instead.
-   - Open the repair under **Settings** (**Authentication expired for …** after Home Assistant restarts or reloads the integration, **Authentication failed for …** while it is running) and follow it.
+   - Open the **Authentication expired for …** repair under **Settings** and follow it.
 2. Choose **Reset the homeassistant account with root credentials** and enter the router's root username and password.
 3. Home Assistant recreates the account with a new password and fresh permissions, shows the new password once, saves it and reloads the integration. The root password is not stored.
 

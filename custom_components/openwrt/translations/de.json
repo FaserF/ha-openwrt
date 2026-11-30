@@ -43,6 +43,9 @@
           "ubus_path": "Ubus Pfad (z.B. /ubus)",
           "dhcp_software": "DHCP Software",
           "skip_random_mac": "Geräte mit zufälligen MAC-Adressen ignorieren"
+        },
+        "data_description": {
+          "password": "Beim Neukonfigurieren leer lassen, um das aktuelle Passwort zu behalten."
         }
       },
       "ssh": {
@@ -55,6 +58,10 @@
           "port": "Port",
           "dhcp_software": "DHCP Software",
           "skip_random_mac": "Geräte mit zufälligen MAC-Adressen ignorieren"
+        },
+        "data_description": {
+          "password": "Beim Neukonfigurieren leer lassen, um das aktuelle Passwort zu behalten.",
+          "ssh_key": "Beim Neukonfigurieren leer lassen, um den aktuellen Schlüssel zu behalten. Ein neues Passwort ohne Schlüssel entfernt den Schlüssel."
         }
       },
       "reauth_method": {
@@ -243,7 +250,8 @@
       "reconfigure_successful": "Die Neukonfiguration war erfolgreich.",
       "unique_id_mismatch": "Der Router unter dieser Adresse ist nicht der, mit dem dieser Eintrag eingerichtet wurde. Wenn der Router eine neue Adresse hat, ändere sie über **Neu konfigurieren**.",
       "no_host": "Das entdeckte Gerät hat keine gültige Host-Adresse.",
-      "not_openwrt": "Das entdeckte Gerät scheint kein OpenWrt-Router zu sein."
+      "not_openwrt": "Das entdeckte Gerät scheint kein OpenWrt-Router zu sein.",
+      "wrong_router": "Der Router unter dieser Adresse ist nicht der, mit dem dieser Eintrag eingerichtet wurde. Um diesen Router hinzuzufügen, richte ihn als neuen Eintrag ein."
     }
   },
   "options": {
@@ -945,10 +953,6 @@
     }
   },
   "issues": {
-    "auth_failed": {
-      "title": "Authentifizierung für {host} fehlgeschlagen",
-      "description": "Die OpenWrt-Integration konnte sich nicht bei {host} authentifizieren. Die Zugangsdaten wurden möglicherweise geändert.\n\nBitte aktualisiere die Zugangsdaten, um die Verbindung wiederherzustellen."
-    },
     "wan_down": {
       "title": "WAN-Verbindung auf {host} ist unterbrochen",
       "description": "Der OpenWrt-Router {host} meldet, dass die Haupt-WAN-Schnittstelle aktuell unterbrochen ist. Die Internetverbindung könnte beeinträchtigt sein."

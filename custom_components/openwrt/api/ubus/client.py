@@ -30,6 +30,7 @@ from .wireless import UbusWirelessMixin
 _LOGGER = logging.getLogger(__name__)
 UBUS_JSONRPC_VERSION = "2.0"
 UBUS_ID_AUTH = 1
+UBUS_STATUS_PERMISSION_DENIED = 6
 UBUS_ID_CALL = 2
 
 
@@ -513,12 +514,17 @@ class UbusClient(
             raise UbusError(msg) from err
 
         result = data.get("result")
-        if (
-            result is None
-            or (isinstance(result, list) and not result)
-            or (isinstance(result, list) and result[0] != 0)
-        ):
-            _LOGGER.error("Ubus auth failed: %s", data)
+        if not (isinstance(result, list) and result and result[0] == 0):
+            _LOGGER.error("Ubus login failed: %s", data)
+            # rpcd answers a wrong login with "permission denied". Anything
+            # else, like "access denied" while rpcd restarts, is no reason to
+            # ask for a new password.
+            if not (
+                isinstance(result, list)
+                and result[:1] == [UBUS_STATUS_PERMISSION_DENIED]
+            ):
+                msg = f"Login to {self.host} failed: {data}"
+                raise UbusError(msg)
             msg = f"Authentication failed for {self.username}@{self.host}. Check credentials."
             raise UbusAuthError(
                 msg,

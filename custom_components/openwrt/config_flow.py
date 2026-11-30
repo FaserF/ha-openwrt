@@ -7,6 +7,7 @@ import logging
 from typing import Any
 
 from homeassistant.config_entries import (
+    SOURCE_RECONFIGURE,
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
@@ -25,7 +26,9 @@ from .const import (
     CONF_ENABLE_FIREWALL,
     CONF_ENABLE_LED,
     CONF_ENABLE_LOAD,
+    CONF_ENABLE_NLBWMON_SENSORS,
     CONF_ENABLE_SERVICES,
+    CONF_ENABLE_SNORT_SENSORS,
     CONF_ENABLE_SQM,
     CONF_ENABLE_VPN,
     CONF_MANUAL_TRACKED_DEVICES,
@@ -122,6 +125,9 @@ class OpenWrtConfigFlow(
 
     async def _async_set_unique_id_and_check(self) -> None:
         """Set unique ID and check for existing config flow or entry."""
+        if self.source == SOURCE_RECONFIGURE:
+            await self._async_abort_if_other_router()
+            return
         mac = self._device_info.get("mac_address")
         host = self._data[CONF_HOST]
         unique_id = dr.format_mac(mac) if mac else host
@@ -152,8 +158,7 @@ class OpenWrtConfigFlow(
 
         # Set unique ID and abort if already configured
         await self.async_set_unique_id(unique_id)
-        if getattr(self, "context", {}).get("source") != "reconfigure":
-            self._abort_if_unique_id_configured()
+        self._abort_if_unique_id_configured()
 
     async def _create_entry(self) -> ConfigFlowResult:
         """Create the config entry."""
@@ -190,6 +195,8 @@ class OpenWrtConfigFlow(
             CONF_ENABLE_LED,
             CONF_ENABLE_SQM,
             CONF_ENABLE_LOAD,
+            CONF_ENABLE_NLBWMON_SENSORS,
+            CONF_ENABLE_SNORT_SENSORS,
         ]:
             if key in data:
                 options[key] = data.pop(key)
@@ -197,16 +204,17 @@ class OpenWrtConfigFlow(
         if CONF_TARGET_OVERRIDE in data:
             options[CONF_TARGET_OVERRIDE] = data.pop(CONF_TARGET_OVERRIDE)
 
-        title = hostname if hostname else host
-
-        if getattr(self, "context", {}).get("source") == "reconfigure":
+        if self.source == SOURCE_RECONFIGURE:
             entry = self._get_reconfigure_entry()
-            self.hass.config_entries.async_update_entry(
-                entry, title=title, data=data, options=options
+            # self._data holds the options too: keep them out of the data, and
+            # keep the options these steps do not ask about
+            return self.async_update_reload_and_abort(
+                entry,
+                data_updates={k: v for k, v in data.items() if k not in entry.options},
+                options={**entry.options, **options},
             )
-            await self.hass.config_entries.async_reload(entry.entry_id)
-            return self.async_abort(reason="reconfigure_successful")
 
+        title = hostname if hostname else host
         return self.async_create_entry(title=title, data=data, options=options)
 
 

@@ -43,6 +43,9 @@
           "ubus_path": "Ubus Path (e.g. /ubus)",
           "dhcp_software": "DHCP Software",
           "skip_random_mac": "Ignore devices with randomized MAC addresses"
+        },
+        "data_description": {
+          "password": "When reconfiguring, leave empty to keep the current password."
         }
       },
       "ssh": {
@@ -55,6 +58,10 @@
           "port": "Port",
           "dhcp_software": "DHCP Software",
           "skip_random_mac": "Ignore devices with randomized MAC addresses"
+        },
+        "data_description": {
+          "password": "When reconfiguring, leave empty to keep the current password.",
+          "ssh_key": "When reconfiguring, leave empty to keep the current key. A new password without a key removes the key."
         }
       },
       "reauth_method": {
@@ -243,7 +250,8 @@
       "reconfigure_successful": "Reconfiguration was successful.",
       "unique_id_mismatch": "The router at this address is not the one this entry was set up with. If the router got a new address, change it with **Reconfigure**.",
       "no_host": "Discovered device has no valid host address.",
-      "not_openwrt": "Discovered device does not appear to be an OpenWrt router."
+      "not_openwrt": "Discovered device does not appear to be an OpenWrt router.",
+      "wrong_router": "The router at this address is not the one this entry was set up with. To add that router, set it up as a new entry."
     }
   },
   "options": {
@@ -945,10 +953,6 @@
     }
   },
   "issues": {
-    "auth_failed": {
-      "title": "Authentication failed for {host}",
-      "description": "The OpenWrt integration could not authenticate with {host}. The credentials might have been changed.\n\nPlease update the credentials to restore the connection."
-    },
     "wan_down": {
       "title": "WAN connection is down on {host}",
       "description": "The OpenWrt router {host} reports that the main WAN interface is currently down. Internet connectivity might be affected."

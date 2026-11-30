@@ -8,7 +8,7 @@ import voluptuous as vol
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlowResult,
-    OptionsFlow,
+    OptionsFlowWithReload,
 )
 
 from ..const import (
@@ -75,7 +75,9 @@ CONNECTION_TYPE_MAP = {
 }
 
 
-class OpenWrtOptionsFlow(OptionsPackagesFlowMixin, OptionsMqttFlowMixin, OptionsFlow):
+class OpenWrtOptionsFlow(
+    OptionsPackagesFlowMixin, OptionsMqttFlowMixin, OptionsFlowWithReload
+):
     """Handle options flow for OpenWrt."""
 
     def __init__(self, config_entry: ConfigEntry) -> None:

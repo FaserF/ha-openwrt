@@ -495,3 +495,21 @@ async def test_failed_mwan_query_keeps_the_previous_status() -> None:
     assert not replies
     assert data.mwan_status is previous
     assert data.mwan_status[0].status == "online"
+
+
+async def test_rejected_login_is_raised() -> None:
+    """A rejected login is raised instead of keeping the previous data."""
+    from custom_components.openwrt.api.ubus import UbusAuthError
+
+    client = UbusClient(
+        MagicMock(), MagicMock(), host="192.0.2.1", username="u", password="p"
+    )
+    _mock_fetchers(client)
+    object.__setattr__(
+        client, "get_system_resources", AsyncMock(side_effect=UbusAuthError("no"))
+    )
+    client.coordinator = MagicMock()
+    client.coordinator.data = OpenWrtData()
+
+    with pytest.raises(UbusAuthError):
+        await client.get_all_data()
