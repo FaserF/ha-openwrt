@@ -1,11 +1,13 @@
 """A router that cannot be reached gets a quick answer, not a round of retries."""
 
 import asyncio
+import contextlib
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import aiohttp
 import pytest
 
+from custom_components.openwrt.api.base import CONNECT_TIMEOUT, LOGIN_TIMEOUT
 from custom_components.openwrt.api.luci_rpc import LuciRpcClient
 from custom_components.openwrt.api.ssh import SshClient
 from custom_components.openwrt.api.ubus import (
@@ -39,6 +41,54 @@ async def test_diagnostics_without_login_do_not_contact_the_router(
     client.session.get.assert_not_called()
     client.execute_command.assert_not_awaited()
     client._exec.assert_not_awaited()
+
+
+@pytest.mark.parametrize("client_class", [UbusClient, LuciRpcClient, SshClient])
+async def test_diagnostics_after_login_check_the_router(client_class) -> None:
+    """With a working login, the diagnostics go on to query the router."""
+    client = client_class(
+        MagicMock(), MagicMock(), host=HOST, username="root", password="p"
+    )
+    client._connected = True
+    client.execute_command = AsyncMock(side_effect=OSError("no answer"))
+    client._exec = AsyncMock(side_effect=OSError("no answer"))
+
+    with contextlib.suppress(Exception):
+        await client.perform_diagnostics()
+
+    assert (
+        client.session.post.called
+        or client.execute_command.await_count
+        or client._exec.await_count
+    )
+
+
+@pytest.mark.parametrize("client_class", [UbusClient, LuciRpcClient])
+async def test_http_login_has_a_connect_limit(client_class) -> None:
+    """The login stops waiting for an unreachable router after CONNECT_TIMEOUT."""
+    client = client_class(
+        MagicMock(), MagicMock(), host=HOST, username="u", password="p"
+    )
+    client.session.post = MagicMock(side_effect=TimeoutError)
+
+    with pytest.raises(Exception):  # noqa: B017, PT011
+        await client.connect()
+
+    assert client.session.post.call_args.kwargs["timeout"] is LOGIN_TIMEOUT
+    assert LOGIN_TIMEOUT.sock_connect == CONNECT_TIMEOUT
+
+
+async def test_ssh_tcp_connect_has_its_own_limit(no_ssh_socket) -> None:
+    """The TCP connect gets CONNECT_TIMEOUT, the key exchange keeps 10 s."""
+    client = SshClient(MagicMock(), MagicMock(), host=HOST, username="u", password="p")
+
+    with patch("paramiko.SSHClient") as ssh:
+        await client.connect()
+
+    no_ssh_socket.assert_called_once_with((HOST, client.port), CONNECT_TIMEOUT)
+    kwargs = ssh.return_value.connect.call_args.kwargs
+    assert kwargs["sock"] is no_ssh_socket.return_value
+    assert kwargs["timeout"] == 10
 
 
 async def test_ubus_login_skipped_when_redirect_probe_cannot_connect() -> None:
