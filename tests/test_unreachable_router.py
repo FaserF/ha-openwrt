@@ -111,19 +111,25 @@ async def test_ubus_login_skipped_when_redirect_probe_cannot_connect() -> None:
     client.session.post.assert_not_called()
 
 
-@pytest.mark.parametrize("checks_before_hang", [0, 1])
-async def test_slow_diagnostics_keep_the_checks_done(hass, checks_before_hang) -> None:
-    """Diagnostics that hang report the checks done so far, if any."""
+@pytest.mark.parametrize(
+    ("done_before_hang", "reported"),
+    [
+        ([], False),
+        ([DiagnosticResult("LuCI Session", "PASS", "ok")], False),
+        ([DiagnosticResult("Router Web Server", "FAIL", "refused")], True),
+    ],
+)
+async def test_slow_diagnostics_keep_the_problems_found(
+    hass, done_before_hang, reported
+) -> None:
+    """Diagnostics that hang report the checks done so far if one found a problem."""
     flow = OpenWrtConfigFlow()
     flow.hass = hass
     client = MagicMock(disconnect=AsyncMock())
     client.connect = AsyncMock(side_effect=UbusConnectionError("unreachable"))
 
     async def hang(results):
-        results.extend(
-            [DiagnosticResult("Router Web Server", "FAIL", "refused")]
-            * checks_before_hang
-        )
+        results.extend(done_before_hang)
         await asyncio.Event().wait()
 
     client.perform_diagnostics = hang
@@ -141,7 +147,7 @@ async def test_slow_diagnostics_keep_the_checks_done(hass, checks_before_hang) -
         error = await flow._test_connection({"host": HOST, "username": "root"})
 
     assert error == "cannot_connect"
-    if checks_before_hang:
+    if reported:
         assert "Router Web Server" in flow._diagnostic_report
         assert "remaining checks were skipped" in flow._diagnostic_report
     else:

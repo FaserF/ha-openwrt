@@ -392,7 +392,11 @@ class AuthFlowMixin:
                             async with asyncio.timeout(DIAGNOSTICS_TIMEOUT):
                                 results = await client.perform_diagnostics(results)
                         except TimeoutError:
-                            if results:
+                            # Passed checks alone tell no more than the error,
+                            # and would offer a repair nothing asked for.
+                            if all(r.status == "PASS" for r in results):
+                                results = []
+                            else:
                                 results.append(
                                     DiagnosticResult(
                                         name="Diagnostics",
