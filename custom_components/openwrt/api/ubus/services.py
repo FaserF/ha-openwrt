@@ -145,9 +145,11 @@ class UbusServicesMixin(UbusServicesPackagesMixin):
                 )
         return leds
 
-    async def perform_diagnostics(self) -> list[DiagnosticResult]:
+    async def perform_diagnostics(
+        self, results: list[DiagnosticResult] | None = None
+    ) -> list[DiagnosticResult]:
         """Perform ubus-specific diagnostic checks."""
-        results: list[DiagnosticResult] = []
+        results = [] if results is None else results
 
         # Check connection error
         if self._last_connect_error:

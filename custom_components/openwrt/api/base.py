@@ -581,8 +581,14 @@ class OpenWrtClient(
         raise NotImplementedError
 
     @abc.abstractmethod
-    async def perform_diagnostics(self) -> list[DiagnosticResult]:
-        """Perform a suite of diagnostic checks to identify configuration issues."""
+    async def perform_diagnostics(
+        self, results: list[DiagnosticResult] | None = None
+    ) -> list[DiagnosticResult]:
+        """Perform a suite of diagnostic checks to identify configuration issues.
+
+        Each finished check is appended to ``results``, so a caller that stops
+        waiting keeps the checks done so far.
+        """
         raise NotImplementedError
 
     async def get_adblock_status(self) -> AdBlockStatus:
