@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import re
 import socket
 from typing import Any
 
@@ -13,6 +14,7 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
 )
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
+from homeassistant.helpers import device_registry as dr
 
 from ..api.luci_rpc import (
     LuciRpcAuthError,
@@ -79,6 +81,9 @@ CONNECTION_TYPE_MAP = {
     CONNECTION_TYPE_LUCI_RPC: "LuCI RPC",
     CONNECTION_TYPE_SSH: "SSH (not recommended)",
 }
+
+# A unique ID in the form dr.format_mac() returns
+_MAC_UNIQUE_ID = re.compile(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}")
 
 
 class AuthFlowMixin:
@@ -272,9 +277,10 @@ class AuthFlowMixin:
         """
         errors: dict[str, str] = {}
         if user_input is not None:
-            root_data = {**self._get_reauth_entry().data, **user_input}
+            root_data = self._reauth_data(user_input)
             error = await self._test_connection(root_data)
             if not error:
+                await self._async_abort_if_other_router()
                 self._data = root_data
                 return await self.async_step_do_provision()
             errors["base"] = error
@@ -295,27 +301,18 @@ class AuthFlowMixin:
         self,
         user_input: dict[str, Any] | None = None,
     ) -> ConfigFlowResult:
-        """Handle re-authentication confirmation."""
+        """Log in with the new password and save it in the config entry."""
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            self._data.update(user_input)
+            self._data = self._reauth_data(user_input)
             error = await self._test_connection(self._data)
-            if error:
-                if self._diagnostic_report:
-                    return await self.async_step_diagnostics()
-                errors["base"] = error
-            else:
-                entry = self.hass.config_entries.async_get_entry(
-                    self.context["entry_id"],
+            if not error:
+                await self._async_abort_if_other_router()
+                return self.async_update_reload_and_abort(
+                    self._get_reauth_entry(), data=self._data
                 )
-                if entry:
-                    self.hass.config_entries.async_update_entry(
-                        entry,
-                        data={**entry.data, **user_input},
-                    )
-                    await self.hass.config_entries.async_reload(entry.entry_id)
-                    return self.async_abort(reason="reauth_successful")
+            errors["base"] = error
 
         schema = vol.Schema(
             {
@@ -331,6 +328,30 @@ class AuthFlowMixin:
             data_schema=schema,
             errors=errors,
         )
+
+    def _reauth_data(self, user_input: dict[str, Any]) -> dict[str, Any]:
+        """Return the entry data with the submitted login and no SSH key.
+
+        The SSH client logs in with the key whenever there is one and ignores
+        the password. Reauthentication starts because the stored login, key
+        included, stopped working, so the password the user typed must count.
+        """
+        data = {**self._get_reauth_entry().data, **user_input}
+        data.pop(CONF_SSH_KEY, None)
+        return data
+
+    async def _async_abort_if_other_router(self) -> None:
+        """Abort the reauthentication if another router answers at the host.
+
+        The unique ID is the MAC address the connection test reads. Entries set
+        up when no MAC could be read have the host as unique ID until the
+        coordinator reads one, and some routers report no MAC: those cannot be
+        compared, so they pass instead of being locked out.
+        """
+        mac = self._device_info.get("mac_address")
+        if mac and _MAC_UNIQUE_ID.fullmatch(self._get_reauth_entry().unique_id or ""):
+            await self.async_set_unique_id(dr.format_mac(mac))
+            self._abort_if_unique_id_mismatch()
 
     async def _test_connection(self, data: dict[str, Any]) -> str | None:
         """Test connection to the device. Returns error key or None on success."""

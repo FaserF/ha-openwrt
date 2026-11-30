@@ -186,6 +186,8 @@ class MockConfigFlow:
     """Mock ConfigFlow."""
 
     VERSION = 1
+    # Like Home Assistant's FlowHandler, for flows whose __init__ skips this one
+    context = types.MappingProxyType({})
 
     def __init__(self, *args, **kwargs):
         self.hass = None
@@ -194,6 +196,10 @@ class MockConfigFlow:
 
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__()
+
+    @property
+    def source(self) -> str | None:
+        return self.context.get("source")
 
     async def async_set_unique_id(self, unique_id, *, raise_on_progress=True):
         self.unique_id = unique_id

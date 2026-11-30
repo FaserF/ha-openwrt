@@ -252,7 +252,7 @@ class ProvisioningFlowMixin:
     ) -> ConfigFlowResult:
         """Handle provisioning failure step."""
         if user_input is not None:
-            if getattr(self, "context", {}).get("source") == SOURCE_REAUTH:
+            if self.source == SOURCE_REAUTH:
                 return await self.async_step_reauth_reset()
             return await self.async_step_permissions()
 
@@ -486,7 +486,7 @@ class ProvisioningFlowMixin:
         In a reauthentication the old password no longer works, so the flow
         always switches to the new one and saves it in the config entry.
         """
-        reauth = getattr(self, "context", {}).get("source") == SOURCE_REAUTH
+        reauth = self.source == SOURCE_REAUTH
         errors: dict[str, str] = {}
         if user_input is not None:
             if not (reauth or user_input.get("use_new_user")):
@@ -497,12 +497,10 @@ class ProvisioningFlowMixin:
             error = await self._async_wait_for_new_user()
             if error is None:
                 if reauth:
+                    # The entry data with the new login and without the SSH key
+                    # (see _reauth_data)
                     return self.async_update_reload_and_abort(
-                        self._get_reauth_entry(),
-                        data_updates={
-                            CONF_USERNAME: "homeassistant",
-                            CONF_PASSWORD: self._generated_password,
-                        },
+                        self._get_reauth_entry(), data=self._data
                     )
                 return await self.async_step_permissions()
             if not reauth:
