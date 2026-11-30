@@ -315,8 +315,8 @@ class SshClient(
                     "hostname": self.host,
                     "port": self.port,
                     "username": self.username,
-                    # Bounds the key exchange and login. The TCP connection
-                    # below has its own, shorter limit.
+                    # Bounds the key exchange (paramiko gives the login 30 s
+                    # of its own). The TCP connection below has a shorter limit.
                     "timeout": 10,
                     "allow_agent": False,
                     "look_for_keys": False,
