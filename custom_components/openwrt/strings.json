@@ -240,6 +240,14 @@
       "unique_id_mismatch": "The router at this address is not the one this entry was set up with. If the router got a new address, change it with **Reconfigure**.",
       "no_host": "Discovered device has no valid host address.",
       "not_openwrt": "Discovered device does not appear to be an OpenWrt router."
+    },
+    "progress": {
+      "discovery": "Looking for OpenWrt routers on your network. This takes a few seconds.",
+      "test_connection": "Logging in to the router and reading its details. If the router does not answer, a diagnostics run follows and this can take a few minutes.",
+      "do_provision": "Creating the homeassistant user on the router. This can take up to a minute.",
+      "wait_new_user": "Waiting for the router to accept the new login. The router restarts some services first, so this can take up to two minutes.",
+      "run_repair": "Repairing the router over SSH. Installing a package can take a few minutes.",
+      "do_deploy_mqtt_presence": "Deploying the presence detection scripts to your router. This may take a moment."
     }
   },
   "options": {
@@ -365,6 +373,11 @@
           "force_wireless_macs": "Force Wireless MACs (One per line)"
         }
       }
+    },
+    "progress": {
+      "options_do_deploy_mqtt_presence": "Deploying the presence detection scripts to your router. This may take a moment.",
+      "options_do_remove_mqtt_presence": "Removing the presence detection scripts from your router.",
+      "options_do_redeploy_user": "Recreating the Home Assistant user and its permissions on the router."
     }
   },
   "selector": {

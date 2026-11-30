@@ -240,6 +240,14 @@
       "unique_id_mismatch": "Der Router unter dieser Adresse ist nicht der, mit dem dieser Eintrag eingerichtet wurde. Wenn der Router eine neue Adresse hat, ändere sie über **Neu konfigurieren**.",
       "no_host": "Das entdeckte Gerät hat keine gültige Host-Adresse.",
       "not_openwrt": "Das entdeckte Gerät scheint kein OpenWrt-Router zu sein."
+    },
+    "progress": {
+      "discovery": "Suche nach OpenWrt-Routern im Netzwerk. Das dauert einige Sekunden.",
+      "test_connection": "Anmeldung am Router und Abruf der Geräteinformationen. Antwortet der Router nicht, folgt eine Diagnose, die einige Minuten dauern kann.",
+      "do_provision": "Der Benutzer homeassistant wird auf dem Router angelegt. Das kann bis zu einer Minute dauern.",
+      "wait_new_user": "Warte, bis der Router die neue Anmeldung annimmt. Der Router startet zuerst einige Dienste neu, das kann bis zu zwei Minuten dauern.",
+      "run_repair": "Der Router wird per SSH repariert. Die Installation eines Pakets kann einige Minuten dauern.",
+      "do_deploy_mqtt_presence": "Die Skripte zur Präsenzerkennung werden auf den Router übertragen. Das kann einen Moment dauern."
     }
   },
   "options": {
@@ -365,6 +373,11 @@
           "force_wireless_macs": "Drahtlose MACs erzwingen (Eine pro Zeile)"
         }
       }
+    },
+    "progress": {
+      "options_do_deploy_mqtt_presence": "Die Skripte zur Präsenzerkennung werden auf den Router übertragen. Das kann einen Moment dauern.",
+      "options_do_remove_mqtt_presence": "Die Skripte zur Präsenzerkennung werden vom Router entfernt.",
+      "options_do_redeploy_user": "Der Home Assistant Benutzer und seine Berechtigungen werden auf dem Router neu angelegt."
     }
   },
   "selector": {
