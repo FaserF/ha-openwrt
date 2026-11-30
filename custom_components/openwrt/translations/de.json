@@ -201,7 +201,7 @@
         "title": "Übertragung fehlgeschlagen",
         "description": "Die Übertragung der MQTT-Präsenz-Skripte ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung und den freien Speicherplatz deines Routers.",
         "data": {
-          "action": "Aktion"
+          "action": "Nächster Schritt"
         }
       }
     },
@@ -315,14 +315,14 @@
         "title": "Übertragung fehlgeschlagen",
         "description": "Die Übertragung der MQTT-Präsenz-Skripte ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung und den freien Speicherplatz deines Routers.",
         "data": {
-          "action": "Aktion"
+          "action": "Nächster Schritt"
         }
       },
       "options_remove_failed": {
         "title": "Entfernung fehlgeschlagen",
         "description": "Das Entfernen der MQTT-Präsenz-Skripte vom Router ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung deines Routers.",
         "data": {
-          "action": "Aktion"
+          "action": "Nächster Schritt"
         }
       },
       "options_redeploy_user": {
