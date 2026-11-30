@@ -11,6 +11,7 @@ import paramiko  # type: ignore[import-untyped]
 from homeassistant.helpers import storage
 
 from ..base import (
+    CONNECT_TIMEOUT,
     OpenWrtClient,
     OpenWrtPackages,
     OpenWrtPermissions,
@@ -313,7 +314,7 @@ class SshClient(
                     "hostname": self.host,
                     "port": self.port,
                     "username": self.username,
-                    "timeout": 10,
+                    "timeout": CONNECT_TIMEOUT,
                     "allow_agent": False,
                     "look_for_keys": False,
                 }

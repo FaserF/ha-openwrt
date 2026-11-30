@@ -184,6 +184,11 @@ class UbusServicesMixin(UbusServicesPackagesMixin):
                     )
                 )
 
+        # The checks below need a working login. Without one, each of them
+        # would only wait for the unreachable router again.
+        if not self._connected:
+            return results
+
         # 1. Check Session ACLs
         try:
             session_data = await self._call("session", "list")
