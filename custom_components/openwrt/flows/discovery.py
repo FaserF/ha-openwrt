@@ -64,6 +64,28 @@ def _is_private_ipv4(value: str) -> bool:
     return address.version == 4 and is_private(address)
 
 
+def _router_rank(router: Mapping[str, Any]) -> tuple[Any, ...]:
+    """Sort key putting the likeliest OpenWrt router first.
+
+    More capabilities first: the LuCI probe alone also accepts any web server
+    that answers 200 for luci.js, while ubus and a dropbear SSH banner are
+    OpenWrt-specific. Then ubus, then a resolved hostname, then IP order, so
+    the list is the same on every scan.
+    """
+    capabilities = router.get("capabilities", [])
+    host = router["host"]
+    try:
+        address: tuple[int, Any] = (0, ipaddress.ip_address(host).packed)
+    except ValueError:
+        address = (1, host)
+    return (
+        -len(capabilities),
+        CONNECTION_TYPE_UBUS not in capabilities,
+        router.get("hostname", host) == host,
+        address,
+    )
+
+
 class DiscoveryFlowMixin:
     """Discovery and initial setup steps for OpenWrtConfigFlow."""
 
@@ -129,6 +151,8 @@ class DiscoveryFlowMixin:
                     r["host"] == host for r in self._discovered_routers
                 ):
                     self._discovered_routers.append(router_info)
+
+        self._discovered_routers.sort(key=_router_rank)
 
         if not self._discovered_routers:
             return await self.async_step_manual_entry()
@@ -260,7 +284,9 @@ class DiscoveryFlowMixin:
             step_id="select_device",
             data_schema=vol.Schema(
                 {
-                    vol.Required("device"): vol.In(device_options),
+                    vol.Required(
+                        "device", default=self._discovered_routers[0]["host"]
+                    ): vol.In(device_options),
                 },
             ),
             description_placeholders={"public_info": ""},
