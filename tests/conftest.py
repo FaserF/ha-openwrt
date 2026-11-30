@@ -244,6 +244,7 @@ class MockOptionsFlow(MockConfigFlow):
 sys.modules["homeassistant.config_entries"] = MagicMock()
 sys.modules["homeassistant.config_entries"].ConfigFlow = MockConfigFlow
 sys.modules["homeassistant.config_entries"].OptionsFlow = MockOptionsFlow
+sys.modules["homeassistant.config_entries"].OptionsFlowWithReload = MockOptionsFlow
 sys.modules["homeassistant.config_entries"].ConfigEntry = MagicMock()
 
 const_mock = sys.modules["homeassistant.const"]
@@ -302,7 +303,12 @@ class UpdateFailed(MockException):
     pass
 
 
-sys.modules["homeassistant.exceptions"].ConfigEntryAuthFailed = MockException
+# Separate from UpdateFailed, as in Home Assistant: the coordinator lets it through
+class ConfigEntryAuthFailed(MockException):
+    pass
+
+
+sys.modules["homeassistant.exceptions"].ConfigEntryAuthFailed = ConfigEntryAuthFailed
 sys.modules["homeassistant.exceptions"].ConfigEntryNotReady = MockException
 sys.modules["homeassistant.exceptions"].HomeAssistantError = MockException
 sys.modules["homeassistant.exceptions"].ServiceValidationError = type(

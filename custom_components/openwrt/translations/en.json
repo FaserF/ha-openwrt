@@ -49,6 +49,7 @@
         },
         "data_description": {
           "username": "Usually root. When you log in as root, the setup offers to create a dedicated homeassistant user.",
+          "password": "When reconfiguring, leave empty to keep the current password.",
           "use_ssl": "Connect over HTTPS. The router's web server must serve HTTPS, for example with the luci-ssl package.",
           "verify_ssl": "Leave off for the self-signed certificate most routers use. Turn on only if the router has a certificate Home Assistant trusts.",
           "ubus_path": "Change only if your router serves ubus somewhere other than /ubus.",
@@ -71,7 +72,8 @@
         },
         "data_description": {
           "username": "Usually root. When you log in as root, the setup offers to create a dedicated homeassistant user.",
-          "ssh_key": "Paste the whole private key (RSA, Ed25519 or ECDSA) without a passphrase. When a key is set, the password is ignored.",
+          "password": "When reconfiguring, leave empty to keep the current password.",
+          "ssh_key": "Paste the whole private key (RSA, Ed25519 or ECDSA) without a passphrase. When a key is set, the password is ignored. When reconfiguring, leave empty to keep the current key; a new password without a key removes it.",
           "dhcp_software": "The DHCP server whose leases give devices their names and IP addresses. Auto-detect suits most routers."
         }
       },
@@ -108,7 +110,8 @@
           "use_ssl": "Use SSL (HTTPS)",
           "port": "Port (Optional)",
           "dhcp_software": "DHCP Software",
-          "skip_random_mac": "Ignore devices with randomized MAC addresses"
+          "skip_random_mac": "Ignore devices with randomized MAC addresses",
+          "connection_type": "Connection Type"
         }
       },
       "permissions": {
@@ -269,7 +272,10 @@
       },
       "deploy_failed": {
         "title": "Deployment Failed",
-        "description": "The deployment of the MQTT presence scripts failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection and free space."
+        "description": "The deployment of the MQTT presence scripts failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection and free space.",
+        "data": {
+          "action": "Next Step"
+        }
       }
     },
     "error": {
@@ -291,7 +297,8 @@
       "reconfigure_successful": "Reconfiguration was successful.",
       "unique_id_mismatch": "The router at this address is not the one this entry was set up with. If the router got a new address, change it with **Reconfigure**.",
       "no_host": "Discovered device has no valid host address.",
-      "not_openwrt": "Discovered device does not appear to be an OpenWrt router."
+      "not_openwrt": "Discovered device does not appear to be an OpenWrt router.",
+      "wrong_router": "The router at this address is not the one this entry was set up with. To add that router, set it up as a new entry."
     },
     "progress": {
       "discovery": "Looking for OpenWrt routers on your network. This takes a few seconds.",
@@ -427,11 +434,17 @@
       },
       "options_deploy_failed": {
         "title": "Deployment Failed",
-        "description": "The deployment of the MQTT presence scripts failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection and free space."
+        "description": "The deployment of the MQTT presence scripts failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection and free space.",
+        "data": {
+          "action": "Next Step"
+        }
       },
       "options_remove_failed": {
         "title": "Removal Failed",
-        "description": "The removal of the MQTT presence scripts from the router failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection."
+        "description": "The removal of the MQTT presence scripts from the router failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection.",
+        "data": {
+          "action": "Next Step"
+        }
       },
       "options_redeploy_user": {
         "title": "Redeploy Home Assistant User",
@@ -1038,10 +1051,6 @@
     }
   },
   "issues": {
-    "auth_failed": {
-      "title": "Authentication failed for {host}",
-      "description": "The OpenWrt integration could not authenticate with {host}. The credentials might have been changed.\n\nPlease update the credentials to restore the connection."
-    },
     "wan_down": {
       "title": "WAN connection is down on {host}",
       "description": "The OpenWrt router {host} reports that the main WAN interface is currently down. Internet connectivity might be affected."

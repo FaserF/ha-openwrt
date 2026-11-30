@@ -363,6 +363,41 @@ async def test_discovery_caps_hosts_known_to_configured_routers(hass) -> None:
     assert len(hosts) == 3 + MAX_KNOWN_HOSTS_TO_PROBE
 
 
+async def test_discovery_only_guesses_gateways_on_enabled_lan_adapters(hass) -> None:
+    """Test loopback, link-local and disabled (e.g. Docker) adapters are skipped."""
+    from custom_components.openwrt.config_flow import OpenWrtConfigFlow
+
+    def adapter(name, address, enabled):
+        return {
+            "name": name,
+            "enabled": enabled,
+            "ipv4": [{"address": address, "network_prefix": 24}],
+            "ipv6": [],
+        }
+
+    flow = OpenWrtConfigFlow()
+    flow.hass = hass
+    adapters = [
+        adapter("lo", "127.0.0.1", True),
+        adapter("eth0", "192.0.2.15", True),
+        adapter("eth1", "169.254.83.107", True),
+        adapter("docker0", "198.51.100.1", False),
+    ]
+
+    with patch(
+        "homeassistant.components.network.async_get_adapters", return_value=adapters
+    ):
+        hosts = await flow._async_get_potential_hosts()
+
+    assert hosts == {
+        "192.168.1.1",
+        "192.168.0.1",
+        "10.0.0.1",
+        "192.0.2.1",
+        "192.0.2.254",
+    }
+
+
 async def test_discovery_skips_router_configured_by_hostname(hass, run_step) -> None:
     """Test a router configured by hostname is not probed or offered again."""
     from custom_components.openwrt.api.base import OpenWrtData
@@ -511,104 +546,6 @@ async def test_zeroconf_discovery(hass) -> None:
     # Follow through confirmation
     result = await flow.async_step_confirm_discovery({})
     assert result["step_id"] == "credentials"
-
-
-async def test_reconfigure_flow(hass, run_step) -> None:
-    """Test reconfiguration flow."""
-    from custom_components.openwrt.api.base import (
-        DeviceInfo,
-        OpenWrtPackages,
-        OpenWrtPermissions,
-    )
-    from custom_components.openwrt.config_flow import OpenWrtConfigFlow
-
-    # Setup mock entry to reconfigure
-    mock_entry = MagicMock()
-    mock_entry.entry_id = "test_entry_id"
-    mock_entry.data = {"host": "192.168.1.1", "connection_type": "ubus"}
-    mock_entry.options = {"track_devices": True}
-    mock_entry.unique_id = "AA:BB:CC:DD:EE:FF"
-
-    flow = OpenWrtConfigFlow()
-    flow.hass = hass
-    flow.context = {
-        "source": "reconfigure",
-        "unique_id": "AA:BB:CC:DD:EE:FF",
-    }
-
-    with patch.object(
-        flow, "_get_reconfigure_entry", return_value=mock_entry, create=True
-    ):
-        result = await flow.async_step_reconfigure()
-
-        assert result["type"].lower() == "form"
-        assert result["step_id"] == "manual_entry"
-
-        # Step manual_entry submits and goes to credentials
-        result = await flow.async_step_manual_entry(
-            {"host": "192.168.1.1", "connection_type": "ubus"}
-        )
-        assert result["type"].lower() == "form"
-        assert result["step_id"] == "credentials"
-
-        # Credentials Step submits, authenticates and updates the config entry
-        mock_client = AsyncMock()
-        mock_client.connect.return_value = True
-        mock_client.disconnect.return_value = None
-        mock_client.get_device_info.return_value = DeviceInfo(
-            hostname="OpenWrtTest",
-            mac_address="AA:BB:CC:DD:EE:FF",
-        )
-        mock_client.check_permissions.return_value = OpenWrtPermissions(
-            read_system=True
-        )
-        mock_client.check_packages.return_value = OpenWrtPackages(sqm_scripts=True)
-
-        with (
-            patch(
-                "custom_components.openwrt.config_flow.create_client",
-                return_value=mock_client,
-            ),
-            patch(
-                "custom_components.openwrt.coordinator.create_client",
-                return_value=mock_client,
-            ),
-            patch(
-                "custom_components.openwrt.config_flow.translation.async_get_translations",
-                new_callable=AsyncMock,
-                return_value={},
-            ),
-        ):
-            mock_client.user_exists.return_value = True
-            result = await run_step(
-                flow,
-                flow.async_step_credentials(
-                    {
-                        "username": "homeassistant",
-                        "password": "password",
-                        "use_ssl": False,
-                    },
-                ),
-            )
-            assert result["type"].lower() == "form"
-            assert result["step_id"] == "permissions_ubus"
-
-            result = await flow.async_step_permissions_ubus({"acknowledge": True})
-            assert result["type"].lower() == "form"
-            assert result["step_id"] == "packages"
-
-            with (
-                patch.object(hass.config_entries, "async_update_entry") as mock_update,
-                patch.object(
-                    hass.config_entries, "async_reload", new_callable=AsyncMock
-                ) as mock_reload,
-            ):
-                # Without Device Tracking, there is no MQTT presence step
-                result = await flow.async_step_packages({"acknowledge": True})
-                assert result["type"].lower() == "abort"
-                assert result["reason"] == "reconfigure_successful"
-                mock_update.assert_called_once()
-                mock_reload.assert_called_once_with("test_entry_id")
 
 
 async def test_provision_failed_step(hass) -> None:

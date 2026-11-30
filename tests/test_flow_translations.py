@@ -1,10 +1,13 @@
-"""Every option a flow offers in a translated select selector needs a label.
+"""Every form field and select option a flow shows needs a label.
 
-Without one, the frontend shows the raw option value (e.g. "discovery").
+Without one, the frontend shows the raw key or value (e.g. "connection_type" or
+"discovery").
 """
 
 import ast
+import importlib
 import json
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -108,6 +111,94 @@ def _offered_options() -> dict[str, set[str]]:
 OFFERED = _offered_options()
 
 
+def _field_keys(
+    func: ast.AST,
+    funcs: dict[str, ast.AST],
+    module: object,
+    bindings: dict[str, ast.expr] | None = None,
+) -> set[str]:
+    """Keys of every vol.Required/Optional in func and the self._helpers it calls.
+
+    bindings maps a helper's parameters to the arguments of the call being
+    followed, so a key passed in by the caller resolves to the caller's constant.
+    """
+    keys = set()
+    for node in ast.walk(func):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            # A schema built by a module-level helper, e.g. mqtt_presence_schema
+            if found := _module_functions().get(node.func.id):
+                helper, helper_module = found
+                keys |= _field_keys(helper, {}, helper_module)
+            continue
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
+            continue
+        owner = getattr(node.func.value, "id", None)
+        if owner == "vol" and node.func.attr in ("Required", "Optional"):
+            arg = node.args[0]
+            arg = (bindings or {}).get(ast.unparse(arg), arg)
+            keys.add(
+                arg.value
+                if isinstance(arg, ast.Constant)
+                else getattr(module, ast.unparse(arg))
+            )
+        elif owner == "self" and not node.func.attr.startswith("async_step"):
+            if helper := funcs.get(node.func.attr):
+                params = [a.arg for a in helper.args.args[1:]]
+                keys |= _field_keys(
+                    helper, funcs, module, dict(zip(params, node.args, strict=False))
+                )
+    return keys
+
+
+def _import(path: Path) -> object:
+    """Import a flow file as a module of the integration."""
+    return importlib.import_module(
+        ".".join(path.relative_to(INTEGRATION_DIR.parent.parent).with_suffix("").parts)
+    )
+
+
+@cache
+def _module_functions() -> dict[str, tuple[ast.AST, object]]:
+    """Map each module-level function of the flow files to its node and module."""
+    return {
+        node.name: (node, _import(path))
+        for path in FLOW_FILES
+        for node in ast.parse(path.read_text(encoding="utf-8")).body
+        if isinstance(node, ast.FunctionDef)
+    }
+
+
+def _form_fields() -> dict[tuple[str, str], set[str]]:
+    """Map (section, step_id) to the field keys the step's form shows."""
+    fields: dict[tuple[str, str], set[str]] = {}
+    for path in FLOW_FILES:
+        module = _import(path)
+        section = "options" if path.name.startswith("options") else "config"
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        funcs: dict[str, ast.AST] = {
+            f.name: f
+            for f in ast.walk(tree)
+            if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef))
+        }
+        for func in funcs.values():
+            for call in ast.walk(func):
+                if not (
+                    isinstance(call, ast.Call)
+                    and getattr(call.func, "attr", None) == "async_show_form"
+                ):
+                    continue
+                kwargs = {kw.arg: kw.value for kw in call.keywords}
+                step = kwargs.get("step_id")
+                if isinstance(step, ast.Constant) and "data_schema" in kwargs:
+                    fields.setdefault((section, step.value), set()).update(
+                        _field_keys(func, funcs, module)
+                    )
+    return fields
+
+
+FIELDS = _form_fields()
+
+
 def test_flows_offer_translated_selectors() -> None:
     """Guard against the AST scan silently finding nothing."""
     assert {
@@ -117,6 +208,26 @@ def test_flows_offer_translated_selectors() -> None:
         "dhcp_software",
         "device",
     } <= OFFERED.keys()
+
+
+def test_flows_show_forms_with_fields() -> None:
+    """Guard against the AST scan silently finding nothing."""
+    assert FIELDS[("config", "confirm_discovery")] == {"connection_type"}
+    assert {"username", "password"} <= FIELDS[("config", "credentials")]
+    assert "mqtt_broker" in FIELDS[("options", "options_mqtt_presence")]
+
+
+@pytest.mark.parametrize("path", TRANSLATION_FILES, ids=lambda p: p.name)
+def test_every_form_field_is_labelled(path: Path) -> None:
+    """Each form field has a label under <section>.step.<step_id>.data."""
+    translations = json.loads(path.read_text(encoding="utf-8"))
+    missing = {
+        f"{section}.step.{step}.data.{key}"
+        for (section, step), keys in FIELDS.items()
+        for key in keys
+        if key not in translations[section]["step"].get(step, {}).get("data", {})
+    }
+    assert not missing, f"{path.name} has no label for: {sorted(missing)}"
 
 
 @pytest.mark.parametrize("path", TRANSLATION_FILES, ids=lambda p: p.name)
