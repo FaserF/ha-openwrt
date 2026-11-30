@@ -88,6 +88,26 @@ async def test_probe_openwrt_rejects_catch_all_server(flow, hass) -> None:
         assert await flow._async_probe_openwrt("192.0.2.1") == []
 
 
+async def test_probe_openwrt_rejects_server_echoing_the_path(flow, hass) -> None:
+    """Test an error page that repeats the requested path isn't LuCI."""
+
+    def echo(url, **kwargs):
+        path = url.split("192.0.2.1", 1)[1]
+        page = create_mock_response(status=404, text=f"<pre>Cannot GET {path}</pre>")
+        page.json.side_effect = aiohttp.ContentTypeError(MagicMock(), ())
+        return page
+
+    mock_session = MagicMock()
+    mock_session.get.side_effect = echo
+    mock_session.post.side_effect = echo
+
+    with patch(
+        "custom_components.openwrt.config_flow.async_get_clientsession",
+        return_value=mock_session,
+    ):
+        assert await flow._async_probe_openwrt("192.0.2.1") == []
+
+
 async def test_probe_openwrt_exclusion_valetudo(flow, hass) -> None:
     """Test that Valetudo is excluded."""
     mock_session = MagicMock()

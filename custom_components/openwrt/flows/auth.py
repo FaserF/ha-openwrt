@@ -464,7 +464,10 @@ class AuthFlowMixin:
                         "luci - openwrt",
                         "<title>luci",
                         "ubus rpc",
-                        "cgi-bin/luci",
+                        # Not "cgi-bin/luci": error pages often repeat the path
+                        # ("Cannot GET /cgi-bin/luci/"). LuCI pages link to
+                        # their assets, including the 403 login page.
+                        "luci-static/",
                     ]
                     if any(p in text.lower() for p in patterns) or "uhttpd" in server:
                         return True
