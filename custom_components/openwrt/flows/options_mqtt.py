@@ -33,6 +33,7 @@ from ..helpers.mqtt_broker import (
     broker_user_display_name,
 )
 from .helpers import (
+    MQTT_LOGIN_KEYS,
     _build_mqtt_deploy_args,
     mqtt_presence_options,
     mqtt_presence_schema,
@@ -80,8 +81,14 @@ class OptionsMqttFlowMixin:
                 except (KeyError, AttributeError):
                     pass
             if not user_input.get(CONF_MQTT_PRESENCE):
-                # The rest of the form is moot, and its password field may hold
-                # the placeholder instead of the real password.
+                # Keep the saved login: the form may hold the password
+                # placeholder, or a login whose deploy just failed.
+                saved = self._config_entry.options
+                for key in MQTT_LOGIN_KEYS:
+                    if key in saved:
+                        self._options[key] = saved[key]
+                    else:
+                        self._options.pop(key, None)
                 self._options[CONF_MQTT_PRESENCE] = False
                 return await self.async_step_options_permissions()
 

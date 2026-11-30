@@ -87,14 +87,20 @@ def mqtt_presence_options(
     """Turn the submitted MQTT presence form into options.
 
     A cleared field means an empty value, and ``PASSWORD_UNCHANGED`` means the
-    stored password. An empty username means "Home Assistant manages the
+    stored password (unlike core MQTT, where a cleared password also keeps it:
+    here an empty login must mean a managed or anonymous one). An empty username means "Home Assistant manages the
     login" when the broker allows it: the current managed login is kept (with
     a new password if ``rotate``), otherwise a new one is generated. The user
     itself is created when the scripts are deployed.
     """
     password = user_input.get(CONF_MQTT_PASSWORD, "")
     if password == PASSWORD_UNCHANGED:
-        password = current.get(CONF_MQTT_PASSWORD, "")
+        # MQTT has no password without a username.
+        password = (
+            current.get(CONF_MQTT_PASSWORD, "")
+            if user_input.get(CONF_MQTT_USERNAME)
+            else ""
+        )
     options = {
         **user_input,
         CONF_MQTT_USERNAME: user_input.get(CONF_MQTT_USERNAME, ""),
@@ -113,6 +119,16 @@ def mqtt_presence_options(
         options[CONF_MQTT_USERNAME] = generate_broker_username(router_name)
         options[CONF_MQTT_PASSWORD] = generate_broker_password()
     return options
+
+
+# Options the MQTT presence form sets, besides the toggle.
+MQTT_LOGIN_KEYS = (
+    CONF_MQTT_BROKER,
+    CONF_MQTT_PORT,
+    CONF_MQTT_USERNAME,
+    CONF_MQTT_PASSWORD,
+    CONF_MQTT_MANAGED,
+)
 
 
 # Configuration options that require redeploying MQTT presence scripts to the router when changed
