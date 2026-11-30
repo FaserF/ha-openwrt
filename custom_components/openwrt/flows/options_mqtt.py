@@ -210,17 +210,7 @@ class OptionsMqttFlowMixin:
             ),
         )
 
-    async def async_step_options_do_remove_mqtt_presence(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Remove MQTT presence from the router while showing progress."""
-        return await self._async_progress(
-            "options_do_remove_mqtt_presence",
-            self._async_remove_mqtt_presence,
-            shield=True,
-        )
-
-    async def _async_remove_mqtt_presence(self) -> NextStep:
+    async def async_step_options_do_remove_mqtt_presence(self) -> ConfigFlowResult:
         """Perform the actual MQTT presence removal in options flow."""
         from ..helpers.mqtt_presence import async_remove_mqtt_presence
 
@@ -235,17 +225,20 @@ class OptionsMqttFlowMixin:
             await client.connect()
             success, error = await async_remove_mqtt_presence(client)
             if success:
-                return lambda: self.async_create_entry(title="", data=self._options)
+                return self.async_create_entry(title="", data=self._options)
+
+            return self.async_show_form(
+                step_id="options_remove_failed",
+                description_placeholders={"error": error or "Unknown error"},
+            )
         except Exception as err:
             _LOGGER.exception("Failed to clean up MQTT presence on router")
-            error = str(err)
+            return self.async_show_form(
+                step_id="options_remove_failed",
+                description_placeholders={"error": str(err)},
+            )
         finally:
             await client.disconnect()
-
-        return lambda: self.async_show_form(
-            step_id="options_remove_failed",
-            description_placeholders={"error": error or "Unknown error"},
-        )
 
     async def async_step_options_remove_failed(
         self, user_input: dict[str, Any] | None = None

@@ -376,7 +376,6 @@
     },
     "progress": {
       "options_do_deploy_mqtt_presence": "Deploying the presence detection scripts to your router. This may take a moment.",
-      "options_do_remove_mqtt_presence": "Removing the presence detection scripts from your router.",
       "options_do_redeploy_user": "Recreating the Home Assistant user and its permissions on the router."
     }
   },

@@ -376,7 +376,6 @@
     },
     "progress": {
       "options_do_deploy_mqtt_presence": "Die Skripte zur Präsenzerkennung werden auf den Router übertragen. Das kann einen Moment dauern.",
-      "options_do_remove_mqtt_presence": "Die Skripte zur Präsenzerkennung werden vom Router entfernt.",
       "options_do_redeploy_user": "Der Home Assistant Benutzer und seine Berechtigungen werden auf dem Router neu angelegt."
     }
   },
