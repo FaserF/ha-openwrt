@@ -254,7 +254,9 @@ async def test_setup_repairs_and_removal_deletes_managed_login() -> None:
         cleanup.assert_not_awaited()
 
 
-async def test_config_flow_creates_login_and_removes_it_on_failure(hass, run_step) -> None:
+async def test_config_flow_creates_login_and_removes_it_on_failure(
+    hass, run_step
+) -> None:
     """The flow creates the login before deploying and drops it if that fails."""
     from custom_components.openwrt.api.base import OpenWrtPermissions
     from custom_components.openwrt.config_flow import OpenWrtConfigFlow
@@ -298,13 +300,18 @@ async def test_config_flow_creates_login_and_removes_it_on_failure(hass, run_ste
         username = flow._data[CONF_MQTT_USERNAME]
         assert username.startswith("openwrt-kitchen-")
 
-        result = await run_step(flow, flow.async_step_mqtt_zone({"mqtt_zone": "zone.home"}))
+        result = await run_step(
+            flow, flow.async_step_mqtt_zone({"mqtt_zone": "zone.home"})
+        )
         assert result["step_id"] == "deploy_failed"
         ensure.assert_awaited_once()
         remove.assert_awaited_once_with(hass, username)
 
         with patch.object(flow, "_create_entry", AsyncMock(return_value="done")):
-            assert await run_step(flow, flow.async_step_do_deploy_mqtt_presence()) == "done"
+            assert (
+                await run_step(flow, flow.async_step_do_deploy_mqtt_presence())
+                == "done"
+            )
         assert ensure.await_count == 2
         assert remove.await_count == 1
 
@@ -391,7 +398,9 @@ async def test_options_redeploy_rotates_managed_password(hass, run_step) -> None
     remove.assert_not_awaited()
 
 
-async def test_options_disable_revokes_login_before_router_cleanup(hass, run_step) -> None:
+async def test_options_disable_revokes_login_before_router_cleanup(
+    hass, run_step
+) -> None:
     """Disabling deletes the login even when the router can't be cleaned."""
     flow = _options_flow(hass, MANAGED_OPTIONS)
     flow._options = {**MANAGED_OPTIONS, CONF_MQTT_PRESENCE: False}
