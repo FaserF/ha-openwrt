@@ -61,7 +61,7 @@
         },
         "data_description": {
           "password": "When reconfiguring, leave empty to keep the current password.",
-          "ssh_key": "When reconfiguring, leave empty to keep the current key."
+          "ssh_key": "When reconfiguring, leave empty to keep the current key. A new password without a key removes the key."
         }
       },
       "reauth_method": {

@@ -61,7 +61,7 @@
         },
         "data_description": {
           "password": "Beim Neukonfigurieren leer lassen, um das aktuelle Passwort zu behalten.",
-          "ssh_key": "Beim Neukonfigurieren leer lassen, um den aktuellen Schlüssel zu behalten."
+          "ssh_key": "Beim Neukonfigurieren leer lassen, um den aktuellen Schlüssel zu behalten. Ein neues Passwort ohne Schlüssel entfernt den Schlüssel."
         }
       },
       "reauth_method": {

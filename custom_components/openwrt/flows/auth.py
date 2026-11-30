@@ -259,6 +259,14 @@ class AuthFlowMixin:
         if self.source != SOURCE_RECONFIGURE:
             return user_input
         stored = self._get_reconfigure_entry().data
+        if (
+            user_input.get(CONF_PASSWORD)
+            and not user_input.get(CONF_SSH_KEY)
+            and stored.get(CONF_SSH_KEY)
+        ):
+            # The SSH client logs in with a stored key and ignores the
+            # password, so a new password alone replaces the key
+            return {**user_input, CONF_SSH_KEY: ""}
         return {
             **user_input,
             **{

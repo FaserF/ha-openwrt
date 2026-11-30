@@ -113,3 +113,32 @@ async def test_other_router_aborts(flow) -> None:
             {"username": "homeassistant", "password": "", "use_ssl": False}
         )
     flow.async_update_reload_and_abort.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("typed_password", "expected"),
+    [
+        # Both fields left empty: keep the stored login
+        ("", {"password": "stored-password", "ssh_key": "stored-key"}),
+        # The SSH client ignores the password while a key is set
+        ("new-password", {"password": "new-password", "ssh_key": ""}),
+    ],
+)
+async def test_ssh_secrets(flow, typed_password, expected) -> None:
+    """A new password alone switches an SSH entry from its key to the password."""
+    entry = flow._get_reconfigure_entry.return_value
+    entry.data = {**ENTRY_DATA, "connection_type": "ssh", "ssh_key": "stored-key"}
+    await flow.async_step_reconfigure()
+    await flow.async_step_manual_entry({"host": "192.0.2.1", "connection_type": "ssh"})
+    with router_answers(flow) as test:
+        await flow.async_step_ssh(
+            {
+                "username": "homeassistant",
+                "password": typed_password,
+                "ssh_key": "",
+                "port": 22,
+            }
+        )
+
+    sent = test.call_args.args[0]
+    assert {k: sent[k] for k in expected} == expected
