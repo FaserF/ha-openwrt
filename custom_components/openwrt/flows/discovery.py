@@ -31,6 +31,7 @@ from ..const import (
     DOMAIN,
 )
 from .helpers import selector
+from .progress import NextStep
 
 if TYPE_CHECKING:
     from ..api.models.data import OpenWrtData
@@ -123,20 +124,10 @@ class DiscoveryFlowMixin:
         user_input: dict[str, Any] | None = None,
     ) -> ConfigFlowResult:
         """Scan for routers in the background."""
-        if user_input is not None or self._discovered_routers:
-            if not self._discovered_routers:
-                return self.async_show_form(
-                    step_id="discovery",
-                    errors={"base": "no_devices_found"},
-                    description_placeholders={"discovery_info": ""},
-                )
+        return await self._async_progress("discovery", self._async_discover)
 
-            if len(self._discovered_routers) == 1:
-                return await self.async_step_confirm_discovery()
-
-            return await self.async_step_select_device()
-
-        # Perform scanning
+    async def _async_discover(self) -> NextStep:
+        """Scan for routers and pick the step that follows."""
         potential_hosts = await self._async_get_potential_hosts()
         tasks = [self._async_probe_router(host) for host in potential_hosts]
         results = await asyncio.gather(*tasks)
@@ -155,9 +146,10 @@ class DiscoveryFlowMixin:
         self._discovered_routers.sort(key=_router_rank)
 
         if not self._discovered_routers:
-            return await self.async_step_manual_entry()
-
-        return await self.async_step_discovery(user_input={})
+            return self.async_step_manual_entry
+        if len(self._discovered_routers) == 1:
+            return self.async_step_confirm_discovery
+        return self.async_step_select_device
 
     def _configured_routers_data(self) -> list[OpenWrtData]:
         """Return the coordinator data of the configured routers that have it."""

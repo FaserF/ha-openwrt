@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import secrets
+from functools import partial
 from typing import Any
 
 import voluptuous as vol
@@ -25,6 +26,7 @@ from ..const import (
     DOMAIN,
 )
 from .helpers import selector, translation
+from .progress import NextStep
 
 
 def create_client(*args: Any, **kwargs: Any) -> Any:
@@ -139,7 +141,15 @@ class ProvisioningFlowMixin:
 
         return "An unexpected error occurred during execution. See the logs below for details."
 
-    async def async_step_do_provision(self) -> ConfigFlowResult:
+    async def async_step_do_provision(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Create the homeassistant user on the router while showing progress."""
+        return await self._async_progress(
+            "do_provision", self._async_provision, shield=True
+        )
+
+    async def _async_provision(self) -> NextStep:
         """Perform the actual provisioning."""
         self._generated_password = secrets.token_hex(16)
         client = create_client(self.hass, self._data)
@@ -242,9 +252,9 @@ class ProvisioningFlowMixin:
             # We already changed the script to background restart with sleep,
             # but we wait here too for a good first attempt in the next step
             await asyncio.sleep(5)
-            return await self.async_step_display_new_user()
+            return self.async_step_display_new_user
 
-        return await self.async_step_provision_failed()
+        return self.async_step_provision_failed
 
     async def async_step_provision_failed(
         self,
@@ -340,7 +350,13 @@ class ProvisioningFlowMixin:
             errors=errors,
         )
 
-    async def async_step_run_repair(self) -> ConfigFlowResult:
+    async def async_step_run_repair(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Repair the router over SSH while showing progress."""
+        return await self._async_progress("run_repair", self._async_repair, shield=True)
+
+    async def _async_repair(self) -> NextStep:
         """Connect via SSH and perform the repair."""
         host = self._data.get(CONF_HOST) or ""
         conn_type = self._data.get(CONF_CONNECTION_TYPE, CONNECTION_TYPE_UBUS)
@@ -427,9 +443,13 @@ class ProvisioningFlowMixin:
             _LOGGER.exception("Automatic repair failed: %s", err)
             self._diagnostic_report = report
             self._repair_error = str(err)
-            return await self.async_step_repair_failed()
+            return self.async_step_repair_failed
 
-        # Outside the try, so an abort (e.g. already configured) reaches the user
+        return self._async_repaired
+
+    async def _async_repaired(self) -> ConfigFlowResult:
+        """Go on after a successful repair."""
+        # Back in the flow, so an abort (e.g. already configured) reaches the user
         await self._async_set_unique_id_and_check()
         return await self.async_step_repair_success()
 
@@ -480,6 +500,7 @@ class ProvisioningFlowMixin:
     async def async_step_display_new_user(
         self,
         user_input: dict[str, Any] | None = None,
+        errors: dict[str, str] | None = None,
     ) -> ConfigFlowResult:
         """Display the new user credentials and ask to use them.
 
@@ -487,38 +508,48 @@ class ProvisioningFlowMixin:
         always switches to the new one and saves it in the config entry.
         """
         reauth = self.source == SOURCE_REAUTH
-        errors: dict[str, str] = {}
         if user_input is not None:
             if not (reauth or user_input.get("use_new_user")):
                 return await self.async_step_permissions()
 
             self._data[CONF_USERNAME] = "homeassistant"
             self._data[CONF_PASSWORD] = self._generated_password
-            error = await self._async_wait_for_new_user()
-            if error is None:
-                if reauth:
-                    # The entry data with the new login and without the SSH key
-                    # (see _reauth_data)
-                    return self.async_update_reload_and_abort(
-                        self._get_reauth_entry(), data=self._data
-                    )
-                return await self.async_step_permissions()
-            if not reauth:
-                return await self.async_step_provision_user(errors={"base": error})
-            # Keep the new password on screen so the user can retry the check
-            errors["base"] = error
+            return await self.async_step_wait_new_user()
 
         return self.async_show_form(
             step_id="display_new_user",
             data_schema=vol.Schema(
                 {} if reauth else {vol.Required("use_new_user", default=True): bool}
             ),
-            errors=errors,
+            errors=errors or {},
             description_placeholders={
                 "username": "homeassistant",
                 "password": self._generated_password or "",
             },
         )
+
+    async def async_step_wait_new_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Wait for the router to accept the new login while showing progress."""
+        return await self._async_progress("wait_new_user", self._async_check_new_user)
+
+    async def _async_check_new_user(self) -> NextStep:
+        """Log in as the new user and pick the step that follows."""
+        reauth = self.source == SOURCE_REAUTH
+        error = await self._async_wait_for_new_user()
+        if error is None:
+            if reauth:
+                # The entry data with the new login and without the SSH key
+                # (see _reauth_data)
+                return lambda: self.async_update_reload_and_abort(
+                    self._get_reauth_entry(), data=self._data
+                )
+            return self.async_step_permissions
+        if not reauth:
+            return partial(self.async_step_provision_user, errors={"base": error})
+        # Keep the new password on screen so the user can retry the check
+        return partial(self.async_step_display_new_user, errors={"base": error})
 
     async def _async_wait_for_new_user(self) -> str | None:
         """Log in as the new user until rpcd is back; return the last error."""

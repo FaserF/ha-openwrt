@@ -285,7 +285,15 @@ class OptionsMqttFlowMixin:
             errors=errors,
         )
 
-    async def async_step_options_do_redeploy_user(self) -> ConfigFlowResult:
+    async def async_step_options_do_redeploy_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Redeploy the HA user and ACLs while showing progress."""
+        return await self._async_progress(
+            "options_do_redeploy_user", self._async_redeploy_user, shield=True
+        )
+
+    async def _async_redeploy_user(self) -> NextStep:
         """Perform the actual user redeployment."""
         # Use root credentials to redeploy the HA user
         root_data = {
@@ -306,21 +314,18 @@ class OptionsMqttFlowMixin:
                 if should_redeploy_mqtt_presence(
                     self._config_entry.options, self._options
                 ):
-                    return await self.async_step_options_mqtt_presence()
-                return await self.async_step_options_permissions()
-
-            return self.async_show_form(
-                step_id="options_redeploy_user_failed",
-                description_placeholders={"error": error or "Unknown error"},
-            )
+                    return self.async_step_options_mqtt_presence
+                return self.async_step_options_permissions
         except Exception as err:
             _LOGGER.exception("User redeployment failed")
-            return self.async_show_form(
-                step_id="options_redeploy_user_failed",
-                description_placeholders={"error": str(err)},
-            )
+            error = str(err)
         finally:
             await client.disconnect()
+
+        return lambda: self.async_show_form(
+            step_id="options_redeploy_user_failed",
+            description_placeholders={"error": error or "Unknown error"},
+        )
 
     async def async_step_options_redeploy_user_failed(
         self, user_input: dict[str, Any] | None = None

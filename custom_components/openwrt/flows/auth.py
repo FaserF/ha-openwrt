@@ -6,6 +6,7 @@ import contextlib
 import logging
 import re
 import socket
+from functools import partial
 from typing import Any
 
 import aiohttp
@@ -60,6 +61,7 @@ from ..const import (
     DOMAIN,
 )
 from .helpers import _generate_diagnostic_report, selector, translation
+from .progress import NextStep
 
 
 def async_get_clientsession(*args: Any, **kwargs: Any) -> Any:
@@ -92,10 +94,9 @@ class AuthFlowMixin:
     async def async_step_credentials(
         self,
         user_input: dict[str, Any] | None = None,
+        errors: dict[str, str] | None = None,
     ) -> ConfigFlowResult:
         """Handle credentials step for ubus/LuCI RPC."""
-        errors: dict[str, str] = {}
-
         if user_input is not None:
             self._data.update(user_input)
 
@@ -105,16 +106,8 @@ class AuthFlowMixin:
                 else:
                     self._data[CONF_PORT] = DEFAULT_PORT_UBUS
 
-            error = await self._test_connection(self._data)
-            if error:
-                if self._diagnostic_report:
-                    return await self.async_step_diagnostics()
-                errors["base"] = error
-            else:
-                await self._async_set_unique_id_and_check()
-                if self._data.get(CONF_USERNAME) == "root":
-                    return await self.async_step_provision_user()
-                return await self.async_step_permissions()
+            self._connection_form = self.async_step_credentials
+            return await self.async_step_test_connection()
 
         host = self._data.get(CONF_HOST, "")
         connection_type = self._data.get(CONF_CONNECTION_TYPE, CONNECTION_TYPE_UBUS)
@@ -128,7 +121,7 @@ class AuthFlowMixin:
         return self.async_show_form(
             step_id="credentials",
             data_schema=self._async_credentials_schema(),
-            errors=errors,
+            errors=errors or {},
             description_placeholders={
                 "host": host,
                 "connection_type": CONNECTION_TYPE_MAP.get(
@@ -191,31 +184,22 @@ class AuthFlowMixin:
     async def async_step_ssh(
         self,
         user_input: dict[str, Any] | None = None,
+        errors: dict[str, str] | None = None,
     ) -> ConfigFlowResult:
         """Handle SSH connection step."""
-        errors: dict[str, str] = {}
-
         if user_input is not None:
             self._data.update(user_input)
 
             if not user_input.get(CONF_PORT):
                 self._data[CONF_PORT] = DEFAULT_PORT_SSH
 
-            error = await self._test_connection(self._data)
-            if error:
-                if self._diagnostic_report:
-                    return await self.async_step_diagnostics()
-                errors["base"] = error
-            else:
-                await self._async_set_unique_id_and_check()
-                if self._data.get(CONF_USERNAME) == "root":
-                    return await self.async_step_provision_user()
-                return await self.async_step_permissions()
+            self._connection_form = self.async_step_ssh
+            return await self.async_step_test_connection()
 
         return self.async_show_form(
             step_id="ssh",
             data_schema=self._async_ssh_schema(),
-            errors=errors,
+            errors=errors or {},
             description_placeholders={
                 "host": self._data.get(CONF_HOST, ""),
                 "security_link": "https://github.com/FaserF/ha-openwrt/blob/main/SECURITY.md",
@@ -248,6 +232,28 @@ class AuthFlowMixin:
                 ): int,
             },
         )
+
+    async def async_step_test_connection(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Test the login from the credentials or SSH form while showing progress."""
+        return await self._async_progress("test_connection", self._async_check_login)
+
+    async def _async_check_login(self) -> NextStep:
+        """Test the connection and pick the step that follows."""
+        error = await self._test_connection(self._data)
+        if not error:
+            return self._async_connected
+        if self._diagnostic_report:
+            return self.async_step_diagnostics
+        return partial(self._connection_form, errors={"base": error})
+
+    async def _async_connected(self) -> ConfigFlowResult:
+        """Go on after a successful connection test."""
+        await self._async_set_unique_id_and_check()
+        if self._data.get(CONF_USERNAME) == "root":
+            return await self.async_step_provision_user()
+        return await self.async_step_permissions()
 
     async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
         """Handle re-authentication."""

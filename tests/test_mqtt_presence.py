@@ -409,7 +409,7 @@ async def test_options_flow_mqtt_removal_failure(
 
 
 async def test_options_flow_combined_redeploy_user_and_mqtt(
-    hass: HomeAssistant, mock_config_entry
+    hass: HomeAssistant, mock_config_entry, run_step
 ) -> None:
     """Test that requesting user redeploy and MQTT redeploy processes both sequentially."""
     from custom_components.openwrt.config_flow import OpenWrtOptionsFlow
@@ -439,8 +439,11 @@ async def test_options_flow_combined_redeploy_user_and_mqtt(
         assert result["step_id"] == "options_redeploy_user"
 
         # 2. Provide root credentials for user redeploy
-        result = await flow.async_step_options_redeploy_user(
-            {"username": "root", "password": "password"}
+        result = await run_step(
+            flow,
+            flow.async_step_options_redeploy_user(
+                {"username": "root", "password": "password"}
+            ),
         )
         # Should transition to options_mqtt_presence next instead of skipping MQTT!
         assert result["step_id"] == "options_mqtt_presence"
