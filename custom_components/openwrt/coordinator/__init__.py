@@ -28,15 +28,14 @@ from homeassistant.helpers import (
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
+from ..api import AUTH_ERRORS
 from ..api.base import OpenWrtClient, OpenWrtData
 from ..api.luci_rpc import (
-    LuciRpcAuthError,
     LuciRpcError,
     LuciRpcPackageMissingError,
 )
-from ..api.ssh import SshAuthError, SshError
+from ..api.ssh import SshError
 from ..api.ubus import (
-    UbusAuthError,
     UbusConnectionError,
     UbusError,
     UbusPackageMissingError,
@@ -145,8 +144,6 @@ __all__ = [
 ]
 
 _LOGGER = logging.getLogger(__name__)
-
-AUTH_ERRORS = (UbusAuthError, LuciRpcAuthError, SshAuthError)
 
 # While the router reboots, poll it on this fixed interval (no backoff),
 # abandon a poll that takes longer than REBOOT_POLL_TIMEOUT (a healthy one
