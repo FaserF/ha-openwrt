@@ -67,10 +67,9 @@ def _is_private_ipv4(value: str) -> bool:
 def _router_rank(router: Mapping[str, Any]) -> tuple[Any, ...]:
     """Sort key putting the likeliest OpenWrt router first.
 
-    More capabilities first: the LuCI probe alone also accepts any web server
-    that answers 200 for luci.js, while ubus and a dropbear SSH banner are
-    OpenWrt-specific. Then ubus, then a resolved hostname, then IP order, so
-    the list is the same on every scan.
+    More capabilities first, since each one is a separate probe that matched.
+    Then ubus, the most OpenWrt-specific probe, then a resolved hostname, then
+    IP order, so the list is the same on every scan.
     """
     capabilities = router.get("capabilities", [])
     host = router["host"]
