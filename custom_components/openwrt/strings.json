@@ -18,7 +18,7 @@
       },
       "select_device": {
         "title": "Select Your Router",
-        "description": "Multiple OpenWrt devices were found. Please select the one you want to configure:\n\n{public_info}",
+        "description": "Multiple OpenWrt devices were found. Please select the one you want to configure:",
         "data": {
           "device": "Select Device (or enter details manually)"
         }
@@ -237,6 +237,7 @@
       "already_in_progress": "Configuration flow is already in progress for this router.",
       "reauth_successful": "Re-authentication was successful.",
       "reconfigure_successful": "Reconfiguration was successful.",
+      "unique_id_mismatch": "The router at this address is not the one this entry was set up with. If the router got a new address, change it with **Reconfigure**.",
       "no_host": "Discovered device has no valid host address.",
       "not_openwrt": "Discovered device does not appear to be an OpenWrt router."
     }
@@ -389,6 +390,11 @@
         "luci_rpc": "LuCI RPC",
         "ssh": "SSH (not recommended)",
         "manual": "Configure manually..."
+      }
+    },
+    "device": {
+      "options": {
+        "manual": "Enter details manually..."
       }
     },
     "flow_type": {
