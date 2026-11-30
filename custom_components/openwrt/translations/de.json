@@ -29,6 +29,9 @@
         "data": {
           "host": "Host (IP-Adresse oder Hostname)",
           "connection_type": "Verbindungstyp"
+        },
+        "data_description": {
+          "connection_type": "ubus ist am schnellsten und braucht uhttpd-mod-ubus. LuCI RPC braucht luci-mod-rpc. SSH kommt ohne Webserver aus, ist aber langsamer und belastet den Router mehr."
         }
       },
       "credentials": {
@@ -43,6 +46,13 @@
           "ubus_path": "Ubus Pfad (z.B. /ubus)",
           "dhcp_software": "DHCP Software",
           "skip_random_mac": "Geräte mit zufälligen MAC-Adressen ignorieren"
+        },
+        "data_description": {
+          "username": "Meist root. Wenn du dich als root anmeldest, bietet die Einrichtung an, einen eigenen Benutzer homeassistant anzulegen.",
+          "use_ssl": "Über HTTPS verbinden. Der Webserver des Routers muss HTTPS anbieten, zum Beispiel mit dem Paket luci-ssl.",
+          "verify_ssl": "Für das selbstsignierte Zertifikat der meisten Router ausgeschaltet lassen. Nur einschalten, wenn der Router ein Zertifikat hat, dem Home Assistant vertraut.",
+          "ubus_path": "Nur ändern, wenn dein Router ubus nicht unter /ubus anbietet.",
+          "dhcp_software": "Der DHCP-Server, dessen Leases Gerätenamen und IP-Adressen liefern. Die Auto-Erkennung passt für die meisten Router."
         }
       },
       "test_connection": {
@@ -58,6 +68,11 @@
           "port": "Port",
           "dhcp_software": "DHCP Software",
           "skip_random_mac": "Geräte mit zufälligen MAC-Adressen ignorieren"
+        },
+        "data_description": {
+          "username": "Meist root. Wenn du dich als root anmeldest, bietet die Einrichtung an, einen eigenen Benutzer homeassistant anzulegen.",
+          "ssh_key": "Den vollständigen privaten Schlüssel (RSA, Ed25519 oder ECDSA) ohne Passphrase einfügen. Ist ein Schlüssel gesetzt, wird das Passwort ignoriert.",
+          "dhcp_software": "Der DHCP-Server, dessen Leases Gerätenamen und IP-Adressen liefern. Die Auto-Erkennung passt für die meisten Router."
         }
       },
       "reauth_method": {
@@ -126,7 +141,14 @@
           "acknowledge": "Ich habe diese Informationen geprüft und möchte fortfahren"
         },
         "data_description": {
-          "track_devices": "Erstellt einen Geräte-Tracker für jeden Netzwerk-Client. Die MQTT Präsenzerkennung speist nur diese Tracker und wird daher nur angeboten, wenn dies aktiviert ist."
+          "track_devices": "Erstellt einen Geräte-Tracker für jeden Netzwerk-Client. Die MQTT Präsenzerkennung speist nur diese Tracker und wird daher nur angeboten, wenn dies aktiviert ist.",
+          "enable_load": "Sensoren für die durchschnittliche Last der letzten 1, 5 und 15 Minuten.",
+          "enable_services": "Zeigt, ob jeder Dienst auf dem Router läuft, mit Schaltern zum Starten und Stoppen.",
+          "enable_firewall": "Schalter für die Firewall-Regeln und Portweiterleitungen des Routers.",
+          "enable_sqm": "Schalter und Bandbreitenlimits für jede SQM-Instanz. Erfordert sqm-scripts auf dem Router.",
+          "enable_vpn": "Status von WireGuard, OpenVPN und Tailscale auf dem Router.",
+          "enable_nlbwmon_sensors": "Listet die 5 Hosts mit der höchsten Bandbreitennutzung. Erfordert nlbwmon auf dem Router.",
+          "enable_snort_sensors": "Zählt Snort-Warnungen. Erfordert Snort auf dem Router; der Sensor ist anfangs deaktiviert."
         }
       },
       "provision_user": {
@@ -151,6 +173,9 @@
         "description": "Ein neuer Benutzer wurde auf deinem OpenWrt-Router erstellt:\n\n**Benutzername:** {username}\n**Passwort:** {password}\n\n**WICHTIG:** Notiere dir dieses Passwort jetzt. Wenn du es verlierst, kannst du das Konto mit den root-Zugangsdaten erneut zurücksetzen.",
         "data": {
           "use_new_user": "Jetzt zum neuen Benutzer wechseln"
+        },
+        "data_description": {
+          "use_new_user": "Meldet sich ab jetzt als homeassistant an. Ausschalten, um weiter root zu verwenden."
         }
       },
       "wait_new_user": {
@@ -165,6 +190,9 @@
         "description": "Ein Verbindungstest wurde durchgeführt und hat mehrere Probleme identifiziert. Bitte prüfe den Bericht unten, um das Problem zu beheben:\n\n{report}\n\n#### {footer_title}\n{footer_intro} [{footer_link_text}]({issues_url}).\n\nDu kannst es erneut versuchen, nachdem du Änderungen an deiner Router-Konfiguration vorgenommen hast.",
         "data": {
           "run_repair": "Automatische Reparatur via SSH versuchen (Dienste starten / fehlende Pakete installieren)"
+        },
+        "data_description": {
+          "run_repair": "Meldet sich per SSH als root an, startet den Webserver und installiert uhttpd-mod-ubus oder luci-mod-rpc, wenn der Bericht es als fehlend zeigt. Ausgeschaltet geht es zurück zum Anmeldeformular."
         }
       },
       "repair_credentials": {
@@ -203,6 +231,10 @@
         "data": {
           "tracked_devices": "Verfolgte Geräte",
           "manual_tracked_devices": "Manuelle MAC-Whitelist (Eine pro Zeile)"
+        },
+        "data_description": {
+          "tracked_devices": "Leer lassen, um alle Geräte zu verfolgen.",
+          "manual_tracked_devices": "MAC-Adressen von Geräten, die gerade nicht verbunden sind, damit sie verfolgt werden, sobald sie es sind."
         }
       },
       "mqtt_presence": {
@@ -214,6 +246,11 @@
           "mqtt_port": "MQTT Port",
           "mqtt_username": "MQTT Benutzername",
           "mqtt_password": "MQTT Passwort"
+        },
+        "data_description": {
+          "mqtt_presence": "Der Router meldet WLAN-Verbindungen und -Trennungen per MQTT, und diese ersetzen die eingebauten Geräte-Tracker.",
+          "mqtt_broker": "Die Adresse, über die der Router den Broker erreicht. Nicht localhost verwenden: Auf dem Router ist das der Router selbst.",
+          "mqtt_username": "Mit der Mosquitto Broker App leer lassen: Home Assistant legt dann eine Anmeldung für diesen Router an und verwaltet sie."
         }
       },
       "mqtt_zone": {
@@ -294,7 +331,24 @@
           "use_hostname_as_name": "Router-Hostnamen als Gerätenamen verwenden und Untergeräte präfixieren"
         },
         "data_description": {
-          "mqtt_presence": "Der Router meldet WLAN-Verbindungen und -Trennungen per MQTT, und diese ersetzen die eingebauten Geräte-Tracker. Erfordert die Geräteverfolgung, die im Schritt Paket-Übersicht eingestellt wird."
+          "update_interval": "Wie oft Home Assistant den Router abfragt. Kürzere Intervalle aktualisieren schneller, belasten den Router aber mehr.",
+          "track_wired": "Verfolgt auch Geräte an Ethernet-Ports. Ausgeschaltet werden nur WLAN-Clients verfolgt.",
+          "consider_home": "Wie lange ein Gerät, das aus dem Netz verschwindet, noch als anwesend gilt, damit eine kurze Ruhephase es nicht als abwesend markiert.",
+          "dhcp_software": "Der DHCP-Server, dessen Leases Gerätenamen und IP-Adressen liefern. Die Auto-Erkennung passt für die meisten Router.",
+          "auto_backup": "Speichert vor einem Firmware-Update ein Backup der Router-Einstellungen in Home Assistant.",
+          "backup_retention_days": "Ältere Backups werden gelöscht, wenn ein neues erstellt wird.",
+          "custom_firmware_repo": "Das GitHub-Repository, dessen Releases deine eigenen Builds enthalten. Für offizielle OpenWrt-Versionen leer lassen.",
+          "asu_url": "Der Server, der Firmware-Images mit deinen installierten Paketen baut. Behalte die Vorgabe, außer du betreibst einen eigenen.",
+          "target_override": "Nur nötig, wenn der Router ein Target meldet, für das die Update-Prüfung keine Images findet. Sonst leer lassen.",
+          "skip_random_mac": "Überspringt Geräte mit privater (zufälliger) WLAN-Adresse, die sich ändern kann und alte Tracker zurücklässt. Die MQTT Präsenzerkennung meldet sie trotzdem.",
+          "mqtt_presence": "Der Router meldet WLAN-Verbindungen und -Trennungen per MQTT, und diese ersetzen die eingebauten Geräte-Tracker. Erfordert die Geräteverfolgung, die im Schritt Paket-Übersicht eingestellt wird.",
+          "redeploy_user": "Fragt nach der root-Anmeldung und legt dann den Benutzer homeassistant samt Berechtigungen auf dem Router neu an.",
+          "trust_stale_arp": "Wertet Geräte mit ARP-Eintrag STALE als anwesend. Ausschalten markiert inaktive Geräte schneller als abwesend, kann aber zu Flackern führen.",
+          "trust_bridge_fdb": "Nutzt die MAC-Tabelle der Bridge, um kabelgebundene Geräte zu sehen, die nur mit anderen lokalen Geräten sprechen. Ausschalten verlässt sich nur auf ARP, das Abwesenheit schneller erkennt.",
+          "force_wireless_macs": "MAC-Adressen, die als WLAN-Clients gelten sollen, eine pro Zeile. Für Geräte hinter einem separaten Access Point, die der Router als kabelgebunden sieht und sonst als anwesend behält.",
+          "gps_modem_port": "Der AT-Befehlsport des Modems auf dem Router. Erfordert stty und timeout auf dem Router.",
+          "reverse_dns": "Sucht über den DNS-Server von Home Assistant einen Namen für Geräte ohne DHCP-Hostnamen.",
+          "use_hostname_as_name": "Benennt das Router-Gerät nach seinem Hostnamen statt nach dem Modell, damit Router desselben Modells unterscheidbar sind."
         },
         "description": "Konfiguriere die Optionen der OpenWrt-Integration."
       },
@@ -335,7 +389,14 @@
           "acknowledge": "Ich habe diese Informationen geprüft und möchte fortfahren"
         },
         "data_description": {
-          "track_devices": "Erstellt einen Geräte-Tracker für jeden Netzwerk-Client. Beim Deaktivieren wird auch die MQTT Präsenzerkennung deaktiviert und ihre Skripte werden vom Router entfernt."
+          "track_devices": "Erstellt einen Geräte-Tracker für jeden Netzwerk-Client. Beim Deaktivieren wird auch die MQTT Präsenzerkennung deaktiviert und ihre Skripte werden vom Router entfernt.",
+          "enable_load": "Sensoren für die durchschnittliche Last der letzten 1, 5 und 15 Minuten.",
+          "enable_services": "Zeigt, ob jeder Dienst auf dem Router läuft, mit Schaltern zum Starten und Stoppen.",
+          "enable_firewall": "Schalter für die Firewall-Regeln und Portweiterleitungen des Routers.",
+          "enable_sqm": "Schalter und Bandbreitenlimits für jede SQM-Instanz. Erfordert sqm-scripts auf dem Router.",
+          "enable_vpn": "Status von WireGuard, OpenVPN und Tailscale auf dem Router.",
+          "enable_nlbwmon_sensors": "Listet die 5 Hosts mit der höchsten Bandbreitennutzung. Erfordert nlbwmon auf dem Router.",
+          "enable_snort_sensors": "Zählt Snort-Warnungen. Erfordert Snort auf dem Router; der Sensor ist anfangs deaktiviert."
         }
       },
       "options_mqtt_presence": {
@@ -347,6 +408,11 @@
           "mqtt_port": "MQTT Port",
           "mqtt_username": "MQTT Benutzername",
           "mqtt_password": "MQTT Passwort"
+        },
+        "data_description": {
+          "mqtt_presence": "Der Router meldet WLAN-Verbindungen und -Trennungen per MQTT, und diese ersetzen die eingebauten Geräte-Tracker.",
+          "mqtt_broker": "Die Adresse, über die der Router den Broker erreicht. Nicht localhost verwenden: Auf dem Router ist das der Router selbst.",
+          "mqtt_username": "Mit der Mosquitto Broker App leer lassen: Home Assistant legt dann eine Anmeldung für diesen Router an und verwaltet sie."
         }
       },
       "options_do_deploy_mqtt_presence": {
@@ -392,6 +458,10 @@
           "tracked_devices": "Verfolgte Geräte",
           "manual_tracked_devices": "Manuelle MAC-Adress-Whitelist (Eine pro Zeile)",
           "force_wireless_macs": "Drahtlose MACs erzwingen (Eine pro Zeile)"
+        },
+        "data_description": {
+          "tracked_devices": "Leer lassen, um alle Geräte zu verfolgen.",
+          "manual_tracked_devices": "MAC-Adressen von Geräten, die gerade nicht verbunden sind, damit sie verfolgt werden, sobald sie es sind."
         }
       }
     },

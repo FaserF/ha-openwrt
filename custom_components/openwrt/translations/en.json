@@ -29,6 +29,9 @@
         "data": {
           "host": "Host (IP address or hostname)",
           "connection_type": "Connection Type"
+        },
+        "data_description": {
+          "connection_type": "ubus is the fastest and needs uhttpd-mod-ubus. LuCI RPC needs luci-mod-rpc. SSH needs no web server but is slower and loads the router more."
         }
       },
       "credentials": {
@@ -43,6 +46,13 @@
           "ubus_path": "Ubus Path (e.g. /ubus)",
           "dhcp_software": "DHCP Software",
           "skip_random_mac": "Ignore devices with randomized MAC addresses"
+        },
+        "data_description": {
+          "username": "Usually root. When you log in as root, the setup offers to create a dedicated homeassistant user.",
+          "use_ssl": "Connect over HTTPS. The router's web server must serve HTTPS, for example with the luci-ssl package.",
+          "verify_ssl": "Leave off for the self-signed certificate most routers use. Turn on only if the router has a certificate Home Assistant trusts.",
+          "ubus_path": "Change only if your router serves ubus somewhere other than /ubus.",
+          "dhcp_software": "The DHCP server whose leases give devices their names and IP addresses. Auto-detect suits most routers."
         }
       },
       "test_connection": {
@@ -58,6 +68,11 @@
           "port": "Port",
           "dhcp_software": "DHCP Software",
           "skip_random_mac": "Ignore devices with randomized MAC addresses"
+        },
+        "data_description": {
+          "username": "Usually root. When you log in as root, the setup offers to create a dedicated homeassistant user.",
+          "ssh_key": "Paste the whole private key (RSA, Ed25519 or ECDSA) without a passphrase. When a key is set, the password is ignored.",
+          "dhcp_software": "The DHCP server whose leases give devices their names and IP addresses. Auto-detect suits most routers."
         }
       },
       "reauth_method": {
@@ -126,7 +141,14 @@
           "acknowledge": "I have reviewed this information and want to proceed"
         },
         "data_description": {
-          "track_devices": "Creates a device tracker for each network client. MQTT presence detection only feeds these trackers, so it is offered only when this is on."
+          "track_devices": "Creates a device tracker for each network client. MQTT presence detection only feeds these trackers, so it is offered only when this is on.",
+          "enable_load": "Load average sensors for the last 1, 5 and 15 minutes.",
+          "enable_services": "Shows whether each service on the router is running, with switches to start and stop them.",
+          "enable_firewall": "Switches for the router's firewall rules and port forwards.",
+          "enable_sqm": "Switches and bandwidth limits for each SQM instance. Needs sqm-scripts on the router.",
+          "enable_vpn": "Status of WireGuard, OpenVPN and Tailscale on the router.",
+          "enable_nlbwmon_sensors": "Ranks the 5 hosts using the most bandwidth. Needs nlbwmon on the router.",
+          "enable_snort_sensors": "Counts Snort alerts. Needs Snort on the router; the sensor starts disabled."
         }
       },
       "provision_user": {
@@ -151,6 +173,9 @@
         "description": "A new user has been created on your OpenWrt router:\n\n**Username:** {username}\n**Password:** {password}\n\n**IMPORTANT:** Write this password down now. If you lose it, you can reset the account again with the root credentials.",
         "data": {
           "use_new_user": "Switch to new user now"
+        },
+        "data_description": {
+          "use_new_user": "Logs in as homeassistant from now on. Turn off to keep using root."
         }
       },
       "wait_new_user": {
@@ -165,6 +190,9 @@
         "description": "A connection test was performed and identified several issues. Please review the report below to troubleshoot the problem:\n\n{report}\n\n#### {footer_title}\n{footer_intro} [{footer_link_text}]({issues_url}).\n\nYou can try again after making changes to your router configuration.",
         "data": {
           "run_repair": "Attempt automatic repair via SSH (start services / install missing packages)"
+        },
+        "data_description": {
+          "run_repair": "Logs in over SSH as root, starts the web server and installs uhttpd-mod-ubus or luci-mod-rpc if the report shows it is missing. Leave off to go back to the login form."
         }
       },
       "repair_credentials": {
@@ -203,6 +231,10 @@
         "data": {
           "tracked_devices": "Detected Devices",
           "manual_tracked_devices": "Manual MAC Whitelist (One per line)"
+        },
+        "data_description": {
+          "tracked_devices": "Leave empty to track every device.",
+          "manual_tracked_devices": "MAC addresses of devices that aren't connected right now, so they are tracked once they are."
         }
       },
       "mqtt_presence": {
@@ -214,6 +246,11 @@
           "mqtt_port": "MQTT Port",
           "mqtt_username": "MQTT Username",
           "mqtt_password": "MQTT Password"
+        },
+        "data_description": {
+          "mqtt_presence": "The router reports Wi-Fi joins and leaves over MQTT, and these replace the built-in device trackers.",
+          "mqtt_broker": "The address the router uses to reach the broker. Don't use localhost: on the router, that is the router itself.",
+          "mqtt_username": "Leave empty with the Mosquitto broker app: Home Assistant then creates and manages a login for this router."
         }
       },
       "mqtt_zone": {
@@ -294,7 +331,24 @@
           "use_hostname_as_name": "Use router hostname as device name and prefix sub-devices"
         },
         "data_description": {
-          "mqtt_presence": "The router reports Wi-Fi joins and leaves over MQTT, and these replace the built-in device trackers. Needs Device Tracking, which is in the Packages Summary step."
+          "update_interval": "How often Home Assistant polls the router. Shorter intervals update faster but load the router more.",
+          "track_wired": "Also tracks devices on Ethernet ports. When off, only Wi-Fi clients are tracked.",
+          "consider_home": "How long a device that drops off the network still counts as home, so a short sleep doesn't mark it away.",
+          "dhcp_software": "The DHCP server whose leases give devices their names and IP addresses. Auto-detect suits most routers.",
+          "auto_backup": "Saves a backup of the router's settings to Home Assistant before installing a firmware update.",
+          "backup_retention_days": "Older backups are deleted when a new one is made.",
+          "custom_firmware_repo": "The GitHub repository whose releases hold your own builds. Leave empty for official OpenWrt releases.",
+          "asu_url": "The server that builds firmware images with your installed packages. Keep the default unless you run your own.",
+          "target_override": "Only needed when the router reports a target the update check finds no images for. Leave empty otherwise.",
+          "skip_random_mac": "Skips devices that use a private (random) Wi-Fi address, which can change and leave old trackers behind. MQTT presence still reports them.",
+          "mqtt_presence": "The router reports Wi-Fi joins and leaves over MQTT, and these replace the built-in device trackers. Needs Device Tracking, which is in the Packages Summary step.",
+          "redeploy_user": "Asks for the root login, then recreates the homeassistant user and its permissions on the router.",
+          "trust_stale_arp": "Counts devices whose ARP entry is STALE as home. Turn off to mark idle devices away sooner, at the risk of flickering.",
+          "trust_bridge_fdb": "Uses the bridge's MAC table to see wired devices that only talk to other local devices. Turn off to rely on ARP alone, which notices departures sooner.",
+          "force_wireless_macs": "MAC addresses to treat as Wi-Fi clients, one per line. Use it for devices behind a separate access point, which the router sees as wired and would keep at home.",
+          "gps_modem_port": "The modem's AT command port on the router. Needs stty and timeout on the router.",
+          "reverse_dns": "Looks up a name for devices without a DHCP hostname, through Home Assistant's DNS server.",
+          "use_hostname_as_name": "Names the router device after its hostname instead of its model, which tells routers of the same model apart."
         },
         "description": "Configure OpenWrt integration options."
       },
@@ -335,7 +389,14 @@
           "acknowledge": "I have reviewed this information and want to proceed"
         },
         "data_description": {
-          "track_devices": "Creates a device tracker for each network client. Turning it off also turns off MQTT presence detection and removes its scripts from the router."
+          "track_devices": "Creates a device tracker for each network client. Turning it off also turns off MQTT presence detection and removes its scripts from the router.",
+          "enable_load": "Load average sensors for the last 1, 5 and 15 minutes.",
+          "enable_services": "Shows whether each service on the router is running, with switches to start and stop them.",
+          "enable_firewall": "Switches for the router's firewall rules and port forwards.",
+          "enable_sqm": "Switches and bandwidth limits for each SQM instance. Needs sqm-scripts on the router.",
+          "enable_vpn": "Status of WireGuard, OpenVPN and Tailscale on the router.",
+          "enable_nlbwmon_sensors": "Ranks the 5 hosts using the most bandwidth. Needs nlbwmon on the router.",
+          "enable_snort_sensors": "Counts Snort alerts. Needs Snort on the router; the sensor starts disabled."
         }
       },
       "options_mqtt_presence": {
@@ -347,6 +408,11 @@
           "mqtt_port": "MQTT Port",
           "mqtt_username": "MQTT Username",
           "mqtt_password": "MQTT Password"
+        },
+        "data_description": {
+          "mqtt_presence": "The router reports Wi-Fi joins and leaves over MQTT, and these replace the built-in device trackers.",
+          "mqtt_broker": "The address the router uses to reach the broker. Don't use localhost: on the router, that is the router itself.",
+          "mqtt_username": "Leave empty with the Mosquitto broker app: Home Assistant then creates and manages a login for this router."
         }
       },
       "options_do_deploy_mqtt_presence": {
@@ -392,6 +458,10 @@
           "tracked_devices": "Tracked Devices",
           "manual_tracked_devices": "Manual MAC Address Whitelist (One per line)",
           "force_wireless_macs": "Force Wireless MACs (One per line)"
+        },
+        "data_description": {
+          "tracked_devices": "Leave empty to track every device.",
+          "manual_tracked_devices": "MAC addresses of devices that aren't connected right now, so they are tracked once they are."
         }
       }
     },
