@@ -12,7 +12,9 @@ OpenWrt's `rpcd` has very strict ACLs. Even `root` is sometimes restricted via t
 
 The password of the provisioned `homeassistant` account is generated during setup and shown once. Home Assistant keeps it in the integration's configuration, so nothing breaks while it still works. When it stops working (it was changed on the router, or the account was recreated by another setup), Home Assistant asks you to re-authenticate:
 
-1. Open **Settings > Devices & Services > OpenWrt** and select **Reconfigure** on the router that needs attention.
+1. Start the re-authentication in one of these ways:
+   - Open **Settings > Devices & services > OpenWrt** and select **Reconfigure** on the router's card under **Needs attention**. The **Reconfigure** item in a router's ⋮ menu opens the connection settings instead.
+   - Open the repair under **Settings** (**Authentication expired for …** after Home Assistant restarts or reloads the integration, **Authentication failed for …** while it is running) and follow it.
 2. Choose **Reset the homeassistant account with root credentials** and enter the router's root username and password.
 3. Home Assistant recreates the account with a new password and fresh permissions, shows the new password once, saves it and reloads the integration. The root password is not stored.
 
