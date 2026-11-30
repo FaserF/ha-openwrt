@@ -32,15 +32,26 @@ from ..helpers.mqtt_broker import (
 _LOGGER = logging.getLogger(__name__)
 
 
+# Shown in place of a stored manual broker password, so the form never sends
+# it to the browser. Submitting it back keeps the stored password.
+PASSWORD_UNCHANGED = "__**password_not_changed**__"
+
+
 def mqtt_presence_schema(
     current: Mapping[str, Any], defaults: BrokerDefaults | None, enabled: bool
 ) -> vol.Schema:
     """Build the MQTT presence form, pre-filled from the entry or HA's broker.
 
     A managed login shows as empty username and password: leaving them empty
-    keeps it managed, typing a login switches to that login.
+    keeps it managed, typing a login switches to that login. The login fields
+    use suggested values, not defaults: the frontend leaves a cleared optional
+    field out, and a default would put the old value back.
     """
-    managed = current.get(CONF_MQTT_MANAGED, False)
+    manual = not current.get(CONF_MQTT_MANAGED, False)
+    username = current.get(CONF_MQTT_USERNAME) if manual else None
+    password = (
+        PASSWORD_UNCHANGED if manual and current.get(CONF_MQTT_PASSWORD) else None
+    )
     return vol.Schema(
         {
             vol.Required(CONF_MQTT_PRESENCE, default=enabled): bool,
@@ -55,12 +66,10 @@ def mqtt_presence_schema(
                 or (defaults.port if defaults else 1883),
             ): int,
             vol.Optional(
-                CONF_MQTT_USERNAME,
-                default="" if managed else current.get(CONF_MQTT_USERNAME, ""),
+                CONF_MQTT_USERNAME, description={"suggested_value": username}
             ): str,
             vol.Optional(
-                CONF_MQTT_PASSWORD,
-                default="" if managed else current.get(CONF_MQTT_PASSWORD, ""),
+                CONF_MQTT_PASSWORD, description={"suggested_value": password}
             ): selector.TextSelector(
                 selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
             ),
@@ -77,13 +86,22 @@ def mqtt_presence_options(
 ) -> dict[str, Any]:
     """Turn the submitted MQTT presence form into options.
 
-    An empty username means "Home Assistant manages the login" when the broker
-    allows it: the current managed login is kept (with a new password if
-    ``rotate``), otherwise a new one is generated. The user itself is created
-    when the scripts are deployed.
+    A cleared field means an empty value, and ``PASSWORD_UNCHANGED`` means the
+    stored password. An empty username means "Home Assistant manages the
+    login" when the broker allows it: the current managed login is kept (with
+    a new password if ``rotate``), otherwise a new one is generated. The user
+    itself is created when the scripts are deployed.
     """
-    options = {**user_input, CONF_MQTT_MANAGED: False}
-    if user_input.get(CONF_MQTT_USERNAME) or not (defaults and defaults.managed):
+    password = user_input.get(CONF_MQTT_PASSWORD, "")
+    if password == PASSWORD_UNCHANGED:
+        password = current.get(CONF_MQTT_PASSWORD, "")
+    options = {
+        **user_input,
+        CONF_MQTT_USERNAME: user_input.get(CONF_MQTT_USERNAME, ""),
+        CONF_MQTT_PASSWORD: password,
+        CONF_MQTT_MANAGED: False,
+    }
+    if options[CONF_MQTT_USERNAME] or not (defaults and defaults.managed):
         return options
     options[CONF_MQTT_MANAGED] = True
     if current.get(CONF_MQTT_MANAGED) and current.get(CONF_MQTT_USERNAME):

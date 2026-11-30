@@ -80,7 +80,9 @@ class OptionsMqttFlowMixin:
                 except (KeyError, AttributeError):
                     pass
             if not user_input.get(CONF_MQTT_PRESENCE):
-                self._options.update(user_input)
+                # The rest of the form is moot, and its password field may hold
+                # the placeholder instead of the real password.
+                self._options[CONF_MQTT_PRESENCE] = False
                 return await self.async_step_options_permissions()
 
             if self._permissions and not self._permissions.write_mqtt:

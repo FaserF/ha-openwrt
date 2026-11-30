@@ -30,6 +30,8 @@ The form fills in the broker for you. It uses the broker from the MQTT integrati
     - The Mosquitto app caches logins, so a deleted login or old password can keep working for up to about 10 minutes.
 - **Any other broker**: Home Assistant can't create logins there. Enter a username and password the broker accepts, or leave both empty if it allows anonymous clients.
 
+When you enter your own login, the options show its saved password as a placeholder, never the password itself. Leave the placeholder to keep the password, or type a new one.
+
 During deployment the router's health check connects to the broker with the login, so a wrong address or login fails the setup instead of silently losing events.
 
 ## Other Options

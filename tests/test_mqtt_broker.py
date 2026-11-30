@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import json
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import probatio
 import pytest
 from homeassistant.auth.providers import homeassistant as auth_ha
+from homeassistant.helpers import config_validation as cv
 
 from custom_components.openwrt import _async_repair_broker_user, async_remove_entry
 from custom_components.openwrt.const import (
@@ -18,7 +21,11 @@ from custom_components.openwrt.const import (
     CONF_REDEPLOY_MQTT,
     DOMAIN,
 )
-from custom_components.openwrt.flows.helpers import mqtt_presence_options
+from custom_components.openwrt.flows.helpers import (
+    PASSWORD_UNCHANGED,
+    mqtt_presence_options,
+    mqtt_presence_schema,
+)
 from custom_components.openwrt.helpers import mqtt_broker
 from custom_components.openwrt.helpers.mqtt_broker import (
     BrokerDefaults,
@@ -128,6 +135,56 @@ def test_options_managed_login_is_reused_or_rotated() -> None:
     rotated = mqtt_presence_options(form, current, MANAGED, "r", rotate=True)
     assert rotated[CONF_MQTT_USERNAME] == "openwrt-r-0001"
     assert rotated[CONF_MQTT_PASSWORD] not in (OLD_PASSWORD, "")
+
+
+def _form(current: dict) -> dict:
+    """The MQTT presence form as the REST API sends it to the frontend."""
+    serialized = probatio.to_field_list(
+        mqtt_presence_schema(current, EXTERNAL, enabled=True),
+        custom_serializer=cv.custom_serializer,
+    )
+    return {field["name"]: field for field in serialized}
+
+
+def test_form_never_sends_the_stored_password() -> None:
+    """A manual login shows its username and a placeholder, never the password."""
+    form = _form({CONF_MQTT_USERNAME: "me", CONF_MQTT_PASSWORD: PASSWORD})
+    assert PASSWORD not in json.dumps(form)
+    assert form[CONF_MQTT_USERNAME]["description"]["suggested_value"] == "me"
+    password = form[CONF_MQTT_PASSWORD]["description"]["suggested_value"]
+    assert password == PASSWORD_UNCHANGED
+    # A managed login shows as empty fields, as before.
+    form = _form({CONF_MQTT_MANAGED: True, CONF_MQTT_USERNAME: USERNAME})
+    assert form[CONF_MQTT_USERNAME]["description"]["suggested_value"] is None
+    assert form[CONF_MQTT_PASSWORD]["description"]["suggested_value"] is None
+
+
+@pytest.mark.parametrize(
+    ("submitted", "stored"),
+    [
+        ({CONF_MQTT_USERNAME: "me", CONF_MQTT_PASSWORD: PASSWORD_UNCHANGED}, PASSWORD),
+        ({CONF_MQTT_USERNAME: "me", CONF_MQTT_PASSWORD: OLD_PASSWORD}, OLD_PASSWORD),
+        # The frontend leaves cleared fields out.
+        ({CONF_MQTT_USERNAME: "me"}, ""),
+        ({}, ""),
+    ],
+)
+def test_options_password_placeholder(submitted: dict, stored: str) -> None:
+    """The placeholder keeps the stored password; anything else replaces it."""
+    current = {CONF_MQTT_USERNAME: "me", CONF_MQTT_PASSWORD: PASSWORD}
+    options = mqtt_presence_options(submitted, current, EXTERNAL, "r")
+    assert options[CONF_MQTT_USERNAME] == submitted.get(CONF_MQTT_USERNAME, "")
+    assert options[CONF_MQTT_PASSWORD] == stored
+    assert options[CONF_MQTT_MANAGED] is False
+
+
+def test_options_cleared_manual_login_becomes_managed() -> None:
+    """Clearing a manual login hands it to Home Assistant when it can manage it."""
+    current = {CONF_MQTT_USERNAME: "me", CONF_MQTT_PASSWORD: PASSWORD}
+    options = mqtt_presence_options({}, current, MANAGED, "r")
+    assert options[CONF_MQTT_MANAGED] is True
+    assert options[CONF_MQTT_USERNAME].startswith("openwrt-r-")
+    assert options[CONF_MQTT_PASSWORD] not in (PASSWORD, PASSWORD_UNCHANGED)
 
 
 def _auth(user=None, valid: bool = False, exists: bool = False):
@@ -281,9 +338,9 @@ async def test_config_flow_creates_login_and_removes_it_on_failure(hass) -> None
         hass.config_entries.async_entries = MagicMock(return_value=[])
         form = await flow.async_step_mqtt_presence()
         schema = form["data_schema"].schema
-        defaults = {str(k): k.default() for k in schema if hasattr(k, "default")}
-        assert defaults[CONF_MQTT_BROKER] == "192.0.2.10"
-        assert defaults[CONF_MQTT_USERNAME] == ""
+        fields = {str(k): k for k in schema}
+        assert fields[CONF_MQTT_BROKER].default() == "192.0.2.10"
+        assert fields[CONF_MQTT_USERNAME].description == {"suggested_value": None}
 
         result = await flow.async_step_mqtt_presence(
             {
