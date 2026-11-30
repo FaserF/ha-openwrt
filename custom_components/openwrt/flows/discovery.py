@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import ipaddress
 import logging
 import socket
@@ -11,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
 
 import voluptuous as vol
+from homeassistant.components import network
 from homeassistant.config_entries import (
     ConfigFlowResult,
 )
@@ -185,20 +185,17 @@ class DiscoveryFlowMixin:
         """Gather potential router IPs from defaults, HA adapters and known hosts."""
         potential_hosts: set[str] = {"192.168.1.1", "192.168.0.1", "10.0.0.1"}
 
-        with contextlib.suppress(Exception):
-            from homeassistant.components import network
-
-            # Only the interfaces enabled in Settings > Network (by default the
-            # one with the default route), as core's discovery integrations do.
-            # That leaves out Docker and other container bridges.
-            for local_ip in await network.async_get_enabled_source_ips(self.hass):
-                if (
-                    local_ip.version == 4
-                    and not local_ip.is_loopback
-                    and not local_ip.is_link_local
-                ):
-                    prefix = str(local_ip).rsplit(".", 1)[0]
-                    potential_hosts.update({f"{prefix}.1", f"{prefix}.254"})
+        # Only the interfaces enabled in Settings > Network (by default the one
+        # with the default route), as core's discovery integrations do. That
+        # leaves out Docker and other container bridges.
+        for local_ip in await network.async_get_enabled_source_ips(self.hass):
+            if (
+                local_ip.version == 4
+                and not local_ip.is_loopback
+                and not local_ip.is_link_local
+            ):
+                prefix = str(local_ip).rsplit(".", 1)[0]
+                potential_hosts.update({f"{prefix}.1", f"{prefix}.254"})
 
         # Other OpenWrt devices (e.g. access points) may only be known to an
         # already-configured router, through its DHCP leases or neighbours.
