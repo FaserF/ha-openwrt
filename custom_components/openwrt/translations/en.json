@@ -57,12 +57,28 @@
           "skip_random_mac": "Ignore devices with randomized MAC addresses"
         }
       },
+      "reauth_method": {
+        "title": "Re-authenticate",
+        "description": "Home Assistant can no longer log in to the router at {host} with the stored credentials.\n\nIf you know the new password, enter it. If nobody knows the password of the **homeassistant** account (for example, it was changed on the router or never written down), reset the account with the router's root credentials: Home Assistant generates a new password, shows it once and keeps using it.",
+        "menu_options": {
+          "reauth_confirm": "Enter the new password",
+          "reauth_reset": "Reset the homeassistant account with root credentials"
+        }
+      },
       "reauth_confirm": {
         "title": "Re-authenticate",
         "description": "The credentials for the OpenWrt router are no longer valid. Please enter the new password.",
         "data": {
           "username": "Username",
           "password": "Password"
+        }
+      },
+      "reauth_reset": {
+        "title": "Reset the homeassistant account",
+        "description": "Enter the credentials of a user with root access on the router at {host} (usually **root**).\n\nHome Assistant recreates the **homeassistant** account with a new password and fresh permissions, the same way the initial setup does. The old password stops working, so anything else that logs in as **homeassistant** needs the new one. The root password is used once and not stored.",
+        "data": {
+          "username": "Root username",
+          "password": "Root password"
         }
       },
       "confirm_discovery": {
@@ -123,7 +139,7 @@
       },
       "display_new_user": {
         "title": "User Created Successfully",
-        "description": "A new user has been created on your OpenWrt router:\n\n**Username:** {username}\n**Password:** {password}\n\n**IMPORTANT:** Please document/write down this password, as you will need it again if you set up the integration from scratch. If you choose to use this user, Home Assistant will switch to these credentials now.",
+        "description": "A new user has been created on your OpenWrt router:\n\n**Username:** {username}\n**Password:** {password}\n\n**IMPORTANT:** Write this password down now. If you lose it, you can reset the account again with the root credentials.",
         "data": {
           "use_new_user": "Switch to new user now"
         }
@@ -353,7 +369,7 @@
     "provision_mode": {
       "options": {
         "create": "Create new 'homeassistant' user",
-        "reset": "Reset existing user (new password & permissions)",
+        "reset": "Reset existing user (new password & permissions, also if you lost the password)",
         "reuse": "Use existing 'homeassistant' user",
         "skip": "Keep using root (not recommended)"
       }

@@ -8,6 +8,18 @@ OpenWrt's `rpcd` has very strict ACLs. Even `root` is sometimes restricted via t
 - **Solution 2**: Check the [permissions guide](permissions.md): the login must reference its ACL group, and method grants alone do not authorize file paths or UCI configurations.
 - **Solution 3**: If you recently upgraded OpenWrt, your ACL files might have been lost. See the entry below.
 
+## Lost the password of the `homeassistant` account
+
+The password of the provisioned `homeassistant` account is generated during setup and shown once. Home Assistant keeps it in the integration's configuration, so nothing breaks while it still works. When it stops working (it was changed on the router, or the account was recreated by another setup), Home Assistant asks you to re-authenticate:
+
+1. Open **Settings > Devices & Services > OpenWrt** and select **Reconfigure** on the router that needs attention.
+2. Choose **Reset the homeassistant account with root credentials** and enter the router's root username and password.
+3. Home Assistant recreates the account with a new password and fresh permissions, shows the new password once, saves it and reloads the integration. The root password is not stored.
+
+The reset changes the router's password for `homeassistant`, so anything else that logs in with that account (for example a second Home Assistant instance) needs the new password. To set the router up again from scratch, choose **Reset existing user** in the provisioning step of the setup, which does the same. If you know the new password, choose **Enter the new password** instead.
+
+There is no action that returns the password: action responses can be read by any user who can call actions and are kept in automation and script traces. If you lose the root password too, use OpenWrt's failsafe mode to reset it.
+
 ## Router visible, but no client devices
 
 This affects installations where only the router, radios and SSIDs appear. A

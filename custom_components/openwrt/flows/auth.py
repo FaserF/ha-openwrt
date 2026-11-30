@@ -247,7 +247,49 @@ class AuthFlowMixin:
     async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
         """Handle re-authentication."""
         self._data = dict(entry_data)
-        return await self.async_step_reauth_confirm()
+        return await self.async_step_reauth_method()
+
+    async def async_step_reauth_method(
+        self,
+        user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        """Ask whether the user knows the new password or wants a reset."""
+        return self.async_show_menu(
+            step_id="reauth_method",
+            menu_options=["reauth_confirm", "reauth_reset"],
+            description_placeholders={"host": self._data.get(CONF_HOST, "")},
+        )
+
+    async def async_step_reauth_reset(
+        self,
+        user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        """Reset the homeassistant account with root credentials.
+
+        For when the stored password no longer works and nobody knows it. It
+        runs the same provisioning as the initial setup, shows the new password
+        once and saves it in the config entry.
+        """
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            root_data = {**self._get_reauth_entry().data, **user_input}
+            error = await self._test_connection(root_data)
+            if not error:
+                self._data = root_data
+                return await self.async_step_do_provision()
+            errors["base"] = error
+
+        return self.async_show_form(
+            step_id="reauth_reset",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_USERNAME, default="root"): str,
+                    vol.Required(CONF_PASSWORD): str,
+                }
+            ),
+            errors=errors,
+            description_placeholders={"host": self._data.get(CONF_HOST, "")},
+        )
 
     async def async_step_reauth_confirm(
         self,
