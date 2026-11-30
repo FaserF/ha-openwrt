@@ -27,6 +27,7 @@ from homeassistant.exceptions import (
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 
 from .api.luci_rpc import LuciRpcAuthError, LuciRpcError
 from .api.ssh import SshAuthError, SshError
@@ -259,6 +260,9 @@ async def _async_cleanup_disabled_features(
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up from a config entry."""
+    # Older versions raised their own repair on a failed login, which stayed
+    # after the login worked again. Home Assistant's reauthentication replaces it.
+    ir.async_delete_issue(hass, DOMAIN, f"auth_failed_{entry.entry_id}")
     client = create_client(hass, {**entry.data, **entry.options})
 
     try:

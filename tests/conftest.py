@@ -295,7 +295,12 @@ class UpdateFailed(MockException):
     pass
 
 
-sys.modules["homeassistant.exceptions"].ConfigEntryAuthFailed = MockException
+# Separate from UpdateFailed, as in Home Assistant: the coordinator lets it through
+class ConfigEntryAuthFailed(MockException):
+    pass
+
+
+sys.modules["homeassistant.exceptions"].ConfigEntryAuthFailed = ConfigEntryAuthFailed
 sys.modules["homeassistant.exceptions"].ConfigEntryNotReady = MockException
 sys.modules["homeassistant.exceptions"].HomeAssistantError = MockException
 sys.modules["homeassistant.exceptions"].ServiceValidationError = type(

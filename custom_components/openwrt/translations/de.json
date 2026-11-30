@@ -921,10 +921,6 @@
     }
   },
   "issues": {
-    "auth_failed": {
-      "title": "Authentifizierung für {host} fehlgeschlagen",
-      "description": "Die OpenWrt-Integration konnte sich nicht bei {host} authentifizieren. Die Zugangsdaten wurden möglicherweise geändert.\n\nBitte aktualisiere die Zugangsdaten, um die Verbindung wiederherzustellen."
-    },
     "wan_down": {
       "title": "WAN-Verbindung auf {host} ist unterbrochen",
       "description": "Der OpenWrt-Router {host} meldet, dass die Haupt-WAN-Schnittstelle aktuell unterbrochen ist. Die Internetverbindung könnte beeinträchtigt sein."

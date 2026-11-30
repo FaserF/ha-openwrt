@@ -921,10 +921,6 @@
     }
   },
   "issues": {
-    "auth_failed": {
-      "title": "Authentication failed for {host}",
-      "description": "The OpenWrt integration could not authenticate with {host}. The credentials might have been changed.\n\nPlease update the credentials to restore the connection."
-    },
     "wan_down": {
       "title": "WAN connection is down on {host}",
       "description": "The OpenWrt router {host} reports that the main WAN interface is currently down. Internet connectivity might be affected."

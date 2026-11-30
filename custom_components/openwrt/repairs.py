@@ -1,7 +1,6 @@
 """HA Repairs integration for OpenWrt.
 
 Creates actionable repair issues for common problems:
-- Authentication failures (with reauth link)
 - WAN connectivity loss
 - Missing recommended OpenWrt packages
 - Outdated firmware warnings
@@ -23,34 +22,11 @@ from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
-ISSUE_AUTH_FAILED = "auth_failed_{entry_id}"
 ISSUE_WAN_DOWN = "wan_down_{entry_id}"
 ISSUE_MISSING_PACKAGES = "missing_packages_{entry_id}"
 ISSUE_FIRMWARE_OUTDATED = "firmware_outdated_{entry_id}"
 ISSUE_CONNECTION_LOST = "connection_lost_{entry_id}"
 ISSUE_STALE_PERMISSIONS = "stale_permissions_{entry_id}"
-
-
-@callback
-def async_create_auth_repair(
-    hass: HomeAssistant,
-    entry: ConfigEntry,
-) -> None:
-    """Create a repair issue for authentication failure."""
-    ir.async_create_issue(
-        hass,
-        DOMAIN,
-        ISSUE_AUTH_FAILED.format(entry_id=entry.entry_id),
-        is_fixable=True,
-        is_persistent=True,
-        severity=ir.IssueSeverity.ERROR,
-        translation_key="auth_failed",
-        translation_placeholders={
-            "host": entry.data.get("host", "unknown"),
-            "entry_title": entry.title,
-        },
-        data={"entry_id": entry.entry_id},
-    )
 
 
 @callback
@@ -187,45 +163,9 @@ async def async_create_fix_flow(
     data: dict[str, Any] | None,
 ) -> RepairsFlow:
     """Create a repair flow for fixable issues."""
-    if issue_id.startswith("auth_failed_"):
-        return AuthFailedRepairFlow(issue_id, data)
     if issue_id.startswith("stale_permissions_"):
         return StalePermissionsRepairFlow(issue_id, data)
     return ConfirmRepairFlow()
-
-
-class AuthFailedRepairFlow(RepairsFlow):
-    """Handler for auth failure repair flow - triggers re-authentication."""
-
-    def __init__(self, issue_id: str, data: dict[str, Any] | None) -> None:
-        """Initialize."""
-        self.issue_id = issue_id
-        self.data = data
-
-    async def async_step_init(
-        self,
-        user_input: dict[str, Any] | None = None,
-    ) -> FlowResult:
-        """Handle the init step - redirect to reauth."""
-        entry_id = self.data.get("entry_id") if self.data else None
-        if not entry_id:
-            entry_id = self.issue_id.split("_")[-1]
-
-        if user_input is not None:
-            if entry_id:
-                entry = self.hass.config_entries.async_get_entry(str(entry_id))
-                if entry:
-                    _LOGGER.debug(
-                        "Starting reauth for %s from repair flow", entry.title
-                    )
-                    entry.async_start_reauth(self.hass)
-                else:
-                    _LOGGER.warning(
-                        "Could not find config entry %s for reauth repair", entry_id
-                    )
-            return self.async_abort(reason="reauth_started")
-
-        return self.async_show_form(step_id="init")
 
 
 class StalePermissionsRepairFlow(RepairsFlow):

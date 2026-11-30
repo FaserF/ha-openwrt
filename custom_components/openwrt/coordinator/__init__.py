@@ -15,7 +15,7 @@ import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers import (
     device_registry as dr,
 )
@@ -78,7 +78,6 @@ from ..const import (
 )
 from ..helpers import format_ap_device_id, get_via_device
 from ..repairs import (
-    async_create_auth_repair,
     async_create_connection_lost_repair,
     async_create_missing_packages_repair,
     async_delete_connection_lost_repair,
@@ -146,6 +145,8 @@ __all__ = [
 ]
 
 _LOGGER = logging.getLogger(__name__)
+
+AUTH_ERRORS = (UbusAuthError, LuciRpcAuthError, SshAuthError)
 
 # While the router reboots, poll it on this fixed interval (no backoff),
 # abandon a poll that takes longer than REBOOT_POLL_TIMEOUT (a healthy one
@@ -426,6 +427,9 @@ class OpenWrtDataCoordinator(
                     "Connection re-established, resetting update interval to default (%s s)",
                     self._configured_update_interval,
                 )
+        except ConfigEntryAuthFailed:
+            # Home Assistant starts the reauthentication flow
+            raise
         except Exception as err:
             if self._reboot_started:
                 _LOGGER.debug(
@@ -625,6 +629,9 @@ class OpenWrtDataCoordinator(
         if not self.client.connected:
             try:
                 await self.client.connect()
+            except AUTH_ERRORS as err:
+                self.client._connected = False
+                raise ConfigEntryAuthFailed(f"Authentication failed: {err}") from err
             except Exception as err:
                 self.client._connected = False
                 raise UpdateFailed(f"Cannot connect: {err}") from err
@@ -646,12 +653,9 @@ class OpenWrtDataCoordinator(
                 data = await self.client.get_all_data()
 
             return data
-        except (UbusAuthError, LuciRpcAuthError, SshAuthError) as err:
+        except AUTH_ERRORS as err:
             self.client._connected = False
-            async_create_auth_repair(self.hass, self.config_entry)
-            raise UpdateFailed(
-                "Authentication failed. Check your credentials."
-            ) from err
+            raise ConfigEntryAuthFailed(f"Authentication failed: {err}") from err
         except (UbusPackageMissingError, LuciRpcPackageMissingError) as err:
             self.client._connected = False
             packages = (
@@ -672,6 +676,11 @@ class OpenWrtDataCoordinator(
             try:
                 await self.client.connect()
                 return await self.client.get_all_data()
+            except AUTH_ERRORS as retry_err:
+                self.client._connected = False
+                raise ConfigEntryAuthFailed(
+                    f"Authentication failed: {retry_err}"
+                ) from retry_err
             except Exception as retry_err:
                 self.client._connected = False
                 # A rebooting router is expected to be unreachable
