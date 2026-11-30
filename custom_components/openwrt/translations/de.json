@@ -143,10 +143,10 @@
         "data_description": {
           "track_devices": "Erstellt einen Geräte-Tracker für jeden Netzwerk-Client. Die MQTT Präsenzerkennung speist nur diese Tracker und wird daher nur angeboten, wenn dies aktiviert ist.",
           "enable_load": "Sensoren für die durchschnittliche Last der letzten 1, 5 und 15 Minuten.",
-          "enable_services": "Zeigt, ob jeder Dienst auf dem Router läuft, mit Schaltern zum Starten und Stoppen.",
+          "enable_services": "Zeigt für jeden Dienst auf dem Router, ob er läuft, mit Schaltern zum Starten und Stoppen.",
           "enable_firewall": "Schalter für die Firewall-Regeln und Portweiterleitungen des Routers.",
           "enable_sqm": "Schalter und Bandbreitenlimits für jede SQM-Instanz. Erfordert sqm-scripts auf dem Router.",
-          "enable_vpn": "Status von WireGuard, OpenVPN und Tailscale auf dem Router.",
+          "enable_vpn": "Status von WireGuard, OpenVPN und Tailscale auf dem Router, mit Schaltern für die WireGuard-Schnittstellen.",
           "enable_nlbwmon_sensors": "Listet die 5 Hosts mit der höchsten Bandbreitennutzung. Erfordert nlbwmon auf dem Router.",
           "enable_snort_sensors": "Zählt Snort-Warnungen. Erfordert Snort auf dem Router; der Sensor ist anfangs deaktiviert."
         }
@@ -233,7 +233,7 @@
           "manual_tracked_devices": "Manuelle MAC-Whitelist (Eine pro Zeile)"
         },
         "data_description": {
-          "tracked_devices": "Leer lassen, um alle Geräte zu verfolgen.",
+          "tracked_devices": "Dieses Feld und die Liste darunter leer lassen, um alle Geräte zu verfolgen.",
           "manual_tracked_devices": "MAC-Adressen von Geräten, die gerade nicht verbunden sind, damit sie verfolgt werden, sobald sie es sind."
         }
       },
@@ -336,15 +336,15 @@
           "consider_home": "Wie lange ein Gerät, das aus dem Netz verschwindet, noch als anwesend gilt, damit eine kurze Ruhephase es nicht als abwesend markiert.",
           "dhcp_software": "Der DHCP-Server, dessen Leases Gerätenamen und IP-Adressen liefern. Die Auto-Erkennung passt für die meisten Router.",
           "auto_backup": "Speichert vor einem Firmware-Update ein Backup der Router-Einstellungen in Home Assistant.",
-          "backup_retention_days": "Ältere Backups werden gelöscht, wenn ein neues erstellt wird.",
+          "backup_retention_days": "Wie lange die Backup-Aktion ihre Backups behält. Ältere werden gelöscht, wenn sie ein neues erstellt.",
           "custom_firmware_repo": "Das GitHub-Repository, dessen Releases deine eigenen Builds enthalten. Für offizielle OpenWrt-Versionen leer lassen.",
-          "asu_url": "Der Server, der Firmware-Images mit deinen installierten Paketen baut. Behalte die Vorgabe, außer du betreibst einen eigenen.",
+          "asu_url": "Der Server, der Firmware-Images mit deinen installierten Paketen baut. Die Vorgabe nur ändern, wenn du einen eigenen betreibst.",
           "target_override": "Nur nötig, wenn der Router ein Target meldet, für das die Update-Prüfung keine Images findet. Sonst leer lassen.",
           "skip_random_mac": "Überspringt Geräte mit privater (zufälliger) WLAN-Adresse, die sich ändern kann und alte Tracker zurücklässt. Die MQTT Präsenzerkennung meldet sie trotzdem.",
           "mqtt_presence": "Der Router meldet WLAN-Verbindungen und -Trennungen per MQTT, und diese ersetzen die eingebauten Geräte-Tracker. Erfordert die Geräteverfolgung, die im Schritt Paket-Übersicht eingestellt wird.",
           "redeploy_user": "Fragt nach der root-Anmeldung und legt dann den Benutzer homeassistant samt Berechtigungen auf dem Router neu an.",
-          "trust_stale_arp": "Wertet Geräte mit ARP-Eintrag STALE als anwesend. Ausschalten markiert inaktive Geräte schneller als abwesend, kann aber zu Flackern führen.",
-          "trust_bridge_fdb": "Nutzt die MAC-Tabelle der Bridge, um kabelgebundene Geräte zu sehen, die nur mit anderen lokalen Geräten sprechen. Ausschalten verlässt sich nur auf ARP, das Abwesenheit schneller erkennt.",
+          "trust_stale_arp": "Wertet Geräte mit ARP-Eintrag STALE als anwesend. Ausgeschaltet gelten inaktive Geräte schneller als abwesend, was aber zu Flackern führen kann.",
+          "trust_bridge_fdb": "Nutzt die MAC-Tabelle der Bridge, um kabelgebundene Geräte zu sehen, die nur mit anderen lokalen Geräten sprechen. Ausgeschaltet wird nur ARP genutzt.",
           "force_wireless_macs": "MAC-Adressen, die als WLAN-Clients gelten sollen, eine pro Zeile. Für Geräte hinter einem separaten Access Point, die der Router als kabelgebunden sieht und sonst als anwesend behält.",
           "gps_modem_port": "Der AT-Befehlsport des Modems auf dem Router. Erfordert stty und timeout auf dem Router.",
           "reverse_dns": "Sucht über den DNS-Server von Home Assistant einen Namen für Geräte ohne DHCP-Hostnamen.",
@@ -391,10 +391,10 @@
         "data_description": {
           "track_devices": "Erstellt einen Geräte-Tracker für jeden Netzwerk-Client. Beim Deaktivieren wird auch die MQTT Präsenzerkennung deaktiviert und ihre Skripte werden vom Router entfernt.",
           "enable_load": "Sensoren für die durchschnittliche Last der letzten 1, 5 und 15 Minuten.",
-          "enable_services": "Zeigt, ob jeder Dienst auf dem Router läuft, mit Schaltern zum Starten und Stoppen.",
+          "enable_services": "Zeigt für jeden Dienst auf dem Router, ob er läuft, mit Schaltern zum Starten und Stoppen.",
           "enable_firewall": "Schalter für die Firewall-Regeln und Portweiterleitungen des Routers.",
           "enable_sqm": "Schalter und Bandbreitenlimits für jede SQM-Instanz. Erfordert sqm-scripts auf dem Router.",
-          "enable_vpn": "Status von WireGuard, OpenVPN und Tailscale auf dem Router.",
+          "enable_vpn": "Status von WireGuard, OpenVPN und Tailscale auf dem Router, mit Schaltern für die WireGuard-Schnittstellen.",
           "enable_nlbwmon_sensors": "Listet die 5 Hosts mit der höchsten Bandbreitennutzung. Erfordert nlbwmon auf dem Router.",
           "enable_snort_sensors": "Zählt Snort-Warnungen. Erfordert Snort auf dem Router; der Sensor ist anfangs deaktiviert."
         }
@@ -460,7 +460,7 @@
           "force_wireless_macs": "Drahtlose MACs erzwingen (Eine pro Zeile)"
         },
         "data_description": {
-          "tracked_devices": "Leer lassen, um alle Geräte zu verfolgen.",
+          "tracked_devices": "Dieses Feld und die Liste darunter leer lassen, um alle Geräte zu verfolgen.",
           "manual_tracked_devices": "MAC-Adressen von Geräten, die gerade nicht verbunden sind, damit sie verfolgt werden, sobald sie es sind."
         }
       }

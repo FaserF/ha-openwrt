@@ -146,7 +146,7 @@
           "enable_services": "Shows whether each service on the router is running, with switches to start and stop them.",
           "enable_firewall": "Switches for the router's firewall rules and port forwards.",
           "enable_sqm": "Switches and bandwidth limits for each SQM instance. Needs sqm-scripts on the router.",
-          "enable_vpn": "Status of WireGuard, OpenVPN and Tailscale on the router.",
+          "enable_vpn": "Status of WireGuard, OpenVPN and Tailscale on the router, with switches for the WireGuard interfaces.",
           "enable_nlbwmon_sensors": "Ranks the 5 hosts using the most bandwidth. Needs nlbwmon on the router.",
           "enable_snort_sensors": "Counts Snort alerts. Needs Snort on the router; the sensor starts disabled."
         }
@@ -233,7 +233,7 @@
           "manual_tracked_devices": "Manual MAC Whitelist (One per line)"
         },
         "data_description": {
-          "tracked_devices": "Leave empty to track every device.",
+          "tracked_devices": "Leave this and the list below empty to track every device.",
           "manual_tracked_devices": "MAC addresses of devices that aren't connected right now, so they are tracked once they are."
         }
       },
@@ -336,7 +336,7 @@
           "consider_home": "How long a device that drops off the network still counts as home, so a short sleep doesn't mark it away.",
           "dhcp_software": "The DHCP server whose leases give devices their names and IP addresses. Auto-detect suits most routers.",
           "auto_backup": "Saves a backup of the router's settings to Home Assistant before installing a firmware update.",
-          "backup_retention_days": "Older backups are deleted when a new one is made.",
+          "backup_retention_days": "How long the backup action keeps its backups. Older ones are deleted when it makes a new one.",
           "custom_firmware_repo": "The GitHub repository whose releases hold your own builds. Leave empty for official OpenWrt releases.",
           "asu_url": "The server that builds firmware images with your installed packages. Keep the default unless you run your own.",
           "target_override": "Only needed when the router reports a target the update check finds no images for. Leave empty otherwise.",
@@ -344,7 +344,7 @@
           "mqtt_presence": "The router reports Wi-Fi joins and leaves over MQTT, and these replace the built-in device trackers. Needs Device Tracking, which is in the Packages Summary step.",
           "redeploy_user": "Asks for the root login, then recreates the homeassistant user and its permissions on the router.",
           "trust_stale_arp": "Counts devices whose ARP entry is STALE as home. Turn off to mark idle devices away sooner, at the risk of flickering.",
-          "trust_bridge_fdb": "Uses the bridge's MAC table to see wired devices that only talk to other local devices. Turn off to rely on ARP alone, which notices departures sooner.",
+          "trust_bridge_fdb": "Uses the bridge's MAC table to see wired devices that only talk to other local devices. Turn off to rely on ARP alone.",
           "force_wireless_macs": "MAC addresses to treat as Wi-Fi clients, one per line. Use it for devices behind a separate access point, which the router sees as wired and would keep at home.",
           "gps_modem_port": "The modem's AT command port on the router. Needs stty and timeout on the router.",
           "reverse_dns": "Looks up a name for devices without a DHCP hostname, through Home Assistant's DNS server.",
@@ -394,7 +394,7 @@
           "enable_services": "Shows whether each service on the router is running, with switches to start and stop them.",
           "enable_firewall": "Switches for the router's firewall rules and port forwards.",
           "enable_sqm": "Switches and bandwidth limits for each SQM instance. Needs sqm-scripts on the router.",
-          "enable_vpn": "Status of WireGuard, OpenVPN and Tailscale on the router.",
+          "enable_vpn": "Status of WireGuard, OpenVPN and Tailscale on the router, with switches for the WireGuard interfaces.",
           "enable_nlbwmon_sensors": "Ranks the 5 hosts using the most bandwidth. Needs nlbwmon on the router.",
           "enable_snort_sensors": "Counts Snort alerts. Needs Snort on the router; the sensor starts disabled."
         }
@@ -460,7 +460,7 @@
           "force_wireless_macs": "Force Wireless MACs (One per line)"
         },
         "data_description": {
-          "tracked_devices": "Leave empty to track every device.",
+          "tracked_devices": "Leave this and the list below empty to track every device.",
           "manual_tracked_devices": "MAC addresses of devices that aren't connected right now, so they are tracked once they are."
         }
       }
