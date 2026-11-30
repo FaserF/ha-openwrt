@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import ipaddress
 import logging
 import socket
@@ -11,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
 
 import voluptuous as vol
+from homeassistant.components import network
 from homeassistant.config_entries import (
     ConfigFlowResult,
 )
@@ -67,10 +67,9 @@ def _is_private_ipv4(value: str) -> bool:
 def _router_rank(router: Mapping[str, Any]) -> tuple[Any, ...]:
     """Sort key putting the likeliest OpenWrt router first.
 
-    More capabilities first: the LuCI probe alone also accepts any web server
-    that answers 200 for luci.js, while ubus and a dropbear SSH banner are
-    OpenWrt-specific. Then ubus, then a resolved hostname, then IP order, so
-    the list is the same on every scan.
+    More capabilities first, since each one is a separate probe that matched.
+    Then ubus, the most OpenWrt-specific probe, then a resolved hostname, then
+    IP order, so the list is the same on every scan.
     """
     capabilities = router.get("capabilities", [])
     host = router["host"]
@@ -186,16 +185,17 @@ class DiscoveryFlowMixin:
         """Gather potential router IPs from defaults, HA adapters and known hosts."""
         potential_hosts: set[str] = {"192.168.1.1", "192.168.0.1", "10.0.0.1"}
 
-        with contextlib.suppress(Exception):
-            from homeassistant.components import network
-
-            adapters = await network.async_get_adapters(self.hass)
-            for adapter in adapters:
-                for ipv4 in adapter.get("ipv4", []):
-                    local_ip = ipv4.get("address")
-                    if local_ip and (parts := local_ip.split(".")) and len(parts) == 4:
-                        potential_hosts.add(".".join([*parts[:-1], "1"]))
-                        potential_hosts.add(".".join([*parts[:-1], "254"]))
+        # Only the interfaces enabled in Settings > Network (by default the one
+        # with the default route), as core's discovery integrations do. That
+        # leaves out Docker and other container bridges.
+        for local_ip in await network.async_get_enabled_source_ips(self.hass):
+            if (
+                local_ip.version == 4
+                and not local_ip.is_loopback
+                and not local_ip.is_link_local
+            ):
+                prefix = str(local_ip).rsplit(".", 1)[0]
+                potential_hosts.update({f"{prefix}.1", f"{prefix}.254"})
 
         # Other OpenWrt devices (e.g. access points) may only be known to an
         # already-configured router, through its DHCP leases or neighbours.
