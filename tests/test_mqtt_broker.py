@@ -516,3 +516,25 @@ async def test_options_failed_deploy_releases_the_new_login(hass) -> None:
             restore.assert_awaited_once_with(
                 hass, USERNAME, PASSWORD, "OpenWrt MQTT presence (kitchen)"
             )
+
+
+async def test_remove_entry_gives_up_on_a_hanging_router() -> None:
+    """A router that never answers can't hold up removing the entry."""
+    import asyncio
+
+    import custom_components.openwrt as integration
+
+    client = AsyncMock()
+
+    async def hang() -> None:
+        await asyncio.sleep(3600)
+
+    client.connect.side_effect = hang
+    with (
+        patch.object(integration, "REMOVE_ENTRY_ROUTER_TIMEOUT", 0.05),
+        patch.object(integration, "async_remove_broker_user", AsyncMock()),
+        patch.object(integration, "create_client", MagicMock(return_value=client)),
+    ):
+        await asyncio.wait_for(
+            async_remove_entry(MagicMock(), _entry(MANAGED_OPTIONS)), timeout=2
+        )

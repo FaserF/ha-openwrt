@@ -356,6 +356,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> 
     return unload_ok
 
 
+# Longest a removed entry waits for its router, disconnect included.
+REMOVE_ENTRY_ROUTER_TIMEOUT = 60
+
+
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Undo MQTT presence when the router is removed: its login and its scripts."""
     if entry.options.get(CONF_MQTT_MANAGED) and entry.options.get(CONF_MQTT_USERNAME):
@@ -367,13 +371,14 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     # Best effort: the router may be offline, and removal must not hang on it.
     client = create_client(hass, dict(entry.data))
     try:
-        async with asyncio.timeout(60):
-            await client.connect()
-            await async_remove_mqtt_presence(client)
+        async with asyncio.timeout(REMOVE_ENTRY_ROUTER_TIMEOUT):
+            try:
+                await client.connect()
+                await async_remove_mqtt_presence(client)
+            finally:
+                await client.disconnect()
     except Exception as err:  # noqa: BLE001
         _LOGGER.warning("Could not remove the MQTT presence scripts: %s", err)
-    finally:
-        await client.disconnect()
 
 
 async def async_remove_config_entry_device(
