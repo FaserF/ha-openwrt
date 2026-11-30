@@ -74,7 +74,8 @@
           "use_ssl": "SSL verwenden (HTTPS)",
           "port": "Port (Optional)",
           "dhcp_software": "DHCP Software",
-          "skip_random_mac": "Geräte mit zufälligen MAC-Adressen ignorieren"
+          "skip_random_mac": "Geräte mit zufälligen MAC-Adressen ignorieren",
+          "connection_type": "Verbindungstyp"
         }
       },
       "permissions": {
@@ -198,7 +199,10 @@
       },
       "deploy_failed": {
         "title": "Übertragung fehlgeschlagen",
-        "description": "Die Übertragung der MQTT-Präsenz-Skripte ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung und den freien Speicherplatz deines Routers."
+        "description": "Die Übertragung der MQTT-Präsenz-Skripte ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung und den freien Speicherplatz deines Routers.",
+        "data": {
+          "action": "Aktion"
+        }
       }
     },
     "error": {
@@ -309,11 +313,17 @@
       },
       "options_deploy_failed": {
         "title": "Übertragung fehlgeschlagen",
-        "description": "Die Übertragung der MQTT-Präsenz-Skripte ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung und den freien Speicherplatz deines Routers."
+        "description": "Die Übertragung der MQTT-Präsenz-Skripte ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung und den freien Speicherplatz deines Routers.",
+        "data": {
+          "action": "Aktion"
+        }
       },
       "options_remove_failed": {
         "title": "Entfernung fehlgeschlagen",
-        "description": "Das Entfernen der MQTT-Präsenz-Skripte vom Router ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung deines Routers."
+        "description": "Das Entfernen der MQTT-Präsenz-Skripte vom Router ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung deines Routers.",
+        "data": {
+          "action": "Aktion"
+        }
       },
       "options_redeploy_user": {
         "title": "Home Assistant Benutzer neu übertragen",
