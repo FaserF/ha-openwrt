@@ -54,6 +54,11 @@ type OpenWrtConfigEntry = ConfigEntry
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     """Set up integration."""
+    # Older versions raised their own repair on a failed login, which stayed
+    # after the login worked again. Home Assistant's reauthentication replaces it.
+    for domain, issue_id in list(ir.async_get(hass).issues):
+        if domain == DOMAIN and issue_id.startswith("auth_failed_"):
+            ir.async_delete_issue(hass, DOMAIN, issue_id)
     return True
 
 
@@ -261,11 +266,6 @@ async def _async_cleanup_disabled_features(
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up from a config entry."""
-    # Older versions raised their own repair on a failed login, which stayed
-    # after the login worked again. Home Assistant's reauthentication replaces it.
-    for domain, issue_id in list(ir.async_get(hass).issues):
-        if domain == DOMAIN and issue_id.startswith("auth_failed_"):
-            ir.async_delete_issue(hass, DOMAIN, issue_id)
     client = create_client(hass, {**entry.data, **entry.options})
 
     try:

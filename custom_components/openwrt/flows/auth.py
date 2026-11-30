@@ -248,7 +248,7 @@ class AuthFlowMixin:
 
         Reconfigure leaves it empty: the stored value must not reach the
         browser, where an admin could reveal it. Empty keeps the stored value
-        (see _keep_stored_secrets), as in the MQTT integration.
+        (see _keep_stored_secrets).
         """
         if self.source == SOURCE_RECONFIGURE:
             return vol.Optional(key)
