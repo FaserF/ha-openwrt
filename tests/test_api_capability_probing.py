@@ -55,7 +55,7 @@ async def test_probe_openwrt_success_asset(flow, hass) -> None:
         if "luci-static" in url:
             return create_mock_response(
                 status=200,
-                text="Nothing here",
+                text="const Headers=Class.extend({__name__:'LuCI.headers',",
                 headers={"Content-Type": "application/javascript"},
             )
         return create_mock_response(status=404)
@@ -68,9 +68,24 @@ async def test_probe_openwrt_success_asset(flow, hass) -> None:
         "custom_components.openwrt.config_flow.async_get_clientsession",
         return_value=mock_session,
     ):
-        assert await flow._async_probe_openwrt("192.168.1.1") == [
+        assert await flow._async_probe_openwrt("192.0.2.1") == [
             CONNECTION_TYPE_LUCI_RPC,
         ]
+
+
+async def test_probe_openwrt_rejects_catch_all_server(flow, hass) -> None:
+    """Test a server answering 200 with the same page for every path isn't LuCI."""
+    page = create_mock_response(text="<html><title>Welcome</title></html>")
+    page.json.side_effect = aiohttp.ContentTypeError(MagicMock(), ())
+    mock_session = MagicMock()
+    mock_session.get.return_value = page
+    mock_session.post.return_value = page
+
+    with patch(
+        "custom_components.openwrt.config_flow.async_get_clientsession",
+        return_value=mock_session,
+    ):
+        assert await flow._async_probe_openwrt("192.0.2.1") == []
 
 
 async def test_probe_openwrt_exclusion_valetudo(flow, hass) -> None:

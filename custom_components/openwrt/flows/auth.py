@@ -474,7 +474,9 @@ class AuthFlowMixin:
         with contextlib.suppress(Exception):
             async with asyncio.timeout(2):
                 async with session.get(asset_url) as resp:
-                    if resp.status == 200:
+                    # A catch-all web server answers 200 for any path, so check
+                    # that this is LuCI's script: it names its classes "LuCI.*"
+                    if resp.status == 200 and "LuCI." in await resp.text():
                         return True
 
         return False
