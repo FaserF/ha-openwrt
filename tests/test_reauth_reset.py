@@ -14,9 +14,9 @@ ENTRY_DATA = {
     "username": "homeassistant",
     "password": "stale-password",
 }
-# Documentation MAC addresses (RFC 7042)
-ROUTER_MAC = "00:00:5e:00:53:01"
-OTHER_MAC = "00:00:5e:00:53:02"
+# Locally administered MAC addresses, which scripts/check_private_data.py allows
+ROUTER_MAC = "02:00:00:00:00:01"
+OTHER_MAC = "02:00:00:00:00:02"
 
 
 class AbortFlow(Exception):
