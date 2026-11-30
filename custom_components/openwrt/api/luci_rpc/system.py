@@ -456,6 +456,11 @@ class LuciRpcSystemMixin:
                 )
             )
 
+        # The checks below need a working login. Without one, each of them
+        # would only wait for the unreachable router again.
+        if not self._connected:
+            return results
+
         # 2. Check for luci object
         try:
             # Try to call a simple luci method

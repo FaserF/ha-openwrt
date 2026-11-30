@@ -8,7 +8,7 @@ from typing import Any
 
 import aiohttp
 
-from ..base import OpenWrtClient
+from ..base import LOGIN_TIMEOUT, OpenWrtClient
 from ..provisioning import build_provision_script
 from .devices import LuciRpcDevicesMixin
 from .exceptions import (
@@ -391,6 +391,7 @@ class LuciRpcClient(
                 json=payload,
                 headers={"Content-Type": "application/json"},
                 ssl=self.verify_ssl if self.use_ssl else False,
+                timeout=LOGIN_TIMEOUT,
             ) as response:
                 if response.status == 404:
                     msg = (

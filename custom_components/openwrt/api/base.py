@@ -69,6 +69,12 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
+# A reachable router accepts a TCP connection within milliseconds, however slow
+# it is to answer, so a login stops waiting for an unreachable one after this.
+CONNECT_TIMEOUT = 5
+# aiohttp's default (5 minutes in total, 30 s to connect) with that connect time.
+LOGIN_TIMEOUT = aiohttp.ClientTimeout(total=5 * 60, sock_connect=CONNECT_TIMEOUT)
+
 __all__ = [
     "AccessControl",
     "AdBlockStatus",

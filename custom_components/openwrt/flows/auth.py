@@ -381,7 +381,10 @@ class AuthFlowMixin:
             ):
                 with contextlib.suppress(Exception):
                     if client:
-                        results = await client.perform_diagnostics()
+                        # A router that stops answering after the login would
+                        # hold each check for minutes: report the error alone.
+                        async with asyncio.timeout(15):
+                            results = await client.perform_diagnostics()
                         if results:
                             # Get translations for report
                             translations = await translation.async_get_translations(

@@ -97,6 +97,11 @@ class SshSystemDiagnosticsMixin:
                     )
                 )
 
+        # The checks below need a working login. Without one, each of them
+        # would only wait for the unreachable router again.
+        if not self._connected:
+            return results
+
         # 1. Check Shell Access
         try:
             output = await self.execute_command("echo 'OpenWrt-SSH-Test'")
