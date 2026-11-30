@@ -19,6 +19,7 @@ from custom_components.openwrt.const import (
     DOMAIN,
 )
 from custom_components.openwrt.device_tracker import async_setup_entry
+from custom_components.openwrt.flows.helpers import PASSWORD_UNCHANGED
 
 
 @pytest.fixture
@@ -302,7 +303,8 @@ async def test_options_flow_mqtt_disable_in_substep(
     """Test disabling MQTT presence in options_mqtt_presence sub-step correctly removes presence."""
     from custom_components.openwrt.config_flow import OpenWrtOptionsFlow
 
-    mock_config_entry.options = {CONF_MQTT_PRESENCE: True}
+    stored = "kept-" + mock_config_entry.entry_id
+    mock_config_entry.options = {CONF_MQTT_PRESENCE: True, CONF_MQTT_PASSWORD: stored}
     mock_config_entry.add_to_hass(hass)
 
     flow = OpenWrtOptionsFlow(mock_config_entry)
@@ -337,8 +339,9 @@ async def test_options_flow_mqtt_disable_in_substep(
         assert result["step_id"] == "options_mqtt_presence"
 
         # Disable MQTT in sub-step
+        # The form's password field still holds the placeholder.
         result = await flow.async_step_options_mqtt_presence(
-            {CONF_MQTT_PRESENCE: False}
+            {CONF_MQTT_PRESENCE: False, CONF_MQTT_PASSWORD: PASSWORD_UNCHANGED}
         )
         assert result["step_id"] == "options_permissions"
         assert not mock_remove.called
@@ -347,6 +350,7 @@ async def test_options_flow_mqtt_disable_in_substep(
         result = await flow.async_step_options_permissions({"acknowledge": True})
         result = await flow.async_step_options_packages({"track_devices": False})
         assert result["type"] in ("create_entry", "CREATE_ENTRY")
+        assert result["data"][CONF_MQTT_PASSWORD] == stored
         assert mock_remove.called
 
 
