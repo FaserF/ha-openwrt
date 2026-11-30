@@ -62,16 +62,11 @@ async def test_slow_diagnostics_give_up_and_report_the_error(hass) -> None:
     client.connect = AsyncMock(side_effect=UbusConnectionError("unreachable"))
     client.perform_diagnostics = AsyncMock(side_effect=asyncio.Event().wait)
 
-    real_timeout = asyncio.timeout
-
     with (
         patch(
             "custom_components.openwrt.config_flow.create_client", return_value=client
         ),
-        patch(
-            "asyncio.timeout",
-            side_effect=lambda delay: real_timeout(0 if delay == 15 else delay),
-        ),
+        patch("custom_components.openwrt.flows.auth.DIAGNOSTICS_TIMEOUT", 0),
     ):
         error = await flow._test_connection({"host": HOST, "username": "root"})
 

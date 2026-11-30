@@ -336,6 +336,13 @@ sys.modules["homeassistant.components.update"].UpdateEntityFeature = MockEnum(
 )
 
 
+@pytest.fixture(autouse=True)
+def no_ssh_socket() -> Generator[MagicMock]:
+    """Tests mock paramiko, so the SSH client gets no real TCP connection."""
+    with patch("socket.create_connection") as create_connection:
+        yield create_connection
+
+
 @pytest.fixture
 def mock_setup_entry() -> Generator[AsyncMock]:
     """Override async_setup_entry."""

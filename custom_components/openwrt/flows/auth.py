@@ -78,6 +78,9 @@ def create_client(*args: Any, **kwargs: Any) -> Any:
 
 _LOGGER = logging.getLogger(__name__)
 
+# Seconds the diagnostics after a failed connection test may take.
+DIAGNOSTICS_TIMEOUT = 15
+
 CONNECTION_TYPE_MAP = {
     CONNECTION_TYPE_UBUS: "ubus (HTTP/HTTPS)",
     CONNECTION_TYPE_LUCI_RPC: "LuCI RPC",
@@ -383,7 +386,7 @@ class AuthFlowMixin:
                     if client:
                         # A router that stops answering after the login would
                         # hold each check for minutes: report the error alone.
-                        async with asyncio.timeout(15):
+                        async with asyncio.timeout(DIAGNOSTICS_TIMEOUT):
                             results = await client.perform_diagnostics()
                         if results:
                             # Get translations for report
