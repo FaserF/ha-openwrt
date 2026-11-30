@@ -377,7 +377,7 @@ async def test_discovery_only_guesses_gateways_on_enabled_lan_adapters(hass) -> 
         adapter("lo", "127.0.0.1", True),
         adapter("eth0", "192.0.2.15", True),
         adapter("eth1", "169.254.83.107", True),
-        adapter("docker0", "172.17.0.1", False),
+        adapter("docker0", "198.51.100.1", False),
     ]
 
     with patch(
