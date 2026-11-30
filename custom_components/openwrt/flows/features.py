@@ -137,7 +137,8 @@ class FeaturesFlowMixin:
             self._data.update(user_input)
             if user_input.get(CONF_TRACK_DEVICES):
                 return await self.async_step_selective_tracking()
-            return await self.async_step_mqtt_presence()
+            # MQTT presence only feeds device trackers, so it has nothing to do.
+            return await self._create_entry()
 
         if getattr(self, "_packages", None) is None:
             return await self.async_step_mqtt_presence()

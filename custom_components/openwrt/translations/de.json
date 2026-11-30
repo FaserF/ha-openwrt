@@ -105,6 +105,9 @@
           "enable_nlbwmon_sensors": "NLBWMon Top-Hosts-Sensor aktivieren",
           "enable_snort_sensors": "Snort IDS-Sensor aktivieren",
           "acknowledge": "Ich habe diese Informationen geprüft und möchte fortfahren"
+        },
+        "data_description": {
+          "track_devices": "Erstellt einen Geräte-Tracker für jeden Netzwerk-Client. Die MQTT Präsenzerkennung speist nur diese Tracker und wird daher nur angeboten, wenn dies aktiviert ist."
         }
       },
       "provision_user": {
@@ -250,6 +253,9 @@
           "reverse_dns": "Hostnamen per Reverse-DNS auflösen",
           "use_hostname_as_name": "Router-Hostnamen als Gerätenamen verwenden und Untergeräte präfixieren"
         },
+        "data_description": {
+          "mqtt_presence": "Der Router meldet WLAN-Verbindungen und -Trennungen per MQTT, und diese ersetzen die eingebauten Geräte-Tracker. Erfordert die Geräteverfolgung, die im Schritt Paket-Übersicht eingestellt wird."
+        },
         "description": "Konfiguriere die Optionen der OpenWrt-Integration."
       },
       "options_permissions": {
@@ -287,6 +293,9 @@
           "enable_nlbwmon_sensors": "NLBWMon Top-Hosts-Sensor aktivieren",
           "enable_snort_sensors": "Snort IDS-Sensor aktivieren",
           "acknowledge": "Ich habe diese Informationen geprüft und möchte fortfahren"
+        },
+        "data_description": {
+          "track_devices": "Erstellt einen Geräte-Tracker für jeden Netzwerk-Client. Beim Deaktivieren wird auch die MQTT Präsenzerkennung deaktiviert und ihre Skripte werden vom Router entfernt."
         }
       },
       "options_mqtt_presence": {
