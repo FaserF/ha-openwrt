@@ -45,6 +45,9 @@
           "skip_random_mac": "Ignore devices with randomized MAC addresses"
         }
       },
+      "test_connection": {
+        "title": "Connecting to the Router"
+      },
       "ssh": {
         "title": "SSH Authentication",
         "description": "Enter the SSH credentials for {host}.\n\nNote: If the port is left empty, it will default to 22. SSH is **not recommended** for full sensor support (like CPU usage on some models). Use LuCI RPC or ubus if possible.\n\n[Security Best Practices]({security_link})",
@@ -133,6 +136,9 @@
           "mode": "How would you like to proceed?"
         }
       },
+      "do_provision": {
+        "title": "Creating the User"
+      },
       "reuse_user": {
         "title": "Existing User Credentials",
         "description": "Please enter the password for the existing **homeassistant** user on your router.",
@@ -146,6 +152,9 @@
         "data": {
           "use_new_user": "Switch to new user now"
         }
+      },
+      "wait_new_user": {
+        "title": "Checking the New Login"
       },
       "provision_failed": {
         "title": "Provisioning Failed",
@@ -166,6 +175,9 @@
           "password": "Password (Optional if using SSH key or blank)",
           "port": "SSH Port"
         }
+      },
+      "run_repair": {
+        "title": "Repairing the Router"
       },
       "repair_failed": {
         "title": "Automatic Repair Failed",
@@ -214,6 +226,9 @@
       "deploy_mqtt_presence": {
         "title": "Deploying Scripts",
         "description": "Deploying the presence detection scripts to your router. This may take a moment..."
+      },
+      "do_deploy_mqtt_presence": {
+        "title": "Deploying Scripts"
       },
       "deploy_failed": {
         "title": "Deployment Failed",
@@ -334,6 +349,9 @@
           "mqtt_password": "MQTT Password"
         }
       },
+      "options_do_deploy_mqtt_presence": {
+        "title": "Deploying Scripts"
+      },
       "options_mqtt_zone": {
         "title": "MQTT Presence Location Zone",
         "description": "Select the Home Assistant Zone entity that corresponds to the location of this router. The presence status reported by this router will be associated with this zone.",
@@ -356,6 +374,9 @@
           "username": "Root Username",
           "password": "Root Password"
         }
+      },
+      "options_do_redeploy_user": {
+        "title": "Recreating the User"
       },
       "options_redeploy_user_failed": {
         "title": "Redeployment Failed",

@@ -45,6 +45,9 @@
           "skip_random_mac": "Geräte mit zufälligen MAC-Adressen ignorieren"
         }
       },
+      "test_connection": {
+        "title": "Verbindung wird hergestellt"
+      },
       "ssh": {
         "title": "SSH Authentifizierung",
         "description": "Gib die SSH-Zugangsdaten für {host} ein.\n\nHinweis: Wenn der Port leer gelassen wird, wird standardmäßig 22 verwendet. SSH wird für volle Sensorunterstützung (wie CPU-Last auf einigen Modellen) **nicht empfohlen**. Nutze nach Möglichkeit LuCI RPC oder ubus.\n\n[Sicherheitshinweise]({security_link})",
@@ -133,6 +136,9 @@
           "mode": "Wie möchtest du fortfahren?"
         }
       },
+      "do_provision": {
+        "title": "Benutzer wird erstellt"
+      },
       "reuse_user": {
         "title": "Bestehende Zugangsdaten",
         "description": "Bitte gib das Passwort für den existierenden **homeassistant** Benutzer auf deinem Router ein.",
@@ -146,6 +152,9 @@
         "data": {
           "use_new_user": "Jetzt zum neuen Benutzer wechseln"
         }
+      },
+      "wait_new_user": {
+        "title": "Neuer Login wird geprüft"
       },
       "provision_failed": {
         "title": "Benutzer-Erstellung fehlgeschlagen",
@@ -166,6 +175,9 @@
           "password": "Passwort (optional bei SSH-Key oder leer)",
           "port": "SSH-Port"
         }
+      },
+      "run_repair": {
+        "title": "Router wird repariert"
       },
       "repair_failed": {
         "title": "Automatische Reparatur fehlgeschlagen",
@@ -214,6 +226,9 @@
       "deploy_mqtt_presence": {
         "title": "Skripte werden übertragen",
         "description": "Übertrage die Präsenzerkennungs-Skripte auf deinen Router. Dies kann einen Moment dauern..."
+      },
+      "do_deploy_mqtt_presence": {
+        "title": "Skripte werden übertragen"
       },
       "deploy_failed": {
         "title": "Übertragung fehlgeschlagen",
@@ -334,6 +349,9 @@
           "mqtt_password": "MQTT Passwort"
         }
       },
+      "options_do_deploy_mqtt_presence": {
+        "title": "Skripte werden übertragen"
+      },
       "options_mqtt_zone": {
         "title": "MQTT Präsenz Standort-Zone",
         "description": "Wähle die Home Assistant Zone-Entität aus, die dem Standort dieses Routers entspricht. Der von diesem Router gemeldete Präsenzstatus wird dieser Zone zugeordnet.",
@@ -356,6 +374,9 @@
           "username": "Root Benutzername",
           "password": "Root Passwort"
         }
+      },
+      "options_do_redeploy_user": {
+        "title": "Benutzer wird neu erstellt"
       },
       "options_redeploy_user_failed": {
         "title": "Neuübertragung fehlgeschlagen",
