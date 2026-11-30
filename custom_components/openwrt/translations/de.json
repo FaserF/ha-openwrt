@@ -368,7 +368,7 @@
     },
     "flow_type": {
       "options": {
-        "detect": "Automatische Erkennung",
+        "discovery": "Automatische Erkennung",
         "manual": "Manuelle Konfiguration"
       }
     }
