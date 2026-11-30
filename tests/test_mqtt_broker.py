@@ -138,7 +138,7 @@ def test_options_managed_login_is_reused_or_rotated() -> None:
 
 
 def _form(current: dict) -> dict:
-    """The MQTT presence form as the REST API sends it to the frontend."""
+    """Serialize the MQTT presence form the way the REST API does."""
     serialized = probatio.to_field_list(
         mqtt_presence_schema(current, EXTERNAL, enabled=True),
         custom_serializer=cv.custom_serializer,
@@ -407,6 +407,53 @@ async def test_options_switch_to_manual_removes_managed_login(hass) -> None:
     assert result["type"] == "CREATE_ENTRY"
     ensure.assert_not_awaited()
     remove.assert_awaited_once_with(hass, USERNAME)
+
+
+@pytest.mark.parametrize(
+    ("submitted", "deployed"),
+    [
+        (PASSWORD_UNCHANGED, PASSWORD),
+        (OLD_PASSWORD, OLD_PASSWORD),
+        (None, ""),  # cleared: the frontend leaves the field out
+    ],
+)
+async def test_options_redeploy_deploys_resolved_password(
+    hass, submitted: str | None, deployed: str
+) -> None:
+    """The router and the entry get the real password, never the placeholder."""
+    current = {
+        CONF_MQTT_PRESENCE: True,
+        CONF_MQTT_USERNAME: "me",
+        CONF_MQTT_PASSWORD: PASSWORD,
+    }
+    flow = _options_flow(hass, current)
+    flow._options = {**current, CONF_REDEPLOY_MQTT: True}
+    form = {
+        CONF_MQTT_PRESENCE: True,
+        CONF_MQTT_BROKER: "broker.example",
+        CONF_MQTT_PORT: 1883,
+        CONF_MQTT_USERNAME: "me",
+    }
+    if submitted is not None:
+        form[CONF_MQTT_PASSWORD] = submitted
+    base = "custom_components.openwrt.flows.options_mqtt"
+    deploy = AsyncMock(return_value=(True, None))
+    with (
+        patch(f"{base}.async_get_broker_defaults", AsyncMock(return_value=EXTERNAL)),
+        patch(
+            "custom_components.openwrt.config_flow.create_client",
+            MagicMock(return_value=AsyncMock()),
+        ),
+        patch(
+            "custom_components.openwrt.helpers.mqtt_presence.async_deploy_mqtt_presence",
+            deploy,
+        ),
+    ):
+        await flow.async_step_options_mqtt_presence(form)
+        result = await flow.async_step_options_do_deploy_mqtt_presence()
+    assert result["type"] == "CREATE_ENTRY"
+    assert deploy.await_args.args[2]["password"] == deployed
+    assert result["data"][CONF_MQTT_PASSWORD] == deployed
 
 
 async def test_options_redeploy_rotates_managed_password(hass) -> None:
