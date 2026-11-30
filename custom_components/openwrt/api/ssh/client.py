@@ -5,6 +5,7 @@ import asyncio
 import contextlib
 import logging
 import shlex
+import socket
 from typing import Any
 
 import paramiko  # type: ignore[import-untyped]
@@ -314,7 +315,9 @@ class SshClient(
                     "hostname": self.host,
                     "port": self.port,
                     "username": self.username,
-                    "timeout": CONNECT_TIMEOUT,
+                    # Bounds the key exchange and login. The TCP connection
+                    # below has its own, shorter limit.
+                    "timeout": 10,
                     "allow_agent": False,
                     "look_for_keys": False,
                 }
@@ -335,6 +338,9 @@ class SshClient(
                     connect_kwargs["password"] = self.password
 
                 try:
+                    connect_kwargs["sock"] = socket.create_connection(
+                        (self.host, self.port), CONNECT_TIMEOUT
+                    )
                     client.connect(**connect_kwargs)
                 except paramiko.AuthenticationException as err:
                     msg = f"SSH auth failed for {self.username}@{self.host}. Check credentials/key."
