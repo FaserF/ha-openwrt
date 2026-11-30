@@ -61,7 +61,9 @@ def mqtt_presence_schema(
             vol.Optional(
                 CONF_MQTT_PASSWORD,
                 default="" if managed else current.get(CONF_MQTT_PASSWORD, ""),
-            ): str,
+            ): selector.TextSelector(
+                selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+            ),
         }
     )
 
