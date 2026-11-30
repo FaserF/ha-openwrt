@@ -8,16 +8,16 @@ import voluptuous as vol
 from homeassistant.config_entries import (
     ConfigFlowResult,
 )
-from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.helpers import selector
 
 from ..const import (
-    CONF_MQTT_BROKER,
+    CONF_MQTT_MANAGED,
     CONF_MQTT_PASSWORD,
-    CONF_MQTT_PORT,
     CONF_MQTT_PRESENCE,
     CONF_MQTT_USERNAME,
     CONF_MQTT_ZONE,
+    CONF_REDEPLOY_MQTT,
     CONF_REDEPLOY_USER,
     CONNECTION_TYPE_LUCI_RPC,
     CONNECTION_TYPE_SSH,
@@ -25,8 +25,17 @@ from ..const import (
     DATA_COORDINATOR,
     DOMAIN,
 )
+from ..helpers.mqtt_broker import (
+    async_ensure_broker_user,
+    async_get_broker_defaults,
+    async_release_broker_user,
+    async_remove_broker_user,
+    broker_user_display_name,
+)
 from .helpers import (
     _build_mqtt_deploy_args,
+    mqtt_presence_options,
+    mqtt_presence_schema,
     should_redeploy_mqtt_presence,
 )
 
@@ -55,6 +64,9 @@ class OptionsMqttFlowMixin:
     ) -> ConfigFlowResult:
         """Handle MQTT presence step in options flow."""
         errors: dict[str, str] = {}
+        defaults = await async_get_broker_defaults(
+            self.hass, self._config_entry.data[CONF_HOST]
+        )
         if user_input is not None:
             if self._permissions is None:
                 try:
@@ -74,35 +86,21 @@ class OptionsMqttFlowMixin:
             if self._permissions and not self._permissions.write_mqtt:
                 errors["base"] = "mqtt_permission_missing"
             else:
-                self._options.update(user_input)
+                self._options.update(
+                    mqtt_presence_options(
+                        user_input,
+                        self._config_entry.options,
+                        defaults,
+                        self._config_entry.title,
+                        rotate=bool(self._options.get(CONF_REDEPLOY_MQTT)),
+                    )
+                )
                 return await self.async_step_options_mqtt_zone()
 
-        current = self._config_entry.options
         return self.async_show_form(
             step_id="options_mqtt_presence",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(
-                        CONF_MQTT_PRESENCE,
-                        default=True,
-                    ): bool,
-                    vol.Optional(
-                        CONF_MQTT_BROKER,
-                        default=current.get(CONF_MQTT_BROKER, ""),
-                    ): str,
-                    vol.Optional(
-                        CONF_MQTT_PORT,
-                        default=current.get(CONF_MQTT_PORT, 1883),
-                    ): int,
-                    vol.Optional(
-                        CONF_MQTT_USERNAME,
-                        default=current.get(CONF_MQTT_USERNAME, ""),
-                    ): str,
-                    vol.Optional(
-                        CONF_MQTT_PASSWORD,
-                        default=current.get(CONF_MQTT_PASSWORD, ""),
-                    ): str,
-                }
+            data_schema=mqtt_presence_schema(
+                self._config_entry.options, defaults, enabled=True
             ),
             errors=errors,
         )
@@ -135,11 +133,20 @@ class OptionsMqttFlowMixin:
         """Perform the actual deployment in options flow."""
         from ..helpers.mqtt_presence import async_deploy_mqtt_presence
 
+        old = self._config_entry.options
+        current_opts = {**old, **self._options}
         client = create_client(self.hass, {**self._config_entry.data, **self._options})
+        error: str | None
         try:
+            if current_opts.get(CONF_MQTT_MANAGED):
+                await async_ensure_broker_user(
+                    self.hass,
+                    current_opts[CONF_MQTT_USERNAME],
+                    current_opts[CONF_MQTT_PASSWORD],
+                    broker_user_display_name(self._config_entry.title),
+                )
             await client.connect()
 
-            current_opts = {**self._config_entry.options, **self._options}
             mqtt_config, tracked_devices, consider_home = _build_mqtt_deploy_args(
                 current_opts
             )
@@ -148,22 +155,30 @@ class OptionsMqttFlowMixin:
                 self.hass, client, mqtt_config, tracked_devices, consider_home
             )
             if success:
+                # The router no longer uses a managed login it was switched away from.
+                if old.get(CONF_MQTT_MANAGED) and (
+                    not current_opts.get(CONF_MQTT_MANAGED)
+                    or old.get(CONF_MQTT_USERNAME)
+                    != current_opts.get(CONF_MQTT_USERNAME)
+                ):
+                    await async_remove_broker_user(self.hass, old[CONF_MQTT_USERNAME])
                 if self._options.get(CONF_REDEPLOY_USER) and not self._root_credentials:
                     return await self.async_step_options_redeploy_user()
                 return self.async_create_entry(title="", data=self._options)
-
-            return self.async_show_form(
-                step_id="options_deploy_failed",
-                description_placeholders={"error": error or "Unknown error"},
-            )
         except Exception as err:
             _LOGGER.exception("Deployment failed")
-            return self.async_show_form(
-                step_id="options_deploy_failed",
-                description_placeholders={"error": str(err)},
-            )
+            error = str(err)
         finally:
             await client.disconnect()
+
+        # Nothing is saved: give the login back its stored password, or delete
+        # it if it was new.
+        if current_opts.get(CONF_MQTT_MANAGED):
+            await async_release_broker_user(self.hass, current_opts[CONF_MQTT_USERNAME])
+        return self.async_show_form(
+            step_id="options_deploy_failed",
+            description_placeholders={"error": error or "Unknown error"},
+        )
 
     async def async_step_options_deploy_failed(
         self, user_input: dict[str, Any] | None = None
@@ -187,6 +202,12 @@ class OptionsMqttFlowMixin:
     async def async_step_options_do_remove_mqtt_presence(self) -> ConfigFlowResult:
         """Perform the actual MQTT presence removal in options flow."""
         from ..helpers.mqtt_presence import async_remove_mqtt_presence
+
+        # Revoke the managed login first, so the router can't publish even if
+        # cleaning it up fails.
+        old = self._config_entry.options
+        if old.get(CONF_MQTT_MANAGED) and old.get(CONF_MQTT_USERNAME):
+            await async_remove_broker_user(self.hass, old[CONF_MQTT_USERNAME])
 
         client = create_client(self.hass, self._config_entry.data)
         try:

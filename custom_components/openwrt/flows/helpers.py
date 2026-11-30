@@ -7,12 +7,14 @@ import logging
 from collections.abc import Mapping
 from typing import Any
 
+import voluptuous as vol
 from homeassistant.helpers import device_registry as dr
 
 from ..const import (
     CONF_CONSIDER_HOME,
     CONF_MANUAL_TRACKED_DEVICES,
     CONF_MQTT_BROKER,
+    CONF_MQTT_MANAGED,
     CONF_MQTT_PASSWORD,
     CONF_MQTT_PORT,
     CONF_MQTT_PRESENCE,
@@ -21,8 +23,79 @@ from ..const import (
     CONF_REDEPLOY_MQTT,
     CONF_TRACKED_DEVICES,
 )
+from ..helpers.mqtt_broker import (
+    BrokerDefaults,
+    generate_broker_password,
+    generate_broker_username,
+)
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def mqtt_presence_schema(
+    current: Mapping[str, Any], defaults: BrokerDefaults | None, enabled: bool
+) -> vol.Schema:
+    """Build the MQTT presence form, pre-filled from the entry or HA's broker.
+
+    A managed login shows as empty username and password: leaving them empty
+    keeps it managed, typing a login switches to that login.
+    """
+    managed = current.get(CONF_MQTT_MANAGED, False)
+    return vol.Schema(
+        {
+            vol.Required(CONF_MQTT_PRESENCE, default=enabled): bool,
+            vol.Optional(
+                CONF_MQTT_BROKER,
+                default=current.get(CONF_MQTT_BROKER)
+                or (defaults.broker if defaults else ""),
+            ): str,
+            vol.Optional(
+                CONF_MQTT_PORT,
+                default=current.get(CONF_MQTT_PORT)
+                or (defaults.port if defaults else 1883),
+            ): int,
+            vol.Optional(
+                CONF_MQTT_USERNAME,
+                default="" if managed else current.get(CONF_MQTT_USERNAME, ""),
+            ): str,
+            vol.Optional(
+                CONF_MQTT_PASSWORD,
+                default="" if managed else current.get(CONF_MQTT_PASSWORD, ""),
+            ): selector.TextSelector(
+                selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+            ),
+        }
+    )
+
+
+def mqtt_presence_options(
+    user_input: Mapping[str, Any],
+    current: Mapping[str, Any],
+    defaults: BrokerDefaults | None,
+    router_name: str,
+    rotate: bool = False,
+) -> dict[str, Any]:
+    """Turn the submitted MQTT presence form into options.
+
+    An empty username means "Home Assistant manages the login" when the broker
+    allows it: the current managed login is kept (with a new password if
+    ``rotate``), otherwise a new one is generated. The user itself is created
+    when the scripts are deployed.
+    """
+    options = {**user_input, CONF_MQTT_MANAGED: False}
+    if user_input.get(CONF_MQTT_USERNAME) or not (defaults and defaults.managed):
+        return options
+    options[CONF_MQTT_MANAGED] = True
+    if current.get(CONF_MQTT_MANAGED) and current.get(CONF_MQTT_USERNAME):
+        options[CONF_MQTT_USERNAME] = current[CONF_MQTT_USERNAME]
+        options[CONF_MQTT_PASSWORD] = (
+            generate_broker_password() if rotate else current[CONF_MQTT_PASSWORD]
+        )
+    else:
+        options[CONF_MQTT_USERNAME] = generate_broker_username(router_name)
+        options[CONF_MQTT_PASSWORD] = generate_broker_password()
+    return options
+
 
 # Configuration options that require redeploying MQTT presence scripts to the router when changed
 MQTT_PRESENCE_REDEPLOY_KEYS = {

@@ -50,6 +50,7 @@ A secure, production-ready Home Assistant integration for OpenWrt devices. Monit
     - Integration with the third-party [OpenWRT_HA_Presence](https://github.com/f45tb00t/OpenWRT_HA_Presence) scripts.
     - High-performance, low-latency tracking via MQTT events instead of polling.
     - Automatic script deployment and configuration directly from the Home Assistant UI.
+    - With the Mosquitto broker app, a separate MQTT login for each router is created and managed for you. See [Device Tracking](device-tracking.md#mqtt-presence-detection).
 - **Batman-adv Mesh Support**:
     - **Topology Overview**: Monitor mesh neighbors, originators (nodes), and gateways.
     - **Link Quality**: Track Transmit Quality (TQ) sensors for each mesh neighbor.

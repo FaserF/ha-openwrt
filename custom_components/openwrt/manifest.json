@@ -4,6 +4,9 @@
   "codeowners": [
     "@FaserF"
   ],
+  "after_dependencies": [
+    "mqtt"
+  ],
   "config_flow": true,
   "dependencies": [
     "network",

@@ -105,6 +105,9 @@
           "enable_nlbwmon_sensors": "Enable NLBWMon Top Hosts Sensor",
           "enable_snort_sensors": "Enable Snort IDS Sensor",
           "acknowledge": "I have reviewed this information and want to proceed"
+        },
+        "data_description": {
+          "track_devices": "Creates a device tracker for each network client. MQTT presence detection only feeds these trackers, so it is offered only when this is on."
         }
       },
       "provision_user": {
@@ -176,7 +179,7 @@
       },
       "mqtt_presence": {
         "title": "MQTT Presence Detection (Optional)",
-        "description": "Enable MQTT-based presence detection for higher reliability and lower latency.",
+        "description": "Enable MQTT-based presence detection for higher reliability and lower latency.\n\nThe broker is pre-filled with the one Home Assistant uses. With the Mosquitto broker app, leave username and password empty and Home Assistant creates and manages a login for this router; with any other broker, enter the login the router should use.",
         "data": {
           "mqtt_presence": "Enable MQTT Presence Detection",
           "mqtt_broker": "MQTT Broker (reachable from router)",
@@ -239,7 +242,7 @@
           "target_override": "Target Override (e.g. arch/subtarget)",
           "skip_random_mac": "Ignore devices with randomized MAC addresses",
           "mqtt_presence": "Enable MQTT Presence Detection",
-          "redeploy_mqtt": "Re-deploy MQTT Presence Scripts",
+          "redeploy_mqtt": "Re-deploy MQTT Presence Scripts (also renews a managed MQTT login's password)",
           "redeploy_user": "Re-deploy Home Assistant User & ACLs",
           "trust_stale_arp": "Trust ARP 'STALE' state for presence",
           "trust_bridge_fdb": "Trust Bridge FDB for presence (Wired)",
@@ -249,6 +252,9 @@
           "gps_poll_interval": "GPS Modem Poll Interval (seconds)",
           "reverse_dns": "Resolve hostnames via reverse DNS",
           "use_hostname_as_name": "Use router hostname as device name and prefix sub-devices"
+        },
+        "data_description": {
+          "mqtt_presence": "The router reports Wi-Fi joins and leaves over MQTT, and these replace the built-in device trackers. Needs Device Tracking, which is in the Packages Summary step."
         },
         "description": "Configure OpenWrt integration options."
       },
@@ -287,11 +293,14 @@
           "enable_nlbwmon_sensors": "Enable NLBWMon Top Hosts Sensor",
           "enable_snort_sensors": "Enable Snort IDS Sensor",
           "acknowledge": "I have reviewed this information and want to proceed"
+        },
+        "data_description": {
+          "track_devices": "Creates a device tracker for each network client. Turning it off also turns off MQTT presence detection and removes its scripts from the router."
         }
       },
       "options_mqtt_presence": {
         "title": "MQTT Presence Detection (Optional)",
-        "description": "Enable MQTT-based presence detection for higher reliability and lower latency.",
+        "description": "Enable MQTT-based presence detection for higher reliability and lower latency.\n\nThe broker is pre-filled with the one Home Assistant uses. With the Mosquitto broker app, leave username and password empty and Home Assistant creates and manages a login for this router; with any other broker, enter the login the router should use.",
         "data": {
           "mqtt_presence": "Enable MQTT Presence Detection",
           "mqtt_broker": "MQTT Broker (reachable from router)",

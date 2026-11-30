@@ -105,6 +105,9 @@
           "enable_nlbwmon_sensors": "NLBWMon Top-Hosts-Sensor aktivieren",
           "enable_snort_sensors": "Snort IDS-Sensor aktivieren",
           "acknowledge": "Ich habe diese Informationen geprüft und möchte fortfahren"
+        },
+        "data_description": {
+          "track_devices": "Erstellt einen Geräte-Tracker für jeden Netzwerk-Client. Die MQTT Präsenzerkennung speist nur diese Tracker und wird daher nur angeboten, wenn dies aktiviert ist."
         }
       },
       "provision_user": {
@@ -176,7 +179,7 @@
       },
       "mqtt_presence": {
         "title": "MQTT Präsenzerkennung (Optional)",
-        "description": "Aktiviere die MQTT-basierte Präsenzerkennung für höhere Zuverlässigkeit und geringere Latenz.",
+        "description": "Aktiviere die MQTT-basierte Präsenzerkennung für höhere Zuverlässigkeit und geringere Latenz.\n\nDer Broker ist mit dem vorausgefüllt, den Home Assistant nutzt. Mit der Mosquitto-Broker-App lässt du Benutzername und Passwort leer, und Home Assistant legt eine Anmeldung für diesen Router an und verwaltet sie; bei jedem anderen Broker gibst du die Anmeldung ein, die der Router nutzen soll.",
         "data": {
           "mqtt_presence": "MQTT Präsenzerkennung aktivieren",
           "mqtt_broker": "MQTT Broker (vom Router aus erreichbar)",
@@ -239,7 +242,7 @@
           "target_override": "Target Override (z.B. arch/subtarget)",
           "skip_random_mac": "Geräte mit zufälligen MAC-Adressen ignorieren",
           "mqtt_presence": "MQTT Präsenzerkennung aktivieren",
-          "redeploy_mqtt": "MQTT-Präsenz-Skripte erneut übertragen",
+          "redeploy_mqtt": "MQTT-Präsenz-Skripte erneut übertragen (erneuert auch das Passwort einer verwalteten MQTT-Anmeldung)",
           "redeploy_user": "Home Assistant Benutzer & ACLs neu übertragen",
           "trust_stale_arp": "ARP-Status 'STALE' als anwesend werten",
           "trust_bridge_fdb": "Bridge-FDB für Anwesenheit nutzen (Kabel)",
@@ -249,6 +252,9 @@
           "gps_poll_interval": "GPS-Modem Abfrageintervall (Sekunden)",
           "reverse_dns": "Hostnamen per Reverse-DNS auflösen",
           "use_hostname_as_name": "Router-Hostnamen als Gerätenamen verwenden und Untergeräte präfixieren"
+        },
+        "data_description": {
+          "mqtt_presence": "Der Router meldet WLAN-Verbindungen und -Trennungen per MQTT, und diese ersetzen die eingebauten Geräte-Tracker. Erfordert die Geräteverfolgung, die im Schritt Paket-Übersicht eingestellt wird."
         },
         "description": "Konfiguriere die Optionen der OpenWrt-Integration."
       },
@@ -287,11 +293,14 @@
           "enable_nlbwmon_sensors": "NLBWMon Top-Hosts-Sensor aktivieren",
           "enable_snort_sensors": "Snort IDS-Sensor aktivieren",
           "acknowledge": "Ich habe diese Informationen geprüft und möchte fortfahren"
+        },
+        "data_description": {
+          "track_devices": "Erstellt einen Geräte-Tracker für jeden Netzwerk-Client. Beim Deaktivieren wird auch die MQTT Präsenzerkennung deaktiviert und ihre Skripte werden vom Router entfernt."
         }
       },
       "options_mqtt_presence": {
         "title": "MQTT Präsenzerkennung (Optional)",
-        "description": "Aktiviere die MQTT-basierte Präsenzerkennung für höhere Zuverlässigkeit und geringere Latenz.",
+        "description": "Aktiviere die MQTT-basierte Präsenzerkennung für höhere Zuverlässigkeit und geringere Latenz.\n\nDer Broker ist mit dem vorausgefüllt, den Home Assistant nutzt. Mit der Mosquitto-Broker-App lässt du Benutzername und Passwort leer, und Home Assistant legt eine Anmeldung für diesen Router an und verwaltet sie; bei jedem anderen Broker gibst du die Anmeldung ein, die der Router nutzen soll.",
         "data": {
           "mqtt_presence": "MQTT Präsenzerkennung aktivieren",
           "mqtt_broker": "MQTT Broker (vom Router aus erreichbar)",

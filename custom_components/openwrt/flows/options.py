@@ -30,6 +30,7 @@ from ..const import (
     CONF_REVERSE_DNS,
     CONF_SKIP_RANDOM_MAC,
     CONF_TARGET_OVERRIDE,
+    CONF_TRACK_DEVICES,
     CONF_TRACK_WIRED,
     CONF_TRACKED_DEVICES,
     CONF_TRUST_BRIDGE_FDB,
@@ -48,6 +49,7 @@ from ..const import (
     DEFAULT_GPS_POLL_INTERVAL,
     DEFAULT_REVERSE_DNS,
     DEFAULT_SKIP_RANDOM_MAC,
+    DEFAULT_TRACK_DEVICES,
     DEFAULT_TRACK_WIRED,
     DEFAULT_TRUST_BRIDGE_FDB,
     DEFAULT_TRUST_STALE_ARP,
@@ -158,11 +160,19 @@ class OpenWrtOptionsFlow(OptionsPackagesFlowMixin, OptionsMqttFlowMixin, Options
                 CONF_SKIP_RANDOM_MAC,
                 default=current.get(CONF_SKIP_RANDOM_MAC, DEFAULT_SKIP_RANDOM_MAC),
             ): bool,
-            vol.Optional(
-                CONF_MQTT_PRESENCE,
-                default=current.get(CONF_MQTT_PRESENCE, False),
-            ): bool,
         }
+
+        # MQTT presence only feeds device trackers, so it needs Device Tracking.
+        # Still shown while on, so it can be turned off.
+        if current.get(CONF_MQTT_PRESENCE, False) or current.get(
+            CONF_TRACK_DEVICES, DEFAULT_TRACK_DEVICES
+        ):
+            schema_dict[
+                vol.Optional(
+                    CONF_MQTT_PRESENCE,
+                    default=current.get(CONF_MQTT_PRESENCE, False),
+                )
+            ] = bool
 
         if current.get(CONF_MQTT_PRESENCE, False):
             schema_dict[
