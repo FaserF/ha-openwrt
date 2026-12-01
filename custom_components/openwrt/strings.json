@@ -234,7 +234,8 @@
       "provision_failed": "Failed to automatically create the dedicated user. Please review the detailed error report below for troubleshooting steps.",
       "no_devices_found": "No OpenWrt routers were automatically discovered on your network. You can try to enter the details manually.",
       "unknown": "An unexpected error occurred.",
-      "mqtt_permission_missing": "The configured OpenWrt user lacks the necessary permissions to deploy the MQTT presence detection scripts (requires file.exec/sys.exec rights)."
+      "mqtt_permission_missing": "The configured OpenWrt user lacks the necessary permissions to deploy the MQTT presence detection scripts (requires file.exec/sys.exec rights).",
+      "mqtt_remove_failed": "Could not remove MQTT presence from the router. Check that it is reachable and try again, or leave MQTT presence on."
     },
     "abort": {
       "already_configured": "This router is already configured.",

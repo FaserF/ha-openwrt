@@ -42,6 +42,7 @@ from .helpers import (
     _generate_permission_table,
     _resolve_tracked_device_label,
     selector,
+    should_redeploy_mqtt_presence,
     should_remove_mqtt_presence,
     translation,
 )
@@ -308,9 +309,9 @@ class FeaturesFlowMixin:
         errors: dict[str, str] = {}
         if user_input is not None and not user_input.get(CONF_MQTT_PRESENCE):
             self._data[CONF_MQTT_PRESENCE] = False
-            if not await self._async_remove_mqtt_presence():
+            if await self._async_remove_mqtt_presence():
                 return await self._create_entry()
-            errors["base"] = "cannot_connect"
+            errors["base"] = "mqtt_remove_failed"
         elif user_input is not None:
             # Inline validation
             broker = user_input.get(CONF_MQTT_BROKER, "")
@@ -329,15 +330,11 @@ class FeaturesFlowMixin:
                 if self._permissions and not self._permissions.write_mqtt:
                     errors["base"] = "mqtt_permission_missing"
                 else:
-                    if (
-                        self.source == SOURCE_RECONFIGURE
-                        and user_input.get(CONF_MQTT_USERNAME)
-                        and not user_input.get(CONF_MQTT_PASSWORD)
+                    if self.source == SOURCE_RECONFIGURE and not user_input.get(
+                        CONF_MQTT_PASSWORD
                     ):
                         # The field starts empty; empty keeps the saved password
-                        user_input[CONF_MQTT_PASSWORD] = self._data.get(
-                            CONF_MQTT_PASSWORD, ""
-                        )
+                        user_input.pop(CONF_MQTT_PASSWORD, None)
                     self._data.update(user_input)
                     return await self.async_step_mqtt_zone()
 
@@ -367,30 +364,36 @@ class FeaturesFlowMixin:
             errors=errors,
         )
 
+    def _saved_options(self) -> dict[str, Any]:
+        """Return the reconfigured entry's data and options, options first."""
+        entry = self._get_reconfigure_entry()
+        return {**entry.data, **entry.options}
+
     async def _async_remove_mqtt_presence(self) -> bool:
         """In reconfigure, remove MQTT presence from the router if it was on.
 
-        Return whether that failed.
+        Return False if that was needed and failed.
         """
-        if self.source != SOURCE_RECONFIGURE:
-            return False
-        entry = self._get_reconfigure_entry()
-        if not should_remove_mqtt_presence({**entry.data, **entry.options}, self._data):
-            return False
+        if self.source != SOURCE_RECONFIGURE or not should_remove_mqtt_presence(
+            self._saved_options(), self._data
+        ):
+            return True
 
         from ..helpers.mqtt_presence import async_remove_mqtt_presence
 
-        client = create_client(self.hass, self._data)
+        client = None
         try:
+            client = create_client(self.hass, self._data)
             await client.connect()
             success, error = await async_remove_mqtt_presence(client)
         except Exception as err:
             success, error = False, str(err)
         finally:
-            await client.disconnect()
+            if client is not None:
+                await client.disconnect()
         if not success:
             _LOGGER.warning("Could not remove MQTT presence from the router: %s", error)
-        return not success
+        return success
 
     async def async_step_mqtt_zone(
         self,
@@ -399,6 +402,11 @@ class FeaturesFlowMixin:
         """Handle MQTT zone selection step."""
         if user_input is not None:
             self._data.update(user_input)
+            if self.source == SOURCE_RECONFIGURE and not should_redeploy_mqtt_presence(
+                self._saved_options(), self._data
+            ):
+                # Already on the router as it is
+                return await self._create_entry()
             return await self.async_step_do_deploy_mqtt_presence()
 
         return self.async_show_form(

@@ -261,11 +261,14 @@ async def test_mqtt_step_shows_saved_values_but_not_the_password(flow) -> None:
     defaults = form_defaults(result)
     assert defaults == {k: v for k, v in MQTT_OPTIONS.items() if k != "mqtt_password"}
 
+    # The frontend leaves out a field the user left empty
     with patch.object(flow, "async_step_mqtt_zone", return_value="zone"):
-        result = await flow.async_step_mqtt_presence({**defaults, "mqtt_password": ""})
-
-    assert result == "zone"
-    assert flow._data["mqtt_password"] == "stored-mqtt-password"
+        assert await flow.async_step_mqtt_presence(defaults) == "zone"
+        assert flow._data["mqtt_password"] == "stored-mqtt-password"
+        await flow.async_step_mqtt_presence({**defaults, "mqtt_password": ""})
+        assert flow._data["mqtt_password"] == "stored-mqtt-password"
+        await flow.async_step_mqtt_presence({**defaults, "mqtt_password": "new"})
+        assert flow._data["mqtt_password"] == "new"
 
 
 @pytest.mark.parametrize("removed", [True, False])
@@ -289,5 +292,45 @@ async def test_mqtt_switched_off_is_removed_and_saved(flow, removed) -> None:
         saved = flow.async_update_reload_and_abort.call_args.kwargs["options"]
         assert saved["mqtt_presence"] is False
     else:
-        assert result["errors"] == {"base": "cannot_connect"}
+        assert result["errors"] == {"base": "mqtt_remove_failed"}
         flow.async_update_reload_and_abort.assert_not_called()
+
+
+@pytest.mark.parametrize("source", ["user", "reconfigure"])
+async def test_mqtt_off_removes_nothing_that_was_not_on(flow, source) -> None:
+    """Off in setup, or off before and after, leaves the router alone."""
+    entry = flow._get_reconfigure_entry.return_value
+    entry.options = {**ENTRY_OPTIONS, **MQTT_OPTIONS, "mqtt_presence": False}
+    await flow.async_step_reconfigure()
+    flow.context = {"source": source}
+    with (
+        patch.object(features, "create_client") as create_client,
+        patch.object(flow, "_create_entry", return_value="saved"),
+    ):
+        assert await flow.async_step_mqtt_presence({"mqtt_presence": False}) == "saved"
+    create_client.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("change", "deployed"),
+    [
+        ({}, False),
+        ({"mqtt_broker": "192.0.2.11"}, True),
+        ({"mqtt_password": "new"}, True),
+    ],
+)
+async def test_mqtt_left_on_is_deployed_only_when_changed(
+    flow, change, deployed
+) -> None:
+    """Reconfigure deploys MQTT presence again only if its settings changed."""
+    defaults = form_defaults(await mqtt_form(flow))
+    entry = flow._get_reconfigure_entry.return_value
+    entry.options["mqtt_zone"] = "zone.home"
+    await flow.async_step_mqtt_presence({**defaults, **change})
+    with (
+        patch.object(flow, "async_step_do_deploy_mqtt_presence", return_value="deploy"),
+        patch.object(flow, "_create_entry", return_value="saved"),
+    ):
+        result = await flow.async_step_mqtt_zone({"mqtt_zone": "zone.home"})
+
+    assert result == ("deploy" if deployed else "saved")
