@@ -144,15 +144,40 @@ async def test_ssh_secrets(flow, typed_password, expected) -> None:
     assert {k: sent[k] for k in expected} == expected
 
 
-async def test_sensor_toggle_saved_over_options(flow) -> None:
+SENSOR_TOGGLES = ["enable_nlbwmon_sensors", "enable_snort_sensors"]
+
+
+def read_toggle(options: dict, data: dict, key: str) -> bool:
+    """Read a sensor toggle the way setup, the sensors and the coordinator do."""
+    return options.get(key, data.get(key, False))
+
+
+@pytest.mark.parametrize("key", SENSOR_TOGGLES)
+async def test_sensor_toggle_saved_over_options(flow, key) -> None:
     """A sensor toggle changed in reconfigure wins over the one saved in Options."""
     entry = flow._get_reconfigure_entry.return_value
-    entry.options = {**ENTRY_OPTIONS, "enable_nlbwmon_sensors": True}
+    entry.options = {**ENTRY_OPTIONS, key: True}
     await credentials_form(flow)
-    flow._data["enable_nlbwmon_sensors"] = False
+    flow._data[key] = False
 
     await flow._create_entry()
 
     saved = flow.async_update_reload_and_abort.call_args.kwargs
-    assert saved["options"]["enable_nlbwmon_sensors"] is False
-    assert "enable_nlbwmon_sensors" not in saved["data_updates"]
+    assert key not in saved["data_updates"]
+    data = {**entry.data, **saved["data_updates"]}
+    assert read_toggle(saved["options"], data, key) is False
+
+
+@pytest.mark.parametrize("key", SENSOR_TOGGLES)
+async def test_new_entry_sensor_toggle_is_read(hass, key) -> None:
+    """A new entry keeps the toggle in options, where every reader looks first."""
+    flow = OpenWrtConfigFlow()
+    flow.hass = hass
+    flow.context = {"source": "user"}
+    flow._data = {**ENTRY_DATA, key: True}
+
+    with patch.object(flow, "async_create_entry") as create:
+        await flow._create_entry()
+
+    saved = create.call_args.kwargs
+    assert read_toggle(saved["options"], saved["data"], key) is True
