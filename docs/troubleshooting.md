@@ -41,7 +41,7 @@ Wi-Fi discovery does not by itself require unrestricted shell execution.
 
 ## Why did my sensors stop working after an OpenWrt upgrade?
 
-If you recently upgraded OpenWrt and noticed that system sensors like CPU, memory, load, or temperature are suddenly showing `0`, `unknown` or `unavailable`, or are missing, it is almost certainly because your **RPC ACL rules were reset** during the upgrade.
+If you recently upgraded OpenWrt and noticed that system sensors like CPU, memory, load, or temperature are suddenly showing `0`, `unknown` or `unavailable`, or the temperature sensor is gone, it is almost certainly because your **RPC ACL rules were reset** during the upgrade.
 
 By default, OpenWrt does not preserve the custom ACL file `/usr/share/rpcd/acl.d/homeassistant.json` during a sysupgrade unless you have manually added it to `/etc/sysupgrade.conf`.
 

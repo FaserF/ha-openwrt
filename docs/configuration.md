@@ -34,7 +34,7 @@ Adding your OpenWrt router is entirely done via the UI. **No YAML configuration 
 When using the **Ubus** connection method, some sensors may be unavailable (showing as 0 or missing) depending on your OpenWrt version and RPC ACL configuration:
 
 - **CPU Usage**: Many OpenWrt releases do not expose CPU statistics directly via Ubus. The integration attempts to read `/proc/stat`, but this is often restricted by default `rpcd` ACLs. If CPU usage stays at 0%, this is likely a permission limitation.
-- **System Temperature**: Access to thermal data (e.g., `/sys/class/thermal/...`) is frequently restricted via Ubus. If the temperature sensor is missing, it's due to these security restrictions.
+- **System Temperature**: Access to thermal data (e.g., `/sys/class/thermal/...`) is frequently restricted via Ubus. If the temperature sensor is missing, these restrictions are the usual cause. Boards without a thermal sensor, such as many MT7621 routers, never get one.
 - **Disk/Storage Usage**: Similar to CPU/Temp, detailed filesystem info might be restricted.
 
 **Check the ACLs first**: Both the ubus method and the requested file path must be authorized. See the [permissions guide](permissions.md) for `/proc/stat`, thermal paths and symlink targets before changing connection methods.
