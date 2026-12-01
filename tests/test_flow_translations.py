@@ -7,6 +7,7 @@ shows is left over from an older form.
 
 import ast
 import importlib
+import inspect
 import json
 from functools import cache
 from pathlib import Path
@@ -51,14 +52,15 @@ def _literal_strings(node: ast.AST) -> set[str] | None:
     return None
 
 
-def _assigns(func: ast.AST, name: str) -> bool:
-    """Whether func assigns to the local variable name."""
-    return any(
-        isinstance(target, ast.Name) and target.id == name
+def _assigned(func: ast.AST, name: str) -> list[ast.expr | None]:
+    """Values func assigns to the local variable name."""
+    return [
+        node.value
         for node in ast.walk(func)
         if isinstance(node, (ast.Assign, ast.AnnAssign))
         for target in (node.targets if isinstance(node, ast.Assign) else [node.target])
-    )
+        if isinstance(target, ast.Name) and target.id == name
+    ]
 
 
 def _resolve_options(
@@ -67,19 +69,17 @@ def _resolve_options(
     """Collect the values an `options=` argument can take inside `func`."""
     if (values := _literal_strings(options)) is not None:
         return values
-    if not (isinstance(options, ast.Name) and _assigns(func, options.id)):
+    if not (isinstance(options, ast.Name) and _assigned(func, options.id)):
         # Built from module constants, e.g. list(CONNECTION_TYPE_MAP)
         return set(eval(ast.unparse(options), vars(module)))  # noqa: S307
 
     values, dynamic = set(), False
+    for value in _assigned(func, options.id):
+        literal = _literal_strings(value) if value else None
+        dynamic |= literal is None
+        values |= literal or set()
     for node in ast.walk(func):
-        if isinstance(node, (ast.Assign, ast.AnnAssign)):
-            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-            if any(isinstance(t, ast.Name) and t.id == options.id for t in targets):
-                literal = _literal_strings(node.value) if node.value else None
-                dynamic |= literal is None
-                values |= literal or set()
-        elif (  # options.append("x")
+        if (  # options.append("x")
             isinstance(node, ast.Call)
             and isinstance(node.func, ast.Attribute)
             and node.func.attr == "append"
@@ -122,6 +122,17 @@ def _offered_options() -> dict[str, set[str]]:
     return offered
 
 
+def _labels_own_options(func: ast.AST, options: ast.AST) -> bool:
+    """Whether options is a local list of {"value", "label"} dicts."""
+    return isinstance(options, ast.Name) and any(
+        isinstance(node, ast.Dict)
+        and any(isinstance(k, ast.Constant) and k.value == "label" for k in node.keys)
+        for value in _assigned(func, options.id)
+        if value
+        for node in ast.walk(value)
+    )
+
+
 def _unlabelled_choices() -> list[str]:
     """Selects whose options can only show their raw values.
 
@@ -131,16 +142,19 @@ def _unlabelled_choices() -> list[str]:
     """
     found = []
     for path in FLOW_FILES:
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if not isinstance(node, ast.Call):
+        for func in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(func, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
-            kwargs = {kw.arg: kw.value for kw in node.keywords}
-            if ast.unparse(node.func) == "vol.In" or (
-                getattr(node.func, "attr", None) == "SelectSelectorConfig"
-                and "translation_key" not in kwargs
-                and _literal_strings(kwargs["options"]) is not None
-            ):
-                found.append(f"{path.name}:{node.lineno} {ast.unparse(node)}")
+            for node in ast.walk(func):
+                if not isinstance(node, ast.Call):
+                    continue
+                kwargs = {kw.arg: kw.value for kw in node.keywords}
+                if ast.unparse(node.func) == "vol.In" or (
+                    getattr(node.func, "attr", None) == "SelectSelectorConfig"
+                    and "translation_key" not in kwargs
+                    and not _labels_own_options(func, kwargs["options"])
+                ):
+                    found.append(f"{path.name}:{node.lineno} {ast.unparse(node)}")
     return found
 
 
@@ -302,19 +316,40 @@ def test_flows_show_menus() -> None:
     }
 
 
-def test_every_menu_step_exists() -> None:
-    """Home Assistant rejects a menu whose step or option has no async_step_."""
+def _flows() -> dict[str, type]:
     from custom_components.openwrt.config_flow import OpenWrtConfigFlow
     from custom_components.openwrt.flows.options import OpenWrtOptionsFlow
 
-    flows = {"config": OpenWrtConfigFlow, "options": OpenWrtOptionsFlow}
-    missing = {
-        f"{flows[section].__name__}.async_step_{step}"
-        for (section, menu), options in MENUS.items()
-        for step in (menu, *options)
-        if not hasattr(flows[section], f"async_step_{step}")
-    }
-    assert not missing, f"no such step: {sorted(missing)}"
+    return {"config": OpenWrtConfigFlow, "options": OpenWrtOptionsFlow}
+
+
+def test_every_menu_step_exists() -> None:
+    """Home Assistant shows a menu only if its step exists, and runs each option
+    as async_step_<option>(None)."""
+    flows = _flows()
+    broken = []
+    for (section, menu), options in MENUS.items():
+        for step in (menu, *options):
+            method = getattr(flows[section], f"async_step_{step}", None)
+            try:
+                inspect.signature(method).bind(None, None)  # type: ignore[arg-type]
+            except (TypeError, ValueError):
+                broken.append(f"{flows[section].__name__}.async_step_{step}")
+    assert not broken, f"missing or takes no user_input: {sorted(broken)}"
+
+
+@pytest.mark.parametrize("path", TRANSLATION_FILES, ids=lambda p: p.name)
+def test_no_step_without_a_flow_step(path: Path) -> None:
+    """Every translated step is one the flows still have."""
+    translations = json.loads(path.read_text(encoding="utf-8"))
+    flows = _flows()
+    orphans = [
+        f"{section}.step.{step}"
+        for section, flow in flows.items()
+        for step in translations[section]["step"]
+        if not hasattr(flow, f"async_step_{step}")
+    ]
+    assert not orphans, f"{path.name} has labels for steps no flow has: {orphans}"
 
 
 def test_no_select_shows_raw_values() -> None:

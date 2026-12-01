@@ -622,14 +622,12 @@ async def test_repair_failed_step(hass, run_step) -> None:
     with patch(
         "custom_components.openwrt.flows.provisioning.SshClient"
     ) as mock_ssh_cls:
-        mock_ssh_cls.return_value.connect = AsyncMock(side_effect=TimeoutError())
+        mock_ssh_cls.return_value.connect = AsyncMock(side_effect=OSError("no route"))
         result = await run_step(flow, flow.async_step_run_repair())
     assert result["type"] == "MENU"
     assert result["step_id"] == "repair_failed"
-    # Home Assistant calls async_step_<option> for the option picked
     assert result["menu_options"] == ["run_repair", "diagnostics"]
-    for option in result["menu_options"]:
-        assert callable(getattr(flow, f"async_step_{option}"))
+    assert "no route" in result["description_placeholders"]["error"]
 
 
 async def test_repair_retry_installs_again(hass, run_step) -> None:
