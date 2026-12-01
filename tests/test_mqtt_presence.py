@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -1248,6 +1249,7 @@ async def test_failed_router_change_offers_retry_and_back(
     assert result["step_id"] == failed
     assert result["menu_options"] == [retry, back]
     assert result["description_placeholders"] == {"error": "boom"}
-    # Home Assistant needs a step for the menu itself and for each choice.
+    # Home Assistant needs a step for the menu itself and for each choice,
+    # and calls the chosen one with None.
     for step_id in (failed, *result["menu_options"]):
-        assert callable(getattr(flow, f"async_step_{step_id}"))
+        inspect.signature(getattr(flow, f"async_step_{step_id}")).bind(None)
