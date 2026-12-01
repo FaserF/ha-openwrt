@@ -7,6 +7,7 @@ from typing import Any
 
 import voluptuous as vol
 from homeassistant.config_entries import (
+    SOURCE_RECONFIGURE,
     ConfigFlowResult,
 )
 from homeassistant.const import CONF_HOST, CONF_USERNAME
@@ -41,6 +42,7 @@ from .helpers import (
     _generate_permission_table,
     _resolve_tracked_device_label,
     selector,
+    should_remove_mqtt_presence,
     translation,
 )
 
@@ -162,44 +164,30 @@ class FeaturesFlowMixin:
             translations=feature_translations,
         )
 
-        # Build dynamic schema for feature toggles
-        schema_dict = {
-            vol.Optional(CONF_TRACK_DEVICES, default=True): bool,
-            vol.Optional(CONF_ENABLE_LOAD, default=True): bool,
-            vol.Optional(CONF_ENABLE_SERVICES, default=True): bool,
-            vol.Optional(CONF_ENABLE_FIREWALL, default=True): bool,
-            vol.Optional(CONF_ENABLE_LED, default=True): bool,
+        # Reconfigure starts from the saved toggles, setup from what is installed
+        packages = self._packages
+        defaults = {
+            CONF_TRACK_DEVICES: True,
+            CONF_ENABLE_LOAD: True,
+            CONF_ENABLE_SERVICES: True,
+            CONF_ENABLE_FIREWALL: True,
+            CONF_ENABLE_LED: True,
+            CONF_ENABLE_SQM: bool(packages.sqm_scripts),
+            CONF_ENABLE_VPN: bool(
+                packages.wireguard or packages.openvpn or packages.tailscale
+            ),
+            CONF_ENABLE_NLBWMON_SENSORS: bool(packages.nlbwmon),
+            CONF_ENABLE_SNORT_SENSORS: bool(packages.snort),
         }
-
-        schema_dict[
-            vol.Optional(CONF_ENABLE_SQM, default=bool(self._packages.sqm_scripts))
-        ] = bool
-        schema_dict[
-            vol.Optional(
-                CONF_ENABLE_VPN,
-                default=bool(
-                    self._packages.wireguard
-                    or self._packages.openvpn
-                    or self._packages.tailscale
-                ),
-            )
-        ] = bool
-        schema_dict[
-            vol.Optional(
-                CONF_ENABLE_NLBWMON_SENSORS,
-                default=bool(self._packages.nlbwmon),
-            )
-        ] = bool
-        schema_dict[
-            vol.Optional(
-                CONF_ENABLE_SNORT_SENSORS,
-                default=bool(self._packages.snort),
-            )
-        ] = bool
 
         return self.async_show_form(
             step_id="packages",
-            data_schema=vol.Schema(schema_dict),
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(key, default=self._data.get(key, default)): bool
+                    for key, default in defaults.items()
+                }
+            ),
             description_placeholders={"packages_table": table},
         )
 
@@ -318,10 +306,12 @@ class FeaturesFlowMixin:
     ) -> ConfigFlowResult:
         """Handle MQTT presence step."""
         errors: dict[str, str] = {}
-        if user_input is not None:
-            if not user_input.get(CONF_MQTT_PRESENCE):
+        if user_input is not None and not user_input.get(CONF_MQTT_PRESENCE):
+            self._data[CONF_MQTT_PRESENCE] = False
+            if not await self._async_remove_mqtt_presence():
                 return await self._create_entry()
-
+            errors["base"] = "cannot_connect"
+        elif user_input is not None:
             # Inline validation
             broker = user_input.get(CONF_MQTT_BROKER, "")
             port = user_input.get(CONF_MQTT_PORT)
@@ -339,6 +329,15 @@ class FeaturesFlowMixin:
                 if self._permissions and not self._permissions.write_mqtt:
                     errors["base"] = "mqtt_permission_missing"
                 else:
+                    if (
+                        self.source == SOURCE_RECONFIGURE
+                        and user_input.get(CONF_MQTT_USERNAME)
+                        and not user_input.get(CONF_MQTT_PASSWORD)
+                    ):
+                        # The field starts empty; empty keeps the saved password
+                        user_input[CONF_MQTT_PASSWORD] = self._data.get(
+                            CONF_MQTT_PASSWORD, ""
+                        )
                     self._data.update(user_input)
                     return await self.async_step_mqtt_zone()
 
@@ -346,7 +345,10 @@ class FeaturesFlowMixin:
             step_id="mqtt_presence",
             data_schema=vol.Schema(
                 {
-                    vol.Required(CONF_MQTT_PRESENCE, default=False): bool,
+                    vol.Required(
+                        CONF_MQTT_PRESENCE,
+                        default=self._data.get(CONF_MQTT_PRESENCE, False),
+                    ): bool,
                     vol.Optional(
                         CONF_MQTT_BROKER,
                         default=self._data.get(CONF_MQTT_BROKER, ""),
@@ -359,14 +361,36 @@ class FeaturesFlowMixin:
                         CONF_MQTT_USERNAME,
                         default=self._data.get(CONF_MQTT_USERNAME, ""),
                     ): str,
-                    vol.Optional(
-                        CONF_MQTT_PASSWORD,
-                        default=self._data.get(CONF_MQTT_PASSWORD, ""),
-                    ): str,
+                    self._secret_field(vol.Optional, CONF_MQTT_PASSWORD): str,
                 }
             ),
             errors=errors,
         )
+
+    async def _async_remove_mqtt_presence(self) -> bool:
+        """In reconfigure, remove MQTT presence from the router if it was on.
+
+        Return whether that failed.
+        """
+        if self.source != SOURCE_RECONFIGURE:
+            return False
+        entry = self._get_reconfigure_entry()
+        if not should_remove_mqtt_presence({**entry.data, **entry.options}, self._data):
+            return False
+
+        from ..helpers.mqtt_presence import async_remove_mqtt_presence
+
+        client = create_client(self.hass, self._data)
+        try:
+            await client.connect()
+            success, error = await async_remove_mqtt_presence(client)
+        except Exception as err:
+            success, error = False, str(err)
+        finally:
+            await client.disconnect()
+        if not success:
+            _LOGGER.warning("Could not remove MQTT presence from the router: %s", error)
+        return not success
 
     async def async_step_mqtt_zone(
         self,

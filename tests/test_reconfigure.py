@@ -1,13 +1,13 @@
 """Reconfigure: change the connection without sending stored secrets back."""
 
 from collections.abc import Iterator
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 import voluptuous as vol
 
 from custom_components.openwrt.config_flow import OpenWrtConfigFlow
-from custom_components.openwrt.flows import auth
+from custom_components.openwrt.flows import auth, features
 
 from .test_reauth_reset import OTHER_MAC, ROUTER_MAC, AbortFlow, router_answers
 
@@ -181,3 +181,113 @@ async def test_new_entry_sensor_toggle_is_read(hass, key) -> None:
 
     saved = create.call_args.kwargs
     assert read_toggle(saved["options"], saved["data"], key) is True
+
+
+def form_defaults(result: dict) -> dict:
+    return {
+        key.schema: key.default()
+        for key in result["data_schema"].schema
+        if key.default is not vol.UNDEFINED
+    }
+
+
+async def packages_form(flow: OpenWrtConfigFlow) -> dict:
+    # Every package installed, so a saved "off" differs from the setup default
+    flow._packages = MagicMock()
+    with (
+        patch.object(
+            features.translation, "async_get_translations", AsyncMock(return_value={})
+        ),
+        patch.object(features, "_generate_package_table", return_value=""),
+    ):
+        return await flow.async_step_packages()
+
+
+async def test_packages_step_shows_saved_toggles(flow) -> None:
+    """Reconfigure starts from the saved toggles, options over data."""
+    entry = flow._get_reconfigure_entry.return_value
+    entry.data = {**ENTRY_DATA, "enable_led": False, "enable_vpn": True}
+    entry.options = {
+        **ENTRY_OPTIONS,
+        "track_devices": False,
+        "enable_vpn": False,
+        "enable_nlbwmon_sensors": False,
+    }
+    await flow.async_step_reconfigure()
+
+    defaults = form_defaults(await packages_form(flow))
+
+    assert defaults["track_devices"] is False
+    assert defaults["enable_led"] is False
+    assert defaults["enable_vpn"] is False
+    assert defaults["enable_nlbwmon_sensors"] is False
+    assert defaults["enable_load"] is True
+
+
+async def test_new_entry_packages_step_defaults(hass) -> None:
+    """Setup still starts from what is installed."""
+    flow = OpenWrtConfigFlow()
+    flow.hass = hass
+    flow.context = {"source": "user"}
+    flow._data = dict(ENTRY_DATA)
+
+    defaults = form_defaults(await packages_form(flow))
+
+    assert all(defaults.values())
+
+
+MQTT_OPTIONS = {
+    "mqtt_presence": True,
+    "mqtt_broker": "192.0.2.10",
+    "mqtt_port": 1884,
+    "mqtt_username": "router",
+    "mqtt_password": "stored-mqtt-password",
+}
+
+
+async def mqtt_form(flow: OpenWrtConfigFlow) -> dict:
+    entry = flow._get_reconfigure_entry.return_value
+    entry.options = {**ENTRY_OPTIONS, **MQTT_OPTIONS}
+    await flow.async_step_reconfigure()
+    flow._permissions = MagicMock(write_mqtt=True)
+    return await flow.async_step_mqtt_presence()
+
+
+async def test_mqtt_step_shows_saved_values_but_not_the_password(flow) -> None:
+    """The saved MQTT settings are pre-filled, and empty keeps the password."""
+    result = await mqtt_form(flow)
+    password = next(k for k in result["data_schema"].schema if k == "mqtt_password")
+    assert password.default is vol.UNDEFINED
+    defaults = form_defaults(result)
+    assert defaults == {k: v for k, v in MQTT_OPTIONS.items() if k != "mqtt_password"}
+
+    with patch.object(flow, "async_step_mqtt_zone", return_value="zone"):
+        result = await flow.async_step_mqtt_presence({**defaults, "mqtt_password": ""})
+
+    assert result == "zone"
+    assert flow._data["mqtt_password"] == "stored-mqtt-password"
+
+
+@pytest.mark.parametrize("removed", [True, False])
+async def test_mqtt_switched_off_is_removed_and_saved(flow, removed) -> None:
+    """Switching MQTT presence off removes it from the router before saving."""
+    await mqtt_form(flow)
+    with (
+        patch.object(features, "create_client") as create_client,
+        patch(
+            "custom_components.openwrt.helpers.mqtt_presence.async_remove_mqtt_presence",
+            return_value=(removed, None if removed else "boom"),
+        ) as remove,
+    ):
+        create_client.return_value.connect = AsyncMock()
+        create_client.return_value.disconnect = AsyncMock()
+        result = await flow.async_step_mqtt_presence({"mqtt_presence": False})
+
+    remove.assert_called_once()
+    if removed:
+        assert result["reason"] == "reconfigure_successful"
+        saved = flow.async_update_reload_and_abort.call_args.kwargs["options"]
+        assert saved["mqtt_presence"] is False
+    else:
+        assert result["errors"] == {"base": "cannot_connect"}
+        flow.async_update_reload_and_abort.assert_not_called()
