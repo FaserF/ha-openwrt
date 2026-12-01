@@ -10,9 +10,8 @@ from homeassistant.components.switch import SwitchDeviceClass, SwitchEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, EntityCategory
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.device_registry import ChildDeviceInfo, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from ..api.base import OpenWrtClient
@@ -20,7 +19,6 @@ from ..const import DOMAIN
 from ..coordinator import OpenWrtDataCoordinator
 from ..helpers import (
     _get_router_device_id,
-    _lookup_device,
     format_ap_device_id,
     format_ap_name,
     format_radio_device_id,
@@ -125,14 +123,21 @@ class OpenWrtRadioSwitch(CoordinatorEntity[OpenWrtDataCoordinator], SwitchEntity
         )
         self._attr_name = "Physical radio"
         self._attr_unique_id = f"{entry.entry_id}_radio_{radio}"
-        self._attr_device_info = _get_device_info(
-            identifiers={
-                (DOMAIN, format_radio_device_id(coordinator.router_id, radio))
-            },
-            name=label,
-            manufacturer="OpenWrt",
-            model="Wireless Radio",
-            via_device_id=_get_router_device_id(coordinator.hass, coordinator, entry),
+        parent_id = _get_router_device_id(coordinator.hass, coordinator, entry)
+        radio_identifiers = {
+            (DOMAIN, format_radio_device_id(coordinator.router_id, radio))
+        }
+        self._attr_device_info = (
+            ChildDeviceInfo(
+                identifiers=radio_identifiers,
+                name=label,
+                parent_device_id=parent_id,
+            )
+            if parent_id is not None
+            else DeviceInfo(
+                identifiers=radio_identifiers,
+                name=label,
+            )
         )
 
     @property
@@ -222,25 +227,21 @@ class OpenWrtWirelessSwitch(CoordinatorEntity[OpenWrtDataCoordinator], SwitchEnt
             format_ap_name(ssid or iface_name, frequency), entry, router_name
         )
 
-        via_device_id: str | None = None
-        if radio:
-            dev_reg = dr.async_get(coordinator.hass)
-            radio_dev = _lookup_device(
-                dev_reg,
-                (DOMAIN, format_radio_device_id(coordinator.router_id, radio)),
-                entry.entry_id,
+        parent_id = _get_router_device_id(coordinator.hass, coordinator, entry)
+        ap_identifiers = {
+            (DOMAIN, format_ap_device_id(coordinator.router_id, stable_id))
+        }
+        self._attr_device_info = (
+            ChildDeviceInfo(
+                identifiers=ap_identifiers,
+                name=name_label,
+                parent_device_id=parent_id,
             )
-            via_device_id = radio_dev.id if radio_dev else None
-        if via_device_id is None:
-            via_device_id = _get_router_device_id(coordinator.hass, coordinator, entry)
-        self._attr_device_info = _get_device_info(
-            identifiers={
-                (DOMAIN, format_ap_device_id(coordinator.router_id, stable_id))
-            },
-            name=name_label,
-            manufacturer="OpenWrt",
-            model="Wireless SSID",
-            via_device_id=via_device_id,
+            if parent_id is not None
+            else DeviceInfo(
+                identifiers=ap_identifiers,
+                name=name_label,
+            )
         )
 
     @property

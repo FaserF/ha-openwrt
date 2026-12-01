@@ -15,7 +15,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.device_registry import ChildDeviceInfo, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -152,14 +152,21 @@ class OpenWrtTxPowerNumber(CoordinatorEntity[OpenWrtDataCoordinator], NumberEnti
         )
         self._attr_name = "Transmit power"
         self._attr_unique_id = f"{entry.entry_id}_txpower_{radio}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={
-                (DOMAIN, format_radio_device_id(coordinator.router_id, radio))
-            },
-            name=label,
-            manufacturer="OpenWrt",
-            model="Wireless Radio",
-            via_device_id=_get_router_device_id(coordinator.hass, coordinator, entry),
+        parent_id = _get_router_device_id(coordinator.hass, coordinator, entry)
+        radio_identifiers = {
+            (DOMAIN, format_radio_device_id(coordinator.router_id, radio))
+        }
+        self._attr_device_info = (
+            ChildDeviceInfo(
+                identifiers=radio_identifiers,
+                name=label,
+                parent_device_id=parent_id,
+            )
+            if parent_id is not None
+            else DeviceInfo(
+                identifiers=radio_identifiers,
+                name=label,
+            )
         )
 
     @property
