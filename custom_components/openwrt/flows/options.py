@@ -93,7 +93,6 @@ class OpenWrtOptionsFlow(
         self._packages: Any = None
         self._ubus_restricted: bool = False
         self._root_credentials: dict[str, Any] = {}
-        self._error: str = ""
 
     async def async_step_init(
         self,
@@ -247,6 +246,13 @@ class OpenWrtOptionsFlow(
 
     async def _async_finalize_options(self) -> ConfigFlowResult:
         """Finalize options flow: deploy/remove MQTT if needed or create entry."""
+        # MQTT presence only feeds device trackers: turn it off too, so its
+        # scripts are removed from the router. Also reached without the
+        # packages step, when they can't be read.
+        if not {**self._config_entry.options, **self._options}.get(
+            CONF_TRACK_DEVICES, DEFAULT_TRACK_DEVICES
+        ):
+            self._options[CONF_MQTT_PRESENCE] = False
         if should_remove_mqtt_presence(self._config_entry.options, self._options):
             return await self.async_step_options_do_remove_mqtt_presence()
         if should_redeploy_mqtt_presence(self._config_entry.options, self._options):

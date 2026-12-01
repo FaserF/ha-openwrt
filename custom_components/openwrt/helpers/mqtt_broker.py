@@ -20,7 +20,13 @@ from homeassistant.components import network
 from homeassistant.core import HomeAssistant
 from homeassistant.util import slugify
 
-from ..const import CONF_MQTT_MANAGED, CONF_MQTT_PASSWORD, CONF_MQTT_USERNAME, DOMAIN
+from ..const import (
+    CONF_MQTT_MANAGED,
+    CONF_MQTT_PASSWORD,
+    CONF_MQTT_PRESENCE,
+    CONF_MQTT_USERNAME,
+    DOMAIN,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -141,12 +147,14 @@ async def async_release_broker_user(hass: HomeAssistant, username: str) -> None:
 
     A login a saved entry still uses (reconfigure, or a failed password renewal)
     gets that entry's stored password back, so the router keeps working. A login
-    no entry uses is deleted.
+    no entry uses, including one stored by an entry with presence off, is
+    deleted.
     """
     for entry in hass.config_entries.async_entries(DOMAIN):
         options = entry.options
         if (
-            options.get(CONF_MQTT_MANAGED)
+            options.get(CONF_MQTT_PRESENCE)
+            and options.get(CONF_MQTT_MANAGED)
             and options.get(CONF_MQTT_USERNAME) == username
         ):
             await async_ensure_broker_user(

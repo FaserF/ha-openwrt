@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from functools import partial
 from typing import Any
 
 import voluptuous as vol
@@ -38,6 +39,7 @@ from .helpers import (
     mqtt_presence_options,
     mqtt_presence_schema,
     should_redeploy_mqtt_presence,
+    should_remove_broker_user,
 )
 from .progress import NextStep
 
@@ -176,11 +178,7 @@ class OptionsMqttFlowMixin:
             )
             if success:
                 # The router no longer uses a managed login it was switched away from.
-                if old.get(CONF_MQTT_MANAGED) and (
-                    not current_opts.get(CONF_MQTT_MANAGED)
-                    or old.get(CONF_MQTT_USERNAME)
-                    != current_opts.get(CONF_MQTT_USERNAME)
-                ):
+                if should_remove_broker_user(old, current_opts):
                     await async_remove_broker_user(self.hass, old[CONF_MQTT_USERNAME])
                 if self._options.get(CONF_REDEPLOY_USER) and not self._root_credentials:
                     return self.async_step_options_redeploy_user
@@ -195,17 +193,16 @@ class OptionsMqttFlowMixin:
         # it if it was new.
         if current_opts.get(CONF_MQTT_MANAGED):
             await async_release_broker_user(self.hass, current_opts[CONF_MQTT_USERNAME])
-        self._error = error or "Unknown error"
-        return self.async_step_options_deploy_failed
+        return partial(self.async_step_options_deploy_failed, error=error)
 
     async def async_step_options_deploy_failed(
-        self, user_input: dict[str, Any] | None = None
+        self, user_input: dict[str, Any] | None = None, error: str | None = None
     ) -> ConfigFlowResult:
-        """Let the user retry the deployment or go back to its settings."""
+        """Show why the deployment failed, with Retry and Back."""
         return self.async_show_menu(
             step_id="options_deploy_failed",
             menu_options=["options_do_deploy_mqtt_presence", "options_mqtt_presence"],
-            description_placeholders={"error": self._error},
+            description_placeholders={"error": error or "Unknown error"},
         )
 
     async def async_step_options_do_remove_mqtt_presence(
@@ -226,23 +223,22 @@ class OptionsMqttFlowMixin:
             success, error = await async_remove_mqtt_presence(client)
             if success:
                 return self.async_create_entry(title="", data=self._options)
+
+            return await self.async_step_options_remove_failed(error=error)
         except Exception as err:
             _LOGGER.exception("Failed to clean up MQTT presence on router")
-            error = str(err)
+            return await self.async_step_options_remove_failed(error=str(err))
         finally:
             await client.disconnect()
 
-        self._error = error or "Unknown error"
-        return await self.async_step_options_remove_failed()
-
     async def async_step_options_remove_failed(
-        self, user_input: dict[str, Any] | None = None
+        self, user_input: dict[str, Any] | None = None, error: str | None = None
     ) -> ConfigFlowResult:
-        """Let the user retry the removal or go back to the options."""
+        """Show why the removal failed, with Retry and Back."""
         return self.async_show_menu(
             step_id="options_remove_failed",
             menu_options=["options_do_remove_mqtt_presence", "init"],
-            description_placeholders={"error": self._error},
+            description_placeholders={"error": error or "Unknown error"},
         )
 
     async def async_step_options_redeploy_user(
@@ -302,15 +298,14 @@ class OptionsMqttFlowMixin:
         finally:
             await client.disconnect()
 
-        self._error = error or "Unknown error"
-        return self.async_step_options_redeploy_user_failed
+        return partial(self.async_step_options_redeploy_user_failed, error=error)
 
     async def async_step_options_redeploy_user_failed(
-        self, user_input: dict[str, Any] | None = None
+        self, user_input: dict[str, Any] | None = None, error: str | None = None
     ) -> ConfigFlowResult:
-        """Let the user enter the root login again or go back to the options."""
+        """Show why the user redeployment failed, with Retry and Back."""
         return self.async_show_menu(
             step_id="options_redeploy_user_failed",
             menu_options=["options_redeploy_user", "init"],
-            description_placeholders={"error": self._error},
+            description_placeholders={"error": error or "Unknown error"},
         )
