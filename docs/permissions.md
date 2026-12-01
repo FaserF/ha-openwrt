@@ -136,7 +136,8 @@ controls, so authorizing brightness file writes alone is insufficient.
 File grants cover identity files, `/proc/stat`, ARP and conntrack counters, DHCP
 leases, adblock runtime data, reboot markers, temperature sensors and generated
 `/tmp/backup-ha-*.tar.gz` backups. Metadata grants cover package probes and
-`/etc/config`. Write paths cover LED brightness and `/tmp/ha_provision.sh`.
+`/etc/config`. Write paths cover LED brightness and the provisioning script
+(`/tmp/ha_provision.*.sh`), which needs `file` `remove` too.
 Direct execution grants cover `lsusb`, `id`, `batctl`, `nlbw`, `wc`, `tail` and
 init scripts; most other commands run through `/bin/sh -c`.
 

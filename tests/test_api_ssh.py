@@ -4,10 +4,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from custom_components.openwrt.api.provisioning import build_provision_script
 from custom_components.openwrt.api.ssh import (
     SshAuthError,
     SshClient,
     SshConnectionError,
+    SshError,
 )
 
 
@@ -45,6 +47,20 @@ async def test_ssh_connect_auth_error(ssh_client: SshClient):
 
         with pytest.raises(SshAuthError):
             await ssh_client.connect()
+
+
+@pytest.mark.asyncio
+async def test_ssh_connect_dropbear_down_is_not_auth_error(ssh_client: SshClient):
+    """What paramiko raises while dropbear is stopped must not ask for a password."""
+    with patch("paramiko.SSHClient") as mock_ssh:
+        # paramiko's NoValidConnectionsError, an OSError, as the router answered
+        mock_ssh.return_value.connect.side_effect = OSError(
+            None, "Unable to connect to port 22 on 192.0.2.1"
+        )
+
+        with pytest.raises(SshError) as err:
+            await ssh_client.connect()
+        assert not isinstance(err.value, SshAuthError)
 
 
 @pytest.mark.asyncio
@@ -338,8 +354,7 @@ async def test_ssh_provision_user(ssh_client: SshClient):
         assert success is True
         assert error is None
         script = mock_exec.call_args[0][0]
-        assert "USER='homeassistant'" in script
-        assert "PASS='new-password'" in script
+        assert script == build_provision_script("homeassistant", "new-password")
         assert '$UCI set rpcd."$SECTION"=login' in script
         assert '$UCI set rpcd."$SECTION".password="\\$p\\$$USER"' in script
         assert '$UCI add_list rpcd."$SECTION".read="homeassistant"' in script

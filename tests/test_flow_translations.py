@@ -136,11 +136,15 @@ def _field_keys(
         if owner == "vol" and node.func.attr in ("Required", "Optional"):
             arg = node.args[0]
             arg = (bindings or {}).get(ast.unparse(arg), arg)
-            keys.add(
+            # ponytail: a key from a loop variable (the packages toggles) is
+            # skipped; resolve comprehensions if those fields need checking
+            key = (
                 arg.value
                 if isinstance(arg, ast.Constant)
-                else getattr(module, ast.unparse(arg))
+                else getattr(module, ast.unparse(arg), None)
             )
+            if key is not None:
+                keys.add(key)
         elif owner == "self" and not node.func.attr.startswith("async_step"):
             if helper := funcs.get(node.func.attr):
                 params = [a.arg for a in helper.args.args[1:]]

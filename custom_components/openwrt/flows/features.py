@@ -9,6 +9,7 @@ from typing import Any
 
 import voluptuous as vol
 from homeassistant.config_entries import (
+    SOURCE_RECONFIGURE,
     ConfigFlowResult,
 )
 from homeassistant.const import CONF_HOST, CONF_USERNAME
@@ -77,6 +78,8 @@ CONNECTION_TYPE_MAP = {
 
 class FeaturesFlowMixin:
     """Permissions, package check, selective tracking, and MQTT setup steps."""
+
+    _mqtt_deploy_tried = False
 
     async def async_step_permissions(
         self,
@@ -177,44 +180,33 @@ class FeaturesFlowMixin:
             translations=feature_translations,
         )
 
-        # Build dynamic schema for feature toggles
-        schema_dict = {
-            vol.Optional(CONF_TRACK_DEVICES, default=True): bool,
-            vol.Optional(CONF_ENABLE_LOAD, default=True): bool,
-            vol.Optional(CONF_ENABLE_SERVICES, default=True): bool,
-            vol.Optional(CONF_ENABLE_FIREWALL, default=True): bool,
-            vol.Optional(CONF_ENABLE_LED, default=True): bool,
+        # Reconfigure starts from the saved toggles, setup from what is
+        # installed. A feature whose package is gone starts off.
+        packages = self._packages
+        installed = {
+            CONF_TRACK_DEVICES: True,
+            CONF_ENABLE_LOAD: True,
+            CONF_ENABLE_SERVICES: True,
+            CONF_ENABLE_FIREWALL: True,
+            CONF_ENABLE_LED: True,
+            CONF_ENABLE_SQM: bool(packages.sqm_scripts),
+            CONF_ENABLE_VPN: bool(
+                packages.wireguard or packages.openvpn or packages.tailscale
+            ),
+            CONF_ENABLE_NLBWMON_SENSORS: bool(packages.nlbwmon),
+            CONF_ENABLE_SNORT_SENSORS: bool(packages.snort),
         }
-
-        schema_dict[
-            vol.Optional(CONF_ENABLE_SQM, default=bool(self._packages.sqm_scripts))
-        ] = bool
-        schema_dict[
-            vol.Optional(
-                CONF_ENABLE_VPN,
-                default=bool(
-                    self._packages.wireguard
-                    or self._packages.openvpn
-                    or self._packages.tailscale
-                ),
-            )
-        ] = bool
-        schema_dict[
-            vol.Optional(
-                CONF_ENABLE_NLBWMON_SENSORS,
-                default=bool(self._packages.nlbwmon),
-            )
-        ] = bool
-        schema_dict[
-            vol.Optional(
-                CONF_ENABLE_SNORT_SENSORS,
-                default=bool(self._packages.snort),
-            )
-        ] = bool
 
         return self.async_show_form(
             step_id="packages",
-            data_schema=vol.Schema(schema_dict),
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(
+                        key, default=ok and bool(self._data.get(key, True))
+                    ): bool
+                    for key, ok in installed.items()
+                }
+            ),
             description_placeholders={"packages_table": table},
         )
 
@@ -415,7 +407,7 @@ class FeaturesFlowMixin:
 
     def _reconfigure_options(self) -> Mapping[str, Any]:
         """The saved options of the entry being reconfigured, or none."""
-        if getattr(self, "context", {}).get("source") != "reconfigure":
+        if self.source != SOURCE_RECONFIGURE:
             return {}
         return self._get_reconfigure_entry().options
 
@@ -438,10 +430,12 @@ class FeaturesFlowMixin:
     ) -> ConfigFlowResult:
         """Deploy MQTT presence to the router while showing progress."""
         # As in the options, leave a running deployment alone when nothing it
-        # uses changed.
+        # uses changed. A failed try in this flow may have rewritten it, though.
         saved = self._reconfigure_options()
-        if saved.get(CONF_MQTT_PRESENCE) and not should_redeploy_mqtt_presence(
-            saved, self._data
+        if (
+            not self._mqtt_deploy_tried
+            and saved.get(CONF_MQTT_PRESENCE)
+            and not should_redeploy_mqtt_presence(saved, self._data)
         ):
             return await self._create_entry()
         return await self._async_progress(
@@ -450,6 +444,7 @@ class FeaturesFlowMixin:
 
     async def _async_deploy_mqtt_presence(self) -> NextStep:
         """Perform the actual deployment."""
+        self._mqtt_deploy_tried = True
         from ..helpers.mqtt_presence import (
             async_deploy_mqtt_presence,
             async_remove_mqtt_presence,

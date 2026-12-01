@@ -20,6 +20,10 @@ DEV_CONF="/etc/presence/presence_devices.conf"
 . "$CONF"
 # shellcheck disable=SC1090
 . "$MQTT_CONF"
+# mosquitto_pub and mosquitto_sub read the password from
+# $XDG_CONFIG_HOME/mosquitto_pub and mosquitto_sub, written by the integration.
+XDG_CONFIG_HOME=/etc/presence
+export XDG_CONFIG_HOME
 
 LOGTAG="presence_event"
 log() {
@@ -97,7 +101,7 @@ publish() {
   log "publish topic='$TOPIC' state='$mqtt_state' payload='$payload'"
   pub_retry mosquitto_pub \
     -h "$BROKER" -p "$PORT" \
-    -u "$USER" -P "$PASS" \
+    -u "$USER" \
     -i "ap-presence-$ROUTER_ID-$$" \
     -q "${QOS:-1}" -r \
     --keepalive 30 \
@@ -106,7 +110,7 @@ publish() {
 
   pub_retry mosquitto_pub \
     -h "$BROKER" -p "$PORT" \
-    -u "$USER" -P "$PASS" \
+    -u "$USER" \
     -i "ap-presence-$ROUTER_ID-$$-attr" \
     -q "${QOS:-1}" -r \
     --keepalive 30 \
@@ -144,7 +148,7 @@ is_owned_by_other_ap() {
   [ -n "$TOPIC" ] || return 1
   attr_payload="$(mosquitto_sub \
     -h "$BROKER" -p "$PORT" \
-    -u "$USER" -P "$PASS" \
+    -u "$USER" \
     -i "ap-presence-check-$ROUTER_ID-$$" \
     -t "${TOPIC}/attributes" -C 1 -W 2 2>/dev/null || true)"
   [ -n "$attr_payload" ] || return 1

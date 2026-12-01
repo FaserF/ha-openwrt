@@ -398,6 +398,44 @@ async def test_discovery_only_guesses_gateways_on_enabled_lan_adapters(hass) -> 
     }
 
 
+@pytest.mark.parametrize(
+    ("address", "prefix", "gateways"),
+    [
+        ("192.0.2.15", 24, {"192.0.2.1", "192.0.2.254"}),
+        ("198.18.5.7", 16, {"198.18.0.1", "198.18.255.254"}),
+        ("198.51.101.20", 23, {"198.51.100.1", "198.51.101.254"}),
+        ("203.0.113.10", 30, {"203.0.113.9"}),
+        ("203.0.113.10", 31, set()),
+        ("203.0.113.10", 32, set()),
+    ],
+)
+async def test_discovery_guesses_gateways_from_adapter_prefix(
+    hass, address, prefix, gateways
+) -> None:
+    """Test the guesses are the first and last usable hosts of the real network."""
+    from custom_components.openwrt.config_flow import OpenWrtConfigFlow
+
+    flow = OpenWrtConfigFlow()
+    flow.hass = hass
+    adapters = [
+        {
+            "name": "eth0",
+            "enabled": True,
+            "ipv4": [{"address": address, "network_prefix": prefix}],
+            "ipv6": [],
+        }
+    ]
+
+    with patch("homeassistant.components.network.async_get_adapters", return_value=[]):
+        defaults = await flow._async_get_potential_hosts()
+    with patch(
+        "homeassistant.components.network.async_get_adapters", return_value=adapters
+    ):
+        hosts = await flow._async_get_potential_hosts()
+
+    assert hosts - defaults == gateways
+
+
 async def test_discovery_skips_router_configured_by_hostname(hass, run_step) -> None:
     """Test a router configured by hostname is not probed or offered again."""
     from custom_components.openwrt.api.base import OpenWrtData

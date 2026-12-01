@@ -1,13 +1,14 @@
 """Reconfigure: change the connection without sending stored secrets back."""
 
 from collections.abc import Iterator
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 import voluptuous as vol
 
 from custom_components.openwrt.config_flow import OpenWrtConfigFlow
-from custom_components.openwrt.flows import auth
+from custom_components.openwrt.flows import auth, features
+from custom_components.openwrt.flows.helpers import PASSWORD_UNCHANGED
 
 from .test_reauth_reset import OTHER_MAC, ROUTER_MAC, AbortFlow, router_answers
 
@@ -197,3 +198,145 @@ async def test_new_entry_sensor_toggle_is_read(hass, key) -> None:
 
     saved = create.call_args.kwargs
     assert read_toggle(saved["options"], saved["data"], key) is True
+
+
+def form_defaults(result: dict) -> dict:
+    """What the frontend submits when the user changes nothing."""
+    values = {}
+    for key in result["data_schema"].schema:
+        if key.default is not vol.UNDEFINED:
+            values[key.schema] = key.default()
+        elif (key.description or {}).get("suggested_value") is not None:
+            values[key.schema] = key.description["suggested_value"]
+    return values
+
+
+async def packages_form(flow: OpenWrtConfigFlow, **packages: bool) -> dict:
+    # Every package installed unless given, so a saved "off" differs from the
+    # setup default
+    flow._packages = MagicMock(**packages)
+    with (
+        patch.object(
+            features.translation, "async_get_translations", AsyncMock(return_value={})
+        ),
+        patch.object(features, "_generate_package_table", return_value=""),
+    ):
+        return await flow.async_step_packages()
+
+
+async def test_packages_step_shows_saved_toggles(flow) -> None:
+    """Reconfigure starts from the saved toggles, options over data."""
+    entry = flow._get_reconfigure_entry.return_value
+    entry.data = {**ENTRY_DATA, "enable_led": False, "enable_vpn": True}
+    entry.options = {
+        **ENTRY_OPTIONS,
+        "track_devices": False,
+        "enable_vpn": False,
+        "enable_nlbwmon_sensors": False,
+    }
+    await flow.async_step_reconfigure()
+
+    defaults = form_defaults(await packages_form(flow))
+
+    assert defaults["track_devices"] is False
+    assert defaults["enable_led"] is False
+    assert defaults["enable_vpn"] is False
+    assert defaults["enable_nlbwmon_sensors"] is False
+    assert defaults["enable_load"] is True
+
+
+async def test_packages_step_turns_off_features_whose_package_is_gone(
+    flow,
+) -> None:
+    """A saved "on" for a package that is no longer installed starts off."""
+    entry = flow._get_reconfigure_entry.return_value
+    entry.options = {**ENTRY_OPTIONS, "enable_sqm": True, "enable_snort_sensors": True}
+    await flow.async_step_reconfigure()
+
+    defaults = form_defaults(await packages_form(flow, sqm_scripts=False))
+
+    assert defaults["enable_sqm"] is False
+    assert defaults["enable_snort_sensors"] is True
+
+
+async def test_new_entry_packages_step_defaults(hass) -> None:
+    """Setup still starts from what is installed."""
+    flow = OpenWrtConfigFlow()
+    flow.hass = hass
+    flow.context = {"source": "user"}
+    flow._data = dict(ENTRY_DATA)
+
+    defaults = form_defaults(await packages_form(flow))
+
+    assert all(defaults.values())
+
+
+MQTT_OPTIONS = {
+    "mqtt_presence": True,
+    "mqtt_broker": "192.0.2.10",
+    "mqtt_port": 1884,
+    "mqtt_username": "router",
+    "mqtt_password": "stored-mqtt-password",
+}
+
+
+async def mqtt_form(flow: OpenWrtConfigFlow) -> dict:
+    entry = flow._get_reconfigure_entry.return_value
+    entry.options = {**ENTRY_OPTIONS, **MQTT_OPTIONS}
+    await flow.async_step_reconfigure()
+    flow._permissions = MagicMock(write_mqtt=True)
+    return await flow.async_step_mqtt_presence()
+
+
+async def test_mqtt_step_shows_saved_values_but_not_the_password(flow) -> None:
+    """The saved MQTT settings are pre-filled, the password only as a placeholder."""
+    defaults = form_defaults(await mqtt_form(flow))
+    assert defaults == {**MQTT_OPTIONS, "mqtt_password": PASSWORD_UNCHANGED}
+
+    with patch.object(flow, "async_step_mqtt_zone", return_value="zone"):
+        assert await flow.async_step_mqtt_presence(defaults) == "zone"
+        assert flow._data["mqtt_password"] == "stored-mqtt-password"
+        await flow.async_step_mqtt_presence({**defaults, "mqtt_password": "new"})
+        assert flow._data["mqtt_password"] == "new"
+
+
+@pytest.mark.parametrize(
+    ("change", "deployed"),
+    [
+        ({}, False),
+        ({"mqtt_broker": "192.0.2.11"}, True),
+        ({"mqtt_password": "new"}, True),
+    ],
+)
+async def test_mqtt_left_on_is_deployed_only_when_changed(
+    flow, change, deployed, run_step
+) -> None:
+    """Reconfigure deploys MQTT presence again only if its settings changed."""
+    defaults = form_defaults(await mqtt_form(flow))
+    entry = flow._get_reconfigure_entry.return_value
+    entry.options["mqtt_zone"] = "zone.home"
+    await flow.async_step_mqtt_presence({**defaults, **change})
+    with (
+        patch.object(features, "create_client") as create_client,
+        patch(
+            "custom_components.openwrt.helpers.mqtt_presence.async_deploy_mqtt_presence",
+            return_value=(True, None),
+        ) as deploy,
+    ):
+        create_client.return_value.connect = AsyncMock()
+        create_client.return_value.disconnect = AsyncMock()
+        result = await run_step(
+            flow, flow.async_step_mqtt_zone({"mqtt_zone": "zone.home"})
+        )
+
+    assert result["reason"] == "reconfigure_successful"
+    assert deploy.called is deployed
+
+
+@pytest.mark.parametrize("user_exists", [True, False])
+async def test_provision_step_keeps_the_saved_login(flow, user_exists) -> None:
+    """A root entry was set up without provisioning, so Reconfigure skips it."""
+    await flow.async_step_reconfigure()
+    flow._homeassistant_user_exists = user_exists
+    result = await flow.async_step_provision_user()
+    assert form_defaults(result)["mode"] == "skip"

@@ -11,6 +11,7 @@ from homeassistant.core import HomeAssistant
 
 from custom_components.openwrt.const import (
     CONF_MQTT_BROKER,
+    CONF_MQTT_MANAGED,
     CONF_MQTT_PASSWORD,
     CONF_MQTT_PORT,
     CONF_MQTT_PRESENCE,
@@ -506,6 +507,7 @@ async def test_should_redeploy_mqtt_presence_helper() -> None:
 async def test_deploy_helper_success(hass: HomeAssistant) -> None:
     """Test the deployment helper logic using local templates."""
     from custom_components.openwrt.helpers.mqtt_presence import (
+        TEMPLATES_DIR,
         async_deploy_mqtt_presence,
     )
 
@@ -519,7 +521,7 @@ async def test_deploy_helper_success(hass: HomeAssistant) -> None:
         "broker": "127.0.0.1",
         "port": 1883,
         "username": "u",
-        "password": "p",
+        "password": "S3cret PW",
     }
 
     success, error = await async_deploy_mqtt_presence(hass, mock_client, mqtt_config)
@@ -529,6 +531,86 @@ async def test_deploy_helper_success(hass: HomeAssistant) -> None:
     # Verify commands were called
     mock_client.execute_command.assert_any_call("mkdir -p /etc/presence")
     assert mock_client.execute_command.call_count >= 10
+
+    # The password goes only to mosquitto's options file, created private.
+    cmds = [c.args[0] for c in mock_client.execute_command.call_args_list]
+    assert [c for c in cmds if "S3cret" in c] == [
+        "umask 077 && cat <<'EOF' > /etc/presence/mosquitto_pub\n"
+        + (TEMPLATES_DIR / "conf" / "mosquitto_pub")
+        .read_text(encoding="utf-8")
+        .replace("$PASSWORD_OPTION", "-P S3cret PW")
+        .rstrip("\n")
+        + "\nEOF"
+    ]
+    assert any("ln -sf mosquitto_pub /etc/presence/mosquitto_sub" in c for c in cmds)
+    assert " -P " not in (TEMPLATES_DIR / "scripts" / "presence_event.sh").read_text(
+        encoding="utf-8"
+    )
+
+
+async def test_deploy_helper_empty_password(hass: HomeAssistant) -> None:
+    """No password writes no -P, which mosquitto rejects without a value."""
+    from custom_components.openwrt.helpers.mqtt_presence import (
+        async_deploy_mqtt_presence,
+    )
+
+    hass.async_add_executor_job = AsyncMock(side_effect=lambda func, *args: func(*args))
+    mock_client = AsyncMock()
+    mock_client.execute_command.return_value = "OK"
+    mqtt_config = {"broker": "127.0.0.1", "port": 1883, "username": "", "password": ""}
+
+    assert await async_deploy_mqtt_presence(hass, mock_client, mqtt_config) == (
+        True,
+        None,
+    )
+    options = next(
+        c.args[0]
+        for c in mock_client.execute_command.call_args_list
+        if "> /etc/presence/mosquitto_pub" in c.args[0]
+    )
+    assert "-P" not in options
+
+
+@pytest.mark.parametrize("password", ["p\n-h 192.0.2.99", "p\r", "é" * 510])
+async def test_deploy_helper_rejects_unsafe_password(
+    hass: HomeAssistant, password: str
+) -> None:
+    """mosquitto would read a line break or a line over 1023 bytes as more options."""
+    from custom_components.openwrt.helpers.mqtt_presence import (
+        async_deploy_mqtt_presence,
+    )
+
+    mock_client = AsyncMock()
+    mqtt_config = {
+        "broker": "127.0.0.1",
+        "port": 1883,
+        "username": "u",
+        "password": password,
+    }
+
+    success, error = await async_deploy_mqtt_presence(hass, mock_client, mqtt_config)
+
+    assert success is False
+    assert "line breaks" in error
+    mock_client.execute_command.assert_not_called()
+
+
+async def test_deploy_helper_accepts_1019_byte_password(hass: HomeAssistant) -> None:
+    """1019 bytes plus "-P " and the line break fill mosquitto's 1023-byte read."""
+    from custom_components.openwrt.helpers.mqtt_presence import (
+        async_deploy_mqtt_presence,
+    )
+
+    hass.async_add_executor_job = AsyncMock(side_effect=lambda func, *args: func(*args))
+    mock_client = AsyncMock()
+    mock_client.execute_command.return_value = "OK"
+    mqtt_config = {"broker": "127.0.0.1", "port": 1883, "username": "u"}
+
+    mqtt_config["password"] = "é" * 509 + "a"
+    assert await async_deploy_mqtt_presence(hass, mock_client, mqtt_config) == (
+        True,
+        None,
+    )
 
 
 async def test_deploy_helper_install_failure(hass: HomeAssistant) -> None:
@@ -956,7 +1038,8 @@ async def test_presence_templates_hostapd_variants_and_mlo(tmp_path) -> None:
     bin_dir.mkdir()
     pub_log = tmp_path / "pub.log"
     (bin_dir / "mosquitto_pub").write_text(
-        f'#!/bin/sh\necho "$*" >> "{pub_log}"\n', encoding="utf-8"
+        f'#!/bin/sh\necho "$* XDG=$XDG_CONFIG_HOME" >> "{pub_log}"\n',
+        encoding="utf-8",
     )
     (bin_dir / "mosquitto_pub").chmod(0o755)
     (bin_dir / "iw").write_text(
@@ -972,9 +1055,7 @@ async def test_presence_templates_hostapd_variants_and_mlo(tmp_path) -> None:
     mqtt_conf = tmp_path / "presence_mqtt.conf"
     dev_conf = tmp_path / "presence_devices.conf"
     conf.write_text('ROUTER_ID="ap1"\nGRACE_SECONDS=0\n', encoding="utf-8")
-    mqtt_conf.write_text(
-        'BROKER="127.0.0.1"\nPORT=1883\nUSER="u"\nPASS="p"\n', encoding="utf-8"
-    )
+    mqtt_conf.write_text('BROKER="127.0.0.1"\nPORT=1883\nUSER="u"\n', encoding="utf-8")
     dev_conf.write_text("", encoding="utf-8")
 
     patched_event_sh = (
@@ -1011,6 +1092,9 @@ async def test_presence_templates_hostapd_variants_and_mlo(tmp_path) -> None:
         check=True,
     )
     log_text = pub_log.read_text(encoding="utf-8")
+    # mosquitto_pub reads the password from its options file, not from argv.
+    assert " -P " not in log_text
+    assert "XDG=/etc/presence\n" in log_text
     assert "-t presence/02_aa_bb_cc_dd_ee " in log_text
     assert "-t presence/02_11_22_33_44_55 " not in log_text
     assert "-t presence/aa_bb_cc_dd_ee_01 " in log_text
@@ -1175,6 +1259,64 @@ async def test_reconfigure_failed_redeploy_keeps_running_presence(
 
     assert result["step_id"] == "deploy_failed"
     remove.assert_not_called()
+
+
+async def test_reconfigure_back_to_saved_values_after_a_failed_deploy_redeploys(
+    hass: HomeAssistant, run_step
+) -> None:
+    """A failed try rewrote the router's settings, so the saved ones go back."""
+    from custom_components.openwrt.config_flow import OpenWrtConfigFlow
+
+    saved = {
+        CONF_MQTT_PRESENCE: True,
+        CONF_MQTT_BROKER: "192.0.2.10",
+        CONF_MQTT_PORT: 1883,
+        CONF_MQTT_USERNAME: "router",
+        CONF_MQTT_PASSWORD: "stored-mqtt-password",
+        CONF_MQTT_MANAGED: False,
+        CONF_MQTT_ZONE: "zone.home",
+    }
+    entry = MagicMock(options=saved)
+    flow = OpenWrtConfigFlow()
+    flow.hass = hass
+    flow.context = {"source": "reconfigure"}
+    flow._permissions = MagicMock(write_mqtt=True)
+    flow._data = {CONF_HOST: "192.0.2.1", **saved, CONF_MQTT_BROKER: "192.0.2.11"}
+
+    with (
+        patch(
+            "custom_components.openwrt.helpers.mqtt_presence.async_deploy_mqtt_presence",
+            side_effect=[(False, "FAIL: healthcheck"), (True, None)],
+        ) as deploy,
+        patch(
+            "custom_components.openwrt.config_flow.create_client",
+            return_value=AsyncMock(),
+        ),
+        patch.object(flow, "_get_reconfigure_entry", create=True, return_value=entry),
+        patch.object(flow, "_create_entry", return_value="saved"),
+    ):
+        result = await run_step(flow, flow.async_step_do_deploy_mqtt_presence())
+        assert result["step_id"] == "deploy_failed"
+        # The menu's "back" option opens the MQTT presence step
+        await flow.async_step_mqtt_presence(
+            {
+                CONF_MQTT_PRESENCE: True,
+                CONF_MQTT_BROKER: "192.0.2.10",
+                CONF_MQTT_PORT: 1883,
+                CONF_MQTT_USERNAME: "router",
+                CONF_MQTT_PASSWORD: PASSWORD_UNCHANGED,
+            }
+        )
+        assert flow._data == {CONF_HOST: "192.0.2.1", **saved}
+        result = await run_step(
+            flow, flow.async_step_mqtt_zone({CONF_MQTT_ZONE: "zone.home"})
+        )
+        assert result == "saved"
+
+    assert [call.args[2]["broker"] for call in deploy.call_args_list] == [
+        "192.0.2.11",
+        "192.0.2.10",
+    ]
 
 
 async def test_reconfigure_keeping_mqtt_presence_leaves_the_router_alone(
@@ -1412,3 +1554,16 @@ async def test_reconfigure_without_presence_changes_skips_the_deploy(
     assert result["reason"] == "reconfigure_successful"
     assert update_entry.call_args.kwargs["options"][CONF_MQTT_PRESENCE] is True
     deploy.assert_not_called()
+
+
+def test_healthcheck_reads_the_password_from_mosquittos_options() -> None:
+    """presence_mqtt.conf has no password, and argv would show it in ps."""
+    from pathlib import Path
+
+    script = (
+        Path(__file__).parents[1]
+        / "custom_components/openwrt/helpers/presence_templates/scripts/healthcheck.sh"
+    ).read_text(encoding="utf-8")
+
+    assert "PASS" not in script
+    assert "export XDG_CONFIG_HOME" in script

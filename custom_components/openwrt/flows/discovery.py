@@ -177,17 +177,29 @@ class DiscoveryFlowMixin:
         """Gather potential router IPs from defaults, HA adapters and known hosts."""
         potential_hosts: set[str] = {"192.168.1.1", "192.168.0.1", "10.0.0.1"}
 
-        # Only the interfaces enabled in Settings > Network (by default the one
-        # with the default route), as core's discovery integrations do. That
-        # leaves out Docker and other container bridges.
-        for local_ip in await network.async_get_enabled_source_ips(self.hass):
-            if (
-                local_ip.version == 4
-                and not local_ip.is_loopback
-                and not local_ip.is_link_local
-            ):
-                prefix = str(local_ip).rsplit(".", 1)[0]
-                potential_hosts.update({f"{prefix}.1", f"{prefix}.254"})
+        # Guess the first and last usable host of each network HA is on, the
+        # usual gateway addresses. Only the interfaces enabled in Settings >
+        # Network (by default the one with the default route) count, which
+        # leaves out Docker and other container bridges. The prefix comes from
+        # the adapter, as core's network.async_get_ipv4_broadcast_addresses does.
+        for adapter in await network.async_get_adapters(self.hass):
+            if not adapter["enabled"]:
+                continue
+            for ipv4 in adapter["ipv4"]:
+                interface = ipaddress.IPv4Interface(
+                    f"{ipv4['address']}/{ipv4['network_prefix']}"
+                )
+                net = interface.network
+                # /31 and /32 are point-to-point links or host routes, not a LAN.
+                if (
+                    interface.is_loopback
+                    or interface.is_link_local
+                    or net.prefixlen > 30
+                ):
+                    continue
+                potential_hosts.update(
+                    {str(net[1]), str(net[-2])} - {str(interface.ip)}
+                )
 
         # Other OpenWrt devices (e.g. access points) may only be known to an
         # already-configured router, through its DHCP leases or neighbours.

@@ -17,6 +17,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.redact import async_redact_data
 
 from ..api.base import DiagnosticResult
 from ..api.luci_rpc import (
@@ -61,6 +62,7 @@ from ..const import (
     DEFAULT_USERNAME,
     DEFAULT_VERIFY_SSL,
     DOMAIN,
+    SECRET_KEYS,
 )
 from .helpers import _generate_diagnostic_report, selector, translation
 from .progress import NextStep
@@ -400,7 +402,7 @@ class AuthFlowMixin:
         self._diagnostic_report = None
         _LOGGER.debug(
             "Starting connection test with data: %s",
-            {k: (v if k != CONF_PASSWORD else "********") for k, v in data.items()},
+            async_redact_data(data, SECRET_KEYS),
         )
         try:
             client = create_client(self.hass, data)

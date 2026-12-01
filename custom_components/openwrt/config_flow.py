@@ -216,6 +216,7 @@ class OpenWrtConfigFlow(
         if self.source == SOURCE_RECONFIGURE:
             entry = self._get_reconfigure_entry()
             old = entry.options
+            # Steps the user skipped keep their saved options
             new = {**old, **options}
             # Revoke a managed login the router no longer uses before anything
             # else, as the options flow does.

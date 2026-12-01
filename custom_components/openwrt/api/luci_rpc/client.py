@@ -159,9 +159,10 @@ class LuciRpcClient(
                     reauthenticated=True,
                 )
 
-        except TimeoutError as err:
+        except TimeoutError:
             msg = f"Timeout communicating with LuCI on {self.host}"
-            raise LuciRpcTimeoutError(msg) from err
+            # Not chained: aiohttp's connection timeout text holds the URL, token included.
+            raise LuciRpcTimeoutError(msg) from None
         except aiohttp.ClientConnectorError as err:
             msg = f"Cannot connect to LuCI on {self.host}: {err}"
             raise LuciRpcConnectionError(msg) from err
@@ -169,10 +170,12 @@ class LuciRpcClient(
             msg = f"SSL error connecting to LuCI on {self.host}: {err}"
             raise LuciRpcSslError(msg) from err
         except aiohttp.ClientError as err:
+            # aiohttp's error text includes the URL, which carries the session token.
+            detail = str(err).replace(token, "**REDACTED**") if token else str(err)
             if not reauthenticated:
                 _LOGGER.debug(
                     "LuCI RPC connection error (%s), retrying after session reset",
-                    err,
+                    detail,
                 )
                 await self.disconnect()
                 return await self._rpc_call(
@@ -182,8 +185,9 @@ class LuciRpcClient(
                     reauthenticated=True,
                 )
             self._connected = False
-            msg = f"Communication error: {err}"
-            raise LuciRpcError(msg) from err
+            msg = f"Communication error: {detail}"
+            # Not chained, so a traceback can't show the token either.
+            raise LuciRpcError(msg) from None
 
         return data.get("result")
 
@@ -434,12 +438,15 @@ class LuciRpcClient(
             msg = f"Cannot connect: {err}"
             raise LuciRpcError(msg) from err
 
+        # LuCI answers a wrong login with no token and no error. While rpcd is
+        # stopped, the login crashes and answers with an error instead, which is
+        # no reason to ask for a new password.
+        if data.get("error") is not None:
+            msg = f"Login to LuCI on {self.host} failed: {data['error']}"
+            raise LuciRpcError(msg)
+
         result = data.get("result")
-        if (
-            result is None
-            or result == "null"
-            or (isinstance(result, str) and not result)
-        ):
+        if not result or result == "null":
             _LOGGER.error("LuCI RPC auth returned no token: %s", data)
             msg = f"Authentication failed for {self.username}@{self.host}. Check credentials."
             raise LuciRpcAuthError(
