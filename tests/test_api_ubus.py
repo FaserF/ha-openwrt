@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
 
+from custom_components.openwrt.api.provisioning import build_provision_script
 from custom_components.openwrt.api.ubus import UbusClient, UbusError
 
 
@@ -415,11 +416,49 @@ async def test_ubus_provision_user(ubus_client: UbusClient):
         assert success is True
         assert error is None
         script = mock_exec.call_args[0][0]
-        assert "USER='homeassistant'" in script
-        assert "PASS='new-password'" in script
+        assert script == build_provision_script("homeassistant", "new-password")
         assert '$UCI set rpcd."$SECTION"=login' in script
         assert '$UCI set rpcd."$SECTION".password="\\$p\\$$USER"' in script
         assert "/etc/init.d/rpcd restart" in script
+
+
+@pytest.mark.parametrize(
+    "exec_result", [{"stdout": "LOG: Provisioning SUCCESS"}, OSError]
+)
+async def test_ubus_provision_tmp_file_is_private_and_removed(
+    ubus_client: UbusClient, exec_result
+):
+    """The fallback's script file holds the password: new, owner-only, removed."""
+    steps = []
+
+    async def call(_obj, method, params):
+        steps.append((method, params))
+        if method == "exec" and exec_result is OSError:
+            raise OSError
+        return exec_result if method == "exec" else {}
+
+    async def execute(cmd):
+        steps.append(("sh", cmd))
+        return ""
+
+    with (
+        patch.object(ubus_client, "_call", side_effect=call),
+        patch.object(ubus_client, "execute_command", side_effect=execute),
+    ):
+        await ubus_client.provision_user("homeassistant", "new-password")
+        await ubus_client.provision_user("homeassistant", "new-password")
+
+    writes = [params for method, params in steps if method == "write"]
+    paths = [w["path"] for w in writes]
+    assert len(set(paths)) == 2  # never a file someone could have left there
+    for write in writes:
+        assert write["path"].startswith("/tmp/ha_provision.")
+        assert write["mode"] == 0o600
+        # Deleted by the script itself, in case the session ends before cleanup.
+        assert write["data"].startswith('rm -f "$0"\n')
+        written = steps.index(("write", write))
+        assert steps[written + 1][0] == "exec"
+        assert steps[written + 2] == ("remove", {"path": write["path"]})
 
 
 @pytest.mark.asyncio

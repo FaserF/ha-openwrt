@@ -46,6 +46,7 @@ from ..helpers.mqtt_broker import (
     broker_user_display_name,
 )
 from .helpers import (
+    MQTT_LOGIN_KEYS,
     _build_mqtt_deploy_args,
     _generate_package_table,
     _generate_permission_table,
@@ -336,6 +337,13 @@ class FeaturesFlowMixin:
             # entry being reconfigured) must not outlive this answer.
             self._data[CONF_MQTT_PRESENCE] = bool(user_input.get(CONF_MQTT_PRESENCE))
             if not self._data[CONF_MQTT_PRESENCE]:
+                # Keep the saved login, not one whose deploy just failed.
+                saved = self._reconfigure_options()
+                for key in MQTT_LOGIN_KEYS:
+                    if key in saved:
+                        self._data[key] = saved[key]
+                    else:
+                        self._data.pop(key, None)
                 return await self._create_entry()
 
             # Inline validation
@@ -364,7 +372,11 @@ class FeaturesFlowMixin:
 
         return self.async_show_form(
             step_id="mqtt_presence",
-            data_schema=mqtt_presence_schema(self._data, defaults, enabled=False),
+            data_schema=mqtt_presence_schema(
+                self._data,
+                defaults,
+                enabled=self._data.get(CONF_MQTT_PRESENCE, False),
+            ),
             errors=errors,
         )
 
@@ -401,17 +413,8 @@ class FeaturesFlowMixin:
         """Remove MQTT presence from the router, returning the error if it fails."""
         from ..helpers.mqtt_presence import async_remove_mqtt_presence
 
-        managed = self._data.get(CONF_MQTT_MANAGED, False)
         client = create_client(self.hass, self._data)
-        error: str | None
         try:
-            if managed:
-                await async_ensure_broker_user(
-                    self.hass,
-                    self._data[CONF_MQTT_USERNAME],
-                    self._data[CONF_MQTT_PASSWORD],
-                    broker_user_display_name(self._router_name()),
-                )
             await client.connect()
             success, error = await async_remove_mqtt_presence(client)
         except Exception as err:  # noqa: BLE001
@@ -438,9 +441,17 @@ class FeaturesFlowMixin:
             return await self._create_entry()
         self._mqtt_deploy_tried = True
 
+        managed = self._data.get(CONF_MQTT_MANAGED, False)
         client = create_client(self.hass, self._data)
         error: str | None
         try:
+            if managed:
+                await async_ensure_broker_user(
+                    self.hass,
+                    self._data[CONF_MQTT_USERNAME],
+                    self._data[CONF_MQTT_PASSWORD],
+                    broker_user_display_name(self._router_name()),
+                )
             await client.connect()
 
             mqtt_config, tracked_devices, consider_home = _build_mqtt_deploy_args(
@@ -452,6 +463,11 @@ class FeaturesFlowMixin:
             )
             if success:
                 return await self._create_entry()
+            # Leave nothing behind in case the user gives up or turns it off.
+            # A reconfigured entry keeps its deployment: the old service may
+            # still run, though the failed deploy has rewritten its settings.
+            if not self._reconfigure_options().get(CONF_MQTT_PRESENCE):
+                await async_remove_mqtt_presence(client)
         except Exception as err:
             _LOGGER.exception("Deployment failed")
             error = str(err)

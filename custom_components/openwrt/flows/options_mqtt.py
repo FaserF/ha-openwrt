@@ -38,6 +38,7 @@ from .helpers import (
     mqtt_presence_options,
     mqtt_presence_schema,
     should_redeploy_mqtt_presence,
+    should_remove_broker_user,
 )
 
 
@@ -165,11 +166,7 @@ class OptionsMqttFlowMixin:
             )
             if success:
                 # The router no longer uses a managed login it was switched away from.
-                if old.get(CONF_MQTT_MANAGED) and (
-                    not current_opts.get(CONF_MQTT_MANAGED)
-                    or old.get(CONF_MQTT_USERNAME)
-                    != current_opts.get(CONF_MQTT_USERNAME)
-                ):
+                if should_remove_broker_user(old, current_opts):
                     await async_remove_broker_user(self.hass, old[CONF_MQTT_USERNAME])
                 if self._options.get(CONF_REDEPLOY_USER) and not self._root_credentials:
                     return await self.async_step_options_redeploy_user()

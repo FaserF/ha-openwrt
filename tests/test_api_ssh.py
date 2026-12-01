@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from custom_components.openwrt.api.provisioning import build_provision_script
 from custom_components.openwrt.api.ssh import (
     SshAuthError,
     SshClient,
@@ -353,8 +354,7 @@ async def test_ssh_provision_user(ssh_client: SshClient):
         assert success is True
         assert error is None
         script = mock_exec.call_args[0][0]
-        assert "USER='homeassistant'" in script
-        assert "PASS='new-password'" in script
+        assert script == build_provision_script("homeassistant", "new-password")
         assert '$UCI set rpcd."$SECTION"=login' in script
         assert '$UCI set rpcd."$SECTION".password="\\$p\\$$USER"' in script
         assert '$UCI add_list rpcd."$SECTION".read="homeassistant"' in script

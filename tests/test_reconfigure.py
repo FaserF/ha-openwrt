@@ -8,6 +8,7 @@ import voluptuous as vol
 
 from custom_components.openwrt.config_flow import OpenWrtConfigFlow
 from custom_components.openwrt.flows import auth, features
+from custom_components.openwrt.flows.helpers import PASSWORD_UNCHANGED
 
 from .test_reauth_reset import OTHER_MAC, ROUTER_MAC, AbortFlow, router_answers
 
@@ -184,11 +185,14 @@ async def test_new_entry_sensor_toggle_is_read(hass, key) -> None:
 
 
 def form_defaults(result: dict) -> dict:
-    return {
-        key.schema: key.default()
-        for key in result["data_schema"].schema
-        if key.default is not vol.UNDEFINED
-    }
+    """What the frontend submits when the user changes nothing."""
+    values = {}
+    for key in result["data_schema"].schema:
+        if key.default is not vol.UNDEFINED:
+            values[key.schema] = key.default()
+        elif (key.description or {}).get("suggested_value") is not None:
+            values[key.schema] = key.description["suggested_value"]
+    return values
 
 
 async def packages_form(flow: OpenWrtConfigFlow, **packages: bool) -> dict:
@@ -269,18 +273,12 @@ async def mqtt_form(flow: OpenWrtConfigFlow) -> dict:
 
 
 async def test_mqtt_step_shows_saved_values_but_not_the_password(flow) -> None:
-    """The saved MQTT settings are pre-filled, and empty keeps the password."""
-    result = await mqtt_form(flow)
-    password = next(k for k in result["data_schema"].schema if k == "mqtt_password")
-    assert password.default is vol.UNDEFINED
-    defaults = form_defaults(result)
-    assert defaults == {k: v for k, v in MQTT_OPTIONS.items() if k != "mqtt_password"}
+    """The saved MQTT settings are pre-filled, the password only as a placeholder."""
+    defaults = form_defaults(await mqtt_form(flow))
+    assert defaults == {**MQTT_OPTIONS, "mqtt_password": PASSWORD_UNCHANGED}
 
-    # The frontend leaves out a field the user left empty
     with patch.object(flow, "async_step_mqtt_zone", return_value="zone"):
         assert await flow.async_step_mqtt_presence(defaults) == "zone"
-        assert flow._data["mqtt_password"] == "stored-mqtt-password"
-        await flow.async_step_mqtt_presence({**defaults, "mqtt_password": ""})
         assert flow._data["mqtt_password"] == "stored-mqtt-password"
         await flow.async_step_mqtt_presence({**defaults, "mqtt_password": "new"})
         assert flow._data["mqtt_password"] == "new"
