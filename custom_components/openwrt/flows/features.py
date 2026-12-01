@@ -43,6 +43,7 @@ from ..helpers.mqtt_broker import (
     broker_user_display_name,
 )
 from .helpers import (
+    MQTT_LOGIN_KEYS,
     _build_mqtt_deploy_args,
     _generate_package_table,
     _generate_permission_table,
@@ -338,6 +339,17 @@ class FeaturesFlowMixin:
             # entry being reconfigured) must not outlive this answer.
             self._data[CONF_MQTT_PRESENCE] = bool(user_input.get(CONF_MQTT_PRESENCE))
             if not self._data[CONF_MQTT_PRESENCE]:
+                # Keep the saved login, not one whose deploy just failed.
+                saved = (
+                    self._get_reconfigure_entry().options
+                    if getattr(self, "context", {}).get("source") == "reconfigure"
+                    else {}
+                )
+                for key in MQTT_LOGIN_KEYS:
+                    if key in saved:
+                        self._data[key] = saved[key]
+                    else:
+                        self._data.pop(key, None)
                 return await self._create_entry()
 
             # Inline validation

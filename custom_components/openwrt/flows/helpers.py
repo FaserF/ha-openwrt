@@ -177,6 +177,23 @@ def should_remove_mqtt_presence(
     )
 
 
+def should_remove_broker_user(
+    current_options: Mapping[str, Any],
+    new_options: Mapping[str, Any],
+) -> bool:
+    """Check if the managed login the router used is no longer used."""
+    return bool(
+        current_options.get(CONF_MQTT_MANAGED)
+        and current_options.get(CONF_MQTT_USERNAME)
+        and not (
+            new_options.get(CONF_MQTT_PRESENCE)
+            and new_options.get(CONF_MQTT_MANAGED)
+            and new_options.get(CONF_MQTT_USERNAME)
+            == current_options[CONF_MQTT_USERNAME]
+        )
+    )
+
+
 def _build_mqtt_deploy_args(
     data: Mapping[str, Any],
 ) -> tuple[dict[str, Any], list[str], Any]:

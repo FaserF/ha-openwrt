@@ -603,6 +603,8 @@ async def test_reconfigure_failed_deploy_keeps_the_entrys_login(hass) -> None:
     hass.config_entries.async_entries = MagicMock(return_value=[owner])
     flow = OpenWrtConfigFlow()
     flow.hass = hass
+    flow.context = {"source": "reconfigure"}
+    flow._get_reconfigure_entry = MagicMock(return_value=owner)
     # Reconfigure starts from the entry's options, so it reuses its login.
     flow._data = {
         "host": "192.0.2.1",
@@ -730,3 +732,64 @@ async def test_reconfigure_removes_a_dropped_managed_login(
         remove_login.assert_awaited_once_with(hass, USERNAME)
     else:
         remove_login.assert_not_awaited()
+
+
+async def test_release_deletes_a_login_stored_with_presence_off() -> None:
+    """A failed deploy can't revive the stored login of an entry with presence off."""
+    hass = MagicMock()
+    owner = _entry({**MANAGED_OPTIONS, CONF_MQTT_PRESENCE: False})
+    hass.config_entries.async_entries = MagicMock(return_value=[owner])
+    with (
+        patch.object(mqtt_broker, "async_ensure_broker_user", AsyncMock()) as ensure,
+        patch.object(mqtt_broker, "async_remove_broker_user", AsyncMock()) as remove,
+    ):
+        await mqtt_broker.async_release_broker_user(hass, USERNAME)
+    ensure.assert_not_awaited()
+    remove.assert_awaited_once_with(hass, USERNAME)
+
+
+@pytest.mark.parametrize(
+    ("source", "saved"),
+    [("user", {}), ("reconfigure", MANAGED_OPTIONS)],
+    ids=["setup", "reconfigure"],
+)
+async def test_presence_off_saves_the_saved_login_not_the_failed_one(
+    hass, source: str, saved: dict
+) -> None:
+    """Unticking presence after a failed deploy keeps the entry's own login."""
+    from custom_components.openwrt.config_flow import OpenWrtConfigFlow
+
+    flow = OpenWrtConfigFlow()
+    flow.hass = hass
+    flow.context = {"source": source}
+    flow._get_reconfigure_entry = MagicMock(return_value=_entry(saved))
+    # Left by the failed deploy of a new managed login.
+    flow._data = {
+        "host": "192.0.2.1",
+        CONF_MQTT_PRESENCE: True,
+        CONF_MQTT_BROKER: "192.0.2.10",
+        CONF_MQTT_MANAGED: True,
+        CONF_MQTT_USERNAME: "openwrt-new",
+        CONF_MQTT_PASSWORD: OLD_PASSWORD,
+    }
+    with (
+        patch(
+            "custom_components.openwrt.flows.features.async_get_broker_defaults",
+            AsyncMock(return_value=MANAGED),
+        ),
+        patch.object(flow, "_create_entry", AsyncMock()) as create,
+    ):
+        await flow.async_step_mqtt_presence({CONF_MQTT_PRESENCE: False})
+    create.assert_awaited_once()
+    login = {
+        k: flow._data[k]
+        for k in (
+            CONF_MQTT_BROKER,
+            CONF_MQTT_MANAGED,
+            CONF_MQTT_USERNAME,
+            CONF_MQTT_PASSWORD,
+        )
+        if k in flow._data
+    }
+    assert login == {k: v for k, v in saved.items() if k != CONF_MQTT_PRESENCE}
+    assert flow._data[CONF_MQTT_PRESENCE] is False

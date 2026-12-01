@@ -59,6 +59,7 @@ from .flows.helpers import (
     _generate_permission_table,
     _resolve_tracked_device_label,
     should_redeploy_mqtt_presence,
+    should_remove_broker_user,
     should_remove_mqtt_presence,
 )
 from .flows.options import OpenWrtOptionsFlow
@@ -205,15 +206,7 @@ class OpenWrtConfigFlow(
             old = entry.options
             # Revoke a managed login the router no longer uses before anything
             # else, as the options flow does.
-            if (
-                old.get(CONF_MQTT_MANAGED)
-                and old.get(CONF_MQTT_USERNAME)
-                and not (
-                    options.get(CONF_MQTT_PRESENCE)
-                    and options.get(CONF_MQTT_MANAGED)
-                    and options.get(CONF_MQTT_USERNAME) == old[CONF_MQTT_USERNAME]
-                )
-            ):
+            if should_remove_broker_user(old, options):
                 await async_remove_broker_user(self.hass, old[CONF_MQTT_USERNAME])
             if should_remove_mqtt_presence(old, options):
                 await self._async_remove_mqtt_presence()
