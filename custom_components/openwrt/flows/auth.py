@@ -225,7 +225,6 @@ class AuthFlowMixin:
                     selector.SelectSelectorConfig(
                         options=["auto", "dnsmasq", "odhcpd", "none"],
                         translation_key="dhcp_software",
-                        mode=selector.SelectSelectorMode.DROPDOWN,
                     ),
                 ),
                 vol.Optional(

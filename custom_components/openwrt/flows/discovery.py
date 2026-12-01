@@ -247,7 +247,6 @@ class DiscoveryFlowMixin:
                         selector.SelectSelectorConfig(
                             options=list(CONNECTION_TYPE_MAP),
                             translation_key="connection_type",
-                            mode=selector.SelectSelectorMode.DROPDOWN,
                         ),
                     ),
                 },
