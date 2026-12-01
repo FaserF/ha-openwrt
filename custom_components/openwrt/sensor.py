@@ -320,6 +320,7 @@ async def async_setup_entry(
                 and coordinator.data.system_resources.temperature is None
             ):
                 ent_reg.async_remove(ent.entity_id)
+                tracked_keys.discard("temperature")
                 continue
 
             # Cleanup Batman neighbors

@@ -714,6 +714,50 @@ async def test_temperature_sensor_cleanup_without_a_reading(
     assert ent_reg.async_remove.called is removed
 
 
+async def test_temperature_sensor_returns_after_cleanup() -> None:
+    """Test that a sensor removed by the cleanup comes back with a reading."""
+    from custom_components.openwrt.sensor import async_setup_entry
+
+    hass = MagicMock()
+    entry = MagicMock()
+    entry.entry_id = "test_entry"
+    entry.data = {}
+    entry.options = {}
+    coordinator = MagicMock()
+    coordinator.data = OpenWrtData(system_resources=SystemResources(temperature=61.4))
+    hass.data = {"openwrt": {entry.entry_id: {"coordinator": coordinator}}}
+    jobs: list = []
+    hass.add_job = jobs.append
+    add_entities = MagicMock()
+    temp = MagicMock(
+        domain="sensor",
+        entity_id="sensor.router_temperature",
+        unique_id="test_entry_temperature",
+    )
+
+    with (
+        patch("custom_components.openwrt.sensor.er.async_get"),
+        patch(
+            "custom_components.openwrt.sensor.er.async_entries_for_config_entry",
+            return_value=[temp],
+        ),
+    ):
+        await async_setup_entry(hass, entry, add_entities)
+        # The reading drops out before the queued cleanup runs
+        coordinator.data.system_resources.temperature = None
+        for job in jobs:
+            job()
+
+    add_entities.reset_mock()
+    coordinator.data.system_resources.temperature = 62.0
+    listener = coordinator.async_add_listener.call_args.args[0]
+    listener()
+    added = [
+        e.entity_description.key for c in add_entities.call_args_list for e in c.args[0]
+    ]
+    assert "temperature" in added
+
+
 async def test_ssh_ignores_a_zero_hwmon_reading() -> None:
     """Test that SSH skips a hwmon chip that always reads 0."""
     from custom_components.openwrt.api.ssh import SshClient
