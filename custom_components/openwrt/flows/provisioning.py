@@ -10,6 +10,7 @@ from typing import Any
 import voluptuous as vol
 from homeassistant.config_entries import (
     SOURCE_REAUTH,
+    SOURCE_RECONFIGURE,
     ConfigFlowResult,
 )
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
@@ -77,6 +78,9 @@ class ProvisioningFlowMixin:
             options = ["reuse", "reset", "skip"]
             default_mode = "reuse"
             user_exists_info = "An existing **homeassistant** user was detected on your router. You can either reuse it or reset it with a new password and freshly generated permissions."
+        if self.source == SOURCE_RECONFIGURE:
+            # The entry already logs in with the account just entered
+            default_mode = "skip"
 
         return self.async_show_form(
             step_id="provision_user",

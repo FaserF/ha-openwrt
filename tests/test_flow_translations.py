@@ -176,6 +176,37 @@ def _menus() -> dict[tuple[str, str], set[str]]:
     return menus
 
 
+def _loop_keys(func: ast.AST, name: str, module: object) -> set[str]:
+    """Keys a loop variable takes in `for name, ... in mapping.items()`.
+
+    The mapping must be a dict literal assigned in func, as the packages step
+    builds its toggles.
+    """
+    dicts = {
+        target.id: node.value
+        for node in ast.walk(func)
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict)
+        for target in node.targets
+        if isinstance(target, ast.Name)
+    }
+    for node in ast.walk(func):
+        for gen in getattr(node, "generators", []):
+            target = (
+                gen.target.elts[0] if isinstance(gen.target, ast.Tuple) else gen.target
+            )
+            source = gen.iter
+            if isinstance(source, ast.Call) and isinstance(source.func, ast.Attribute):
+                source = source.func.value
+            if (
+                getattr(target, "id", None) == name
+                and getattr(source, "id", None) in dicts
+            ):
+                return {
+                    getattr(module, ast.unparse(key)) for key in dicts[source.id].keys
+                }
+    raise AssertionError(f"cannot resolve the form field key {name}")
+
+
 def _field_keys(
     func: ast.AST,
     funcs: dict[str, ast.AST],
@@ -201,11 +232,12 @@ def _field_keys(
         if owner == "vol" and node.func.attr in ("Required", "Optional"):
             arg = node.args[0]
             arg = (bindings or {}).get(ast.unparse(arg), arg)
-            keys.add(
-                arg.value
-                if isinstance(arg, ast.Constant)
-                else getattr(module, ast.unparse(arg))
-            )
+            if isinstance(arg, ast.Constant):
+                keys.add(arg.value)
+            elif isinstance(arg, ast.Name) and not hasattr(module, arg.id):
+                keys |= _loop_keys(func, arg.id, module)
+            else:
+                keys.add(getattr(module, ast.unparse(arg)))
         elif owner == "self" and not node.func.attr.startswith("async_step"):
             if helper := funcs.get(node.func.attr):
                 params = [a.arg for a in helper.args.args[1:]]
@@ -297,6 +329,7 @@ def test_flows_show_forms_with_fields() -> None:
     """Guard against the AST scan silently finding nothing."""
     assert FIELDS[("config", "confirm_discovery")] == {"connection_type"}
     assert {"username", "password"} <= FIELDS[("config", "credentials")]
+    assert {"track_devices", "enable_sqm"} <= FIELDS[("config", "packages")]
     assert "mqtt_broker" in FIELDS[("options", "options_mqtt_presence")]
     # Step IDs picked at runtime from a variable
     for key in (

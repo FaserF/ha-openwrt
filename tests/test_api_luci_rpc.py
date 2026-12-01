@@ -1,14 +1,24 @@
 """Test the OpenWrt LuCI RPC API client."""
 
 import asyncio
+import logging
+import traceback
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import aiohttp
 import pytest
+from aiohttp.client_reqrep import RequestInfo
+from multidict import CIMultiDict, CIMultiDictProxy
+from yarl import URL
 
 from custom_components.openwrt.api.luci_rpc import (
     LuciRpcAuthError,
     LuciRpcClient,
+    LuciRpcConnectionError,
+    LuciRpcError,
+    LuciRpcTimeoutError,
 )
+from custom_components.openwrt.api.provisioning import build_provision_script
 
 
 @pytest.fixture
@@ -64,12 +74,67 @@ async def test_luci_connect_auth_error(luci_client: LuciRpcClient):
     """Test auth error handling."""
     mock_post = MagicMock()
     luci_client.session.post = mock_post
+    # What LuCI answers to a wrong password
     mock_post.return_value = MockResponse(
         200,
-        {"id": 1, "error": {"message": "Invalid credentials"}},
+        {"id": 1, "result": None, "error": None},
     )
 
     with pytest.raises(LuciRpcAuthError):
+        await luci_client.connect()
+
+
+# What LuCI answers to any login while rpcd is stopped
+_RPCD_DOWN = {
+    "id": 1,
+    "result": None,
+    "error": {
+        "message": "Invalid params.",
+        "data": "/usr/lib/lua/luci/controller/rpc.lua:71: attempt to index field 'sauth' (a boolean value)",
+        "code": -32602,
+    },
+}
+
+
+@pytest.mark.asyncio
+async def test_luci_connect_rpcd_down_is_not_auth_error(luci_client: LuciRpcClient):
+    """While rpcd restarts, the login fails without the password being wrong."""
+    luci_client.session.post = MagicMock(return_value=MockResponse(200, _RPCD_DOWN))
+
+    with pytest.raises(LuciRpcError) as err:
+        await luci_client.connect()
+    assert not isinstance(err.value, LuciRpcAuthError)
+
+
+@pytest.mark.asyncio
+async def test_luci_call_rpcd_down_is_not_auth_error(luci_client: LuciRpcClient):
+    """A call answers 403 while rpcd is stopped, and logging in again fails too."""
+
+    def _post(url, json=None, **_kwargs):
+        if url.endswith("/rpc/auth"):
+            return MockResponse(200, _RPCD_DOWN)
+        return MockResponse(403, {}, {"Content-Type": "text/html"})
+
+    luci_client._auth_token = "token"
+    luci_client.session.post = MagicMock(side_effect=_post)
+
+    with pytest.raises(LuciRpcError) as err:
+        await luci_client._rpc_call("sys", "hostname")
+    assert not isinstance(err.value, LuciRpcAuthError)
+
+
+@pytest.mark.asyncio
+async def test_luci_connect_uhttpd_down_is_connection_error(
+    luci_client: LuciRpcClient,
+):
+    """With uhttpd stopped the connection is refused."""
+    luci_client.session.post = MagicMock(
+        side_effect=aiohttp.ClientConnectorError(
+            MagicMock(), ConnectionRefusedError(111, "Connection refused")
+        )
+    )
+
+    with pytest.raises(LuciRpcConnectionError):
         await luci_client.connect()
 
 
@@ -252,8 +317,7 @@ async def test_luci_provision_user(luci_client: LuciRpcClient):
         assert success is True
         assert error is None
         script = mock_exec.call_args[0][0]
-        assert "USER='homeassistant'" in script
-        assert "PASS='new-password'" in script
+        assert script == build_provision_script("homeassistant", "new-password")
         assert '$UCI set rpcd."$SECTION"=login' in script
         assert '$UCI set rpcd."$SECTION".password="\\$p\\$$USER"' in script
         assert "/etc/init.d/rpcd restart" in script
@@ -617,3 +681,48 @@ async def test_luci_failed_relogin_lets_the_next_caller_try(
     assert isinstance(results[0], LuciRpcAuthError)
     assert results[1] == "ok"
     assert len(attempts) == 2
+
+
+@pytest.mark.asyncio
+async def test_luci_http_error_hides_session_token(
+    luci_client: LuciRpcClient, caplog: pytest.LogCaptureFixture
+):
+    """aiohttp puts the URL, and so the ?auth= token, in its error text."""
+
+    def _post(url, json=None, **_kwargs):
+        request_info = RequestInfo(URL(url), "POST", CIMultiDictProxy(CIMultiDict()))
+        raise aiohttp.ClientResponseError(request_info, (), status=500)
+
+    luci_client._auth_token = "secret-session-token"
+    luci_client.session.post = MagicMock(side_effect=_post)
+    luci_client.disconnect = AsyncMock()
+    caplog.set_level(logging.DEBUG, logger="custom_components.openwrt")
+
+    with pytest.raises(LuciRpcError) as exc_info:
+        await luci_client._rpc_call("sys", "hostname")
+
+    assert "500" in str(exc_info.value)
+    assert "retrying after session reset" in caplog.text
+    assert "secret-session-token" not in caplog.text
+    assert "secret-session-token" not in str(exc_info.value)
+    assert exc_info.value.__cause__ is None
+
+
+@pytest.mark.asyncio
+async def test_luci_connection_timeout_hides_session_token(
+    luci_client: LuciRpcClient,
+):
+    """aiohttp's connection timeout names the URL too, and is a TimeoutError."""
+
+    def _post(url, json=None, **_kwargs):
+        raise aiohttp.ConnectionTimeoutError(f"Connection timeout to host {url}")
+
+    luci_client._auth_token = "secret-session-token"
+    luci_client.session.post = MagicMock(side_effect=_post)
+
+    with pytest.raises(LuciRpcTimeoutError) as exc_info:
+        await luci_client._rpc_call("sys", "hostname")
+
+    assert "secret-session-token" not in "".join(
+        traceback.format_exception(exc_info.value)
+    )
