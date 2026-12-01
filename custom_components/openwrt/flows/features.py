@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Mapping
 from typing import Any
 
 import voluptuous as vol
@@ -42,6 +43,7 @@ from .helpers import (
     _generate_permission_table,
     _resolve_tracked_device_label,
     selector,
+    should_redeploy_mqtt_presence,
     translation,
 )
 
@@ -403,13 +405,11 @@ class FeaturesFlowMixin:
             ),
         )
 
-    def _reconfigured_entry_has_mqtt_presence(self) -> bool:
-        """Whether the entry being reconfigured already runs MQTT presence."""
+    def _reconfigure_options(self) -> Mapping[str, Any]:
+        """The saved options of the entry being reconfigured, or none."""
         if getattr(self, "context", {}).get("source") != "reconfigure":
-            return False
-        return bool(
-            self._get_reconfigure_entry().options.get(CONF_MQTT_PRESENCE, False)
-        )
+            return {}
+        return self._get_reconfigure_entry().options
 
     async def _async_remove_mqtt_presence(self) -> str | None:
         """Remove MQTT presence from the router, returning the error if it fails."""
@@ -432,6 +432,14 @@ class FeaturesFlowMixin:
             async_remove_mqtt_presence,
         )
 
+        # As in the options, leave a running deployment alone when nothing it
+        # uses changed.
+        saved = self._reconfigure_options()
+        if saved.get(CONF_MQTT_PRESENCE) and not should_redeploy_mqtt_presence(
+            saved, self._data
+        ):
+            return await self._create_entry()
+
         client = create_client(self.hass, self._data)
         error: str | None
         try:
@@ -449,7 +457,7 @@ class FeaturesFlowMixin:
             # Leave nothing behind in case the user gives up or turns it off.
             # A reconfigured entry keeps its deployment: the old service may
             # still run, though the failed deploy has rewritten its settings.
-            if not self._reconfigured_entry_has_mqtt_presence():
+            if not self._reconfigure_options().get(CONF_MQTT_PRESENCE):
                 await async_remove_mqtt_presence(client)
         except Exception as err:
             _LOGGER.exception("Deployment failed")
