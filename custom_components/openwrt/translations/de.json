@@ -128,6 +128,9 @@
           "enable_nlbwmon_sensors": "NLBWMon Top-Hosts-Sensor aktivieren",
           "enable_snort_sensors": "Snort IDS-Sensor aktivieren",
           "acknowledge": "Ich habe diese Informationen geprüft und möchte fortfahren"
+        },
+        "data_description": {
+          "track_devices": "Erstellt einen Geräte-Tracker für jeden Netzwerk-Client. Die MQTT Präsenzerkennung speist nur diese Tracker und wird daher nur angeboten, wenn dies aktiviert ist."
         }
       },
       "provision_user": {
@@ -234,8 +237,7 @@
       "provision_failed": "Automatisches Erstellen des Benutzers fehlgeschlagen. Stelle sicher, dass du als root verbunden bist und genug freien Speicher auf dem Router für 'rpcd' ACL-Dateien hast.",
       "no_devices_found": "Es wurden keine OpenWrt-Router automatisch in deinem Netzwerk gefunden. Du kannst versuchen, die Details manuell einzugeben.",
       "unknown": "Ein unerwarteter Fehler ist aufgetreten.",
-      "mqtt_permission_missing": "Dem konfigurierten OpenWrt-Benutzer fehlen die erforderlichen Berechtigungen zum Bereitstellen der MQTT-Präsenzerkennungsskripte (erfordert file.exec/sys.exec-Rechte).",
-      "mqtt_remove_failed": "MQTT-Präsenz konnte nicht vom Router entfernt werden. Prüfe, ob er erreichbar ist, und versuche es erneut, oder lass die MQTT-Präsenz eingeschaltet."
+      "mqtt_permission_missing": "Dem konfigurierten OpenWrt-Benutzer fehlen die erforderlichen Berechtigungen zum Bereitstellen der MQTT-Präsenzerkennungsskripte (erfordert file.exec/sys.exec-Rechte)."
     },
     "abort": {
       "already_configured": "Dieser Router ist bereits konfiguriert.",
@@ -243,6 +245,7 @@
       "reauth_successful": "Die erneute Authentifizierung war erfolgreich.",
       "reconfigure_successful": "Die Neukonfiguration war erfolgreich.",
       "unique_id_mismatch": "Der Router unter dieser Adresse ist nicht der, mit dem dieser Eintrag eingerichtet wurde. Wenn der Router eine neue Adresse hat, ändere sie über **Neu konfigurieren**.",
+      "mqtt_remove_failed": "Die MQTT-Präsenzerkennung konnte nicht vom Router entfernt werden, daher wurde nichts geändert. Prüfe die Verbindung zum Router und versuche es erneut.\n\n**Fehler:** {error}",
       "no_host": "Das entdeckte Gerät hat keine gültige Host-Adresse.",
       "not_openwrt": "Das entdeckte Gerät scheint kein OpenWrt-Router zu sein.",
       "wrong_router": "Der Router unter dieser Adresse ist nicht der, mit dem dieser Eintrag eingerichtet wurde. Um diesen Router hinzuzufügen, richte ihn als neuen Eintrag ein."
@@ -275,6 +278,9 @@
           "gps_poll_interval": "GPS-Modem Abfrageintervall (Sekunden)",
           "reverse_dns": "Hostnamen per Reverse-DNS auflösen",
           "use_hostname_as_name": "Router-Hostnamen als Gerätenamen verwenden und Untergeräte präfixieren"
+        },
+        "data_description": {
+          "mqtt_presence": "Der Router meldet WLAN-Verbindungen und -Trennungen per MQTT, und diese ersetzen die eingebauten Geräte-Tracker. Erfordert die Geräteverfolgung, die im Schritt Paket-Übersicht eingestellt wird."
         },
         "description": "Konfiguriere die Optionen der OpenWrt-Integration."
       },
@@ -313,6 +319,9 @@
           "enable_nlbwmon_sensors": "NLBWMon Top-Hosts-Sensor aktivieren",
           "enable_snort_sensors": "Snort IDS-Sensor aktivieren",
           "acknowledge": "Ich habe diese Informationen geprüft und möchte fortfahren"
+        },
+        "data_description": {
+          "track_devices": "Erstellt einen Geräte-Tracker für jeden Netzwerk-Client. Beim Deaktivieren wird auch die MQTT Präsenzerkennung deaktiviert und ihre Skripte werden vom Router entfernt."
         }
       },
       "options_mqtt_presence": {

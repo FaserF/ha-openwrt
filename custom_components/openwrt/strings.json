@@ -128,6 +128,9 @@
           "enable_nlbwmon_sensors": "Enable NLBWMon Top Hosts Sensor",
           "enable_snort_sensors": "Enable Snort IDS Sensor",
           "acknowledge": "I have reviewed this information and want to proceed"
+        },
+        "data_description": {
+          "track_devices": "Creates a device tracker for each network client. MQTT presence detection only feeds these trackers, so it is offered only when this is on."
         }
       },
       "provision_user": {
@@ -234,8 +237,7 @@
       "provision_failed": "Failed to automatically create the dedicated user. Please review the detailed error report below for troubleshooting steps.",
       "no_devices_found": "No OpenWrt routers were automatically discovered on your network. You can try to enter the details manually.",
       "unknown": "An unexpected error occurred.",
-      "mqtt_permission_missing": "The configured OpenWrt user lacks the necessary permissions to deploy the MQTT presence detection scripts (requires file.exec/sys.exec rights).",
-      "mqtt_remove_failed": "Could not remove MQTT presence from the router. Check that it is reachable and try again, or leave MQTT presence on."
+      "mqtt_permission_missing": "The configured OpenWrt user lacks the necessary permissions to deploy the MQTT presence detection scripts (requires file.exec/sys.exec rights)."
     },
     "abort": {
       "already_configured": "This router is already configured.",
@@ -243,6 +245,7 @@
       "reauth_successful": "Re-authentication was successful.",
       "reconfigure_successful": "Reconfiguration was successful.",
       "unique_id_mismatch": "The router at this address is not the one this entry was set up with. If the router got a new address, change it with **Reconfigure**.",
+      "mqtt_remove_failed": "Could not remove MQTT presence from the router, so nothing was changed. Check the router's connection and try again.\n\n**Error:** {error}",
       "no_host": "Discovered device has no valid host address.",
       "not_openwrt": "Discovered device does not appear to be an OpenWrt router.",
       "wrong_router": "The router at this address is not the one this entry was set up with. To add that router, set it up as a new entry."
@@ -275,6 +278,9 @@
           "gps_poll_interval": "GPS Modem Poll Interval (seconds)",
           "reverse_dns": "Resolve hostnames via reverse DNS",
           "use_hostname_as_name": "Use router hostname as device name and prefix sub-devices"
+        },
+        "data_description": {
+          "mqtt_presence": "The router reports Wi-Fi joins and leaves over MQTT, and these replace the built-in device trackers. Needs Device Tracking, which is in the Packages Summary step."
         },
         "description": "Configure OpenWrt integration options."
       },
@@ -313,6 +319,9 @@
           "enable_nlbwmon_sensors": "Enable NLBWMon Top Hosts Sensor",
           "enable_snort_sensors": "Enable Snort IDS Sensor",
           "acknowledge": "I have reviewed this information and want to proceed"
+        },
+        "data_description": {
+          "track_devices": "Creates a device tracker for each network client. Turning it off also turns off MQTT presence detection and removes its scripts from the router."
         }
       },
       "options_mqtt_presence": {

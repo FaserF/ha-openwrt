@@ -106,13 +106,9 @@ async def test_full_user_flow(hass) -> None:
         result = await flow.async_step_permissions({})
         assert result["step_id"] == "packages"
 
-        # 6. Packages -> MQTT Presence
-        result = await flow.async_step_packages({})
-        assert result["step_id"] == "mqtt_presence"
-
-        # 7. MQTT Presence -> Create Entry
+        # 6. Packages without Device Tracking -> Create Entry (no MQTT presence)
         with patch.object(flow, "_create_entry", return_value={"type": "create_entry"}):
-            result = await flow.async_step_mqtt_presence({CONF_MQTT_PRESENCE: False})
+            result = await flow.async_step_packages({})
             assert result["type"].lower() == "create_entry"
 
         assert flow.unique_id == "aa:bb:cc:dd:ee:ff"
