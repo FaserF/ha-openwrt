@@ -386,6 +386,11 @@ def test_no_label_without_a_field(path: Path) -> None:
         )
         for key in strings.get(part, {})
         if key not in shown
+    } | {
+        f"selector.{key}.options.{value}"
+        for key, strings in translations.get("selector", {}).items()
+        for value in strings.get("options", {})
+        if value not in OFFERED.get(key, set())
     }
     assert not unused, f"{path.name} labels what no step shows: {sorted(unused)}"
 
