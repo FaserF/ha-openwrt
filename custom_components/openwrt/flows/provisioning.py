@@ -294,7 +294,7 @@ class ProvisioningFlowMixin:
 
         return self.async_show_menu(
             step_id="diagnostics",
-            menu_options=["start_repair", "credentials"],
+            menu_options=["start_repair", "login"],
             description_placeholders={
                 "report": self._diagnostic_report or "No diagnostic data available.",
                 "footer_title": t("diagnostics_footer_title", "How to use this report"),
@@ -319,6 +319,12 @@ class ProvisioningFlowMixin:
             self._repair_port = 22
             return await self.async_step_run_repair()
         return await self.async_step_repair_credentials()
+
+    async def async_step_login(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Go back to the login form the failed test came from."""
+        return await self._connection_form()
 
     async def async_step_repair_credentials(
         self,

@@ -180,7 +180,7 @@
         "description": "Ein Verbindungstest wurde durchgeführt und hat mehrere Probleme identifiziert. Bitte prüfe den Bericht unten, um das Problem zu beheben:\n\n{report}\n\n#### {footer_title}\n{footer_intro} [{footer_link_text}]({issues_url}).\n\nDu kannst es erneut versuchen, nachdem du Änderungen an deiner Router-Konfiguration vorgenommen hast.",
         "menu_options": {
           "start_repair": "Router per SSH reparieren",
-          "credentials": "Zurück zur Anmeldung"
+          "login": "Zurück zur Anmeldung"
         },
         "menu_option_descriptions": {
           "start_repair": "Meldet sich per SSH als root an, startet den Webserver und installiert uhttpd-mod-ubus oder luci-mod-rpc, wenn der Bericht es als fehlend zeigt."

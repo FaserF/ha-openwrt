@@ -643,8 +643,13 @@ async def test_diagnostics_offers_repair_or_login(hass) -> None:
     ):
         result = await flow.async_step_diagnostics()
     assert result["type"] == "MENU"
-    assert result["menu_options"] == ["start_repair", "credentials"]
+    assert result["menu_options"] == ["start_repair", "login"]
     assert result["description_placeholders"]["report"] == "RPC endpoint returned 404"
+
+    # Back to the form the failed login came from, such as the SSH one
+    flow._connection_form = flow.async_step_ssh
+    result = await flow.async_step_login()
+    assert result["step_id"] == "ssh"
 
     result = await flow.async_step_start_repair()
     assert result["step_id"] == "repair_credentials"
