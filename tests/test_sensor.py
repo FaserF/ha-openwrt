@@ -646,3 +646,68 @@ def test_wifi_bitrate_and_network_units() -> None:
         bitrate.entity_description.native_unit_of_measurement
         == UnitOfDataRate.MEGABITS_PER_SECOND
     )
+
+
+def test_temperature_sensor_waits_for_a_reading() -> None:
+    """Test that boards without a thermal sensor get no temperature sensor."""
+    from custom_components.openwrt.sensors.system import _async_setup_system_sensors
+
+    entry = MagicMock()
+    entry.entry_id = "test_entry"
+    coordinator = MagicMock()
+    coordinator.data = OpenWrtData(system_resources=SystemResources(temperature=None))
+    tracked_keys: set[str] = set()
+
+    def _keys() -> list[str]:
+        entities: list = []
+        _async_setup_system_sensors(
+            coordinator, entry, entities, MagicMock(), tracked_keys
+        )
+        return [e.entity_description.key for e in entities]
+
+    assert "temperature" not in _keys()
+
+    # Discovery reruns on every update, so a later reading adds it once
+    coordinator.data.system_resources.temperature = 61.4
+    assert _keys().count("temperature") == 1
+    assert "temperature" not in _keys()
+
+
+async def test_temperature_sensor_cleanup_without_a_reading() -> None:
+    """Test that an existing temperature sensor is removed when none is read."""
+    from custom_components.openwrt.sensor import async_setup_entry
+
+    for temperature, removed in ((None, True), (61.4, False)):
+        hass = MagicMock()
+        entry = MagicMock()
+        entry.entry_id = "test_entry"
+        entry.data = {}
+        entry.options = {}
+        coordinator = MagicMock()
+        coordinator.data = OpenWrtData(
+            system_resources=SystemResources(temperature=temperature)
+        )
+        hass.data = {"openwrt": {entry.entry_id: {"coordinator": coordinator}}}
+        jobs: list = []
+        hass.add_job = jobs.append
+        ent_reg = MagicMock()
+        temp = MagicMock(
+            domain="sensor",
+            entity_id="sensor.router_temperature",
+            unique_id="test_entry_temperature",
+        )
+
+        with (
+            patch(
+                "custom_components.openwrt.sensor.er.async_get", return_value=ent_reg
+            ),
+            patch(
+                "custom_components.openwrt.sensor.er.async_entries_for_config_entry",
+                return_value=[temp],
+            ),
+        ):
+            await async_setup_entry(hass, entry, MagicMock())
+            for job in jobs:
+                job()
+
+        assert ent_reg.async_remove.called is removed
