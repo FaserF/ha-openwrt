@@ -152,12 +152,28 @@ def _form_fields() -> dict[tuple[str, str], set[str]]:
                 ):
                     continue
                 kwargs = {kw.arg: kw.value for kw in call.keywords}
-                step = kwargs.get("step_id")
-                if isinstance(step, ast.Constant) and "data_schema" in kwargs:
-                    fields.setdefault((section, step.value), set()).update(
+                if "data_schema" not in kwargs:
+                    continue
+                for step_id in _step_ids(func, kwargs.get("step_id")):
+                    fields.setdefault((section, step_id), set()).update(
                         _field_keys(func, funcs, module)
                     )
     return fields
+
+
+def _step_ids(func: ast.AST, step: ast.expr | None) -> list[str]:
+    """The step IDs a form can show: a literal, or the literals a variable gets."""
+    if isinstance(step, ast.Constant):
+        return [step.value]
+    if not isinstance(step, ast.Name):
+        return []
+    return [
+        node.value.value
+        for node in ast.walk(func)
+        if isinstance(node, ast.Assign)
+        and isinstance(node.value, ast.Constant)
+        and any(getattr(target, "id", None) == step.id for target in node.targets)
+    ]
 
 
 FIELDS = _form_fields()
@@ -178,6 +194,14 @@ def test_flows_show_forms_with_fields() -> None:
     assert FIELDS[("config", "confirm_discovery")] == {"connection_type"}
     assert {"username", "password"} <= FIELDS[("config", "credentials")]
     assert "mqtt_broker" in FIELDS[("options", "options_mqtt_presence")]
+    # Step IDs picked at runtime from a variable
+    for key in (
+        ("config", "permissions"),
+        ("config", "permissions_ubus"),
+        ("options", "options_permissions"),
+        ("options", "options_permissions_ubus"),
+    ):
+        assert FIELDS[key] == {"acknowledge"}
 
 
 @pytest.mark.parametrize("path", TRANSLATION_FILES, ids=lambda p: p.name)
