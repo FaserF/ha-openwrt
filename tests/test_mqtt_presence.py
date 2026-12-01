@@ -546,7 +546,7 @@ async def test_deploy_helper_empty_password(hass: HomeAssistant) -> None:
     assert "-P" not in options
 
 
-@pytest.mark.parametrize("password", ["p\n-h 192.0.2.99", "p\r", "é" * 511])
+@pytest.mark.parametrize("password", ["p\n-h 192.0.2.99", "p\r", "é" * 510])
 async def test_deploy_helper_rejects_unsafe_password(
     hass: HomeAssistant, password: str
 ) -> None:
@@ -570,8 +570,8 @@ async def test_deploy_helper_rejects_unsafe_password(
     mock_client.execute_command.assert_not_called()
 
 
-async def test_deploy_helper_accepts_1020_byte_password(hass: HomeAssistant) -> None:
-    """1020 bytes plus "-P " and the line break still fit mosquitto's 1023-byte read."""
+async def test_deploy_helper_accepts_1019_byte_password(hass: HomeAssistant) -> None:
+    """1019 bytes plus "-P " and the line break fill mosquitto's 1023-byte read."""
     from custom_components.openwrt.helpers.mqtt_presence import (
         async_deploy_mqtt_presence,
     )
@@ -581,7 +581,7 @@ async def test_deploy_helper_accepts_1020_byte_password(hass: HomeAssistant) -> 
     mock_client.execute_command.return_value = "OK"
     mqtt_config = {"broker": "127.0.0.1", "port": 1883, "username": "u"}
 
-    mqtt_config["password"] = "é" * 510
+    mqtt_config["password"] = "é" * 509 + "a"
     assert await async_deploy_mqtt_presence(hass, mock_client, mqtt_config) == (
         True,
         None,
