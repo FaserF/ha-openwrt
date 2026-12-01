@@ -691,3 +691,42 @@ async def test_remove_entry_gives_up_on_a_hanging_router() -> None:
         await asyncio.wait_for(
             async_remove_entry(MagicMock(), _entry(MANAGED_OPTIONS)), timeout=2
         )
+
+
+@pytest.mark.parametrize(
+    ("saved", "removed"),
+    [
+        ({CONF_MQTT_PRESENCE: False}, True),
+        ({CONF_MQTT_MANAGED: False, CONF_MQTT_USERNAME: "alice"}, True),
+        ({}, False),
+    ],
+    ids=["presence_off", "manual_login", "same_login"],
+)
+async def test_reconfigure_removes_a_dropped_managed_login(
+    hass, saved: dict, removed: bool
+) -> None:
+    """Reconfigure deletes the managed login once the router stops using it."""
+    from custom_components.openwrt.config_flow import OpenWrtConfigFlow
+
+    entry = _entry(MANAGED_OPTIONS)
+    entry.data = {"host": "192.0.2.1"}
+    flow = OpenWrtConfigFlow()
+    flow.hass = hass
+    flow.context = {"source": "reconfigure"}
+    flow._data = {**entry.data, **MANAGED_OPTIONS, **saved}
+    with (
+        patch(
+            "custom_components.openwrt.config_flow.async_remove_broker_user",
+            AsyncMock(),
+        ) as remove_login,
+        patch.object(flow, "_async_remove_mqtt_presence", AsyncMock()),
+        patch.object(flow, "_get_reconfigure_entry", create=True, return_value=entry),
+        patch.object(hass.config_entries, "async_update_entry"),
+        patch.object(hass.config_entries, "async_reload", AsyncMock()),
+    ):
+        await flow._create_entry()
+
+    if removed:
+        remove_login.assert_awaited_once_with(hass, USERNAME)
+    else:
+        remove_login.assert_not_awaited()
