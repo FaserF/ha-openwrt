@@ -225,6 +225,7 @@
       "already_in_progress": "Configuration flow is already in progress for this router.",
       "reauth_successful": "Re-authentication was successful.",
       "reconfigure_successful": "Reconfiguration was successful.",
+      "mqtt_remove_failed": "Could not remove MQTT presence from the router, so nothing was changed. Check the router's connection and try again.\n\n**Error:** {error}",
       "no_host": "Discovered device has no valid host address.",
       "not_openwrt": "Discovered device does not appear to be an OpenWrt router."
     }

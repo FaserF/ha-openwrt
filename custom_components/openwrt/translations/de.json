@@ -225,6 +225,7 @@
       "already_in_progress": "Ein Einrichtungs-Vorgang für diesen Router läuft bereits.",
       "reauth_successful": "Die erneute Authentifizierung war erfolgreich.",
       "reconfigure_successful": "Die Neukonfiguration war erfolgreich.",
+      "mqtt_remove_failed": "Die MQTT-Präsenzerkennung konnte nicht vom Router entfernt werden, daher wurde nichts geändert. Prüfe die Verbindung zum Router und versuche es erneut.\n\n**Fehler:** {error}",
       "no_host": "Das entdeckte Gerät hat keine gültige Host-Adresse.",
       "not_openwrt": "Das entdeckte Gerät scheint kein OpenWrt-Router zu sein."
     }
