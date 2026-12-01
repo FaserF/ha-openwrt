@@ -81,7 +81,9 @@ async def test_options_log_redacts_secrets(
 
 async def test_diagnostics_redact_secrets(hass: HomeAssistant) -> None:
     """Diagnostics mask every secret in entry data and options."""
-    entry = MockConfigEntry(domain=DOMAIN, data=ENTRY_DATA, options=SECRETS)
+    entry = MockConfigEntry(
+        domain=DOMAIN, data=ENTRY_DATA, options={**SECRETS, "mqtt_broker": "192.0.2.2"}
+    )
     entry.add_to_hass(hass)
     coordinator = MagicMock(data=None, last_update_success=True)
     hass.data[DOMAIN] = {entry.entry_id: {DATA_COORDINATOR: coordinator}}
@@ -95,5 +97,7 @@ async def test_diagnostics_redact_secrets(hass: HomeAssistant) -> None:
     for key in SECRETS:
         assert diag["config_entry"][key] == "**REDACTED**"
         assert diag["options"][key] == "**REDACTED**"
+    assert diag["options"]["mqtt_broker"] == "**REDACTED**"
     assert diag["config_entry"]["mqtt_username"] == "openwrt"
     _assert_no_secret(json.dumps(diag))
+    assert "192.0.2.2" not in json.dumps(diag)

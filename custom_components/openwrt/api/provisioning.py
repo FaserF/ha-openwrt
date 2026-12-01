@@ -8,7 +8,7 @@ import shlex
 def build_provision_script(username: str, password: str) -> str:
     """Return the shell command that provisions username with password.
 
-    Every client runs it as `sh -c <command>`, which ps and top show. The command
+    The clients run it as `sh -c <command>`, which ps and top show. The command
     puts the password in the environment and execs a shell whose command line is
     the script alone, so the password is visible only until that exec. It comes
     after the script, so logging the command's first characters can't show it.
