@@ -896,7 +896,7 @@ OpenWrt's `rpcd` has very strict ACLs. Even `root` is sometimes restricted via t
 If only the router, radios and SSIDs appear, first check **Enable Device Tracking** and the client filters. A denied client-discovery request can leave the client list empty while Wi-Fi counts still update. See [client-discovery troubleshooting](docs/troubleshooting.md#router-visible-but-no-client-devices) and the [ubus permissions guide](docs/permissions.md).
 
 ### Why did my sensors stop working after an OpenWrt upgrade?
-If you recently upgraded OpenWrt and noticed that system sensors like CPU, memory, load, or temperature are suddenly showing `0`, `unknown`, or `unavailable`, it is almost certainly because your **RPC ACL rules were reset** during the upgrade.
+If you recently upgraded OpenWrt and noticed that system sensors like CPU, memory, load, or temperature are suddenly showing `0`, `unknown` or `unavailable`, or are missing, it is almost certainly because your **RPC ACL rules were reset** during the upgrade.
 
 By default, OpenWrt does not preserve the custom ACL file `/usr/share/rpcd/acl.d/homeassistant.json` during a sysupgrade unless you have manually added it to `/etc/sysupgrade.conf`.
 
