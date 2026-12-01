@@ -37,11 +37,14 @@ fi
 # The broker must accept the configured login, or every presence event is lost.
 # shellcheck disable=SC1091
 . /etc/presence/presence_mqtt.conf
+# mosquitto_pub reads the password from $XDG_CONFIG_HOME/mosquitto_pub.
+XDG_CONFIG_HOME=/etc/presence
+export XDG_CONFIG_HOME
 # An address that drops packets makes mosquitto_pub wait about 2 minutes, longer
 # than Home Assistant waits for this script. OpenWrt's busybox has no `timeout`,
 # so give it 5 seconds by hand.
 out=/tmp/presence-healthcheck.$$
-mosquitto_pub -h "$BROKER" -p "$PORT" -u "$USER" -P "$PASS" \
+mosquitto_pub -h "$BROKER" -p "$PORT" -u "$USER" \
   -i "ap-presence-healthcheck-$$" -t presence/healthcheck -n >"$out" 2>&1 &
 pid=$!
 waited=0

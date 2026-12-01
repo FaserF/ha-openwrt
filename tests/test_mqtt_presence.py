@@ -1338,3 +1338,16 @@ async def test_reconfigure_without_presence_changes_skips_the_deploy(
     assert result["reason"] == "reconfigure_successful"
     assert update_entry.call_args.kwargs["options"][CONF_MQTT_PRESENCE] is True
     deploy.assert_not_called()
+
+
+def test_healthcheck_reads_the_password_from_mosquittos_options() -> None:
+    """presence_mqtt.conf has no password, and argv would show it in ps."""
+    from pathlib import Path
+
+    script = (
+        Path(__file__).parents[1]
+        / "custom_components/openwrt/helpers/presence_templates/scripts/healthcheck.sh"
+    ).read_text(encoding="utf-8")
+
+    assert "PASS" not in script
+    assert "export XDG_CONFIG_HOME" in script
