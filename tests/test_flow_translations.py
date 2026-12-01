@@ -317,6 +317,31 @@ def test_flows_show_menus() -> None:
     }
 
 
+def test_menu_text_shows_its_placeholders() -> None:
+    """A menu's description uses every placeholder its step passes, e.g. {error}."""
+    strings = json.loads((INTEGRATION_DIR / "strings.json").read_text("utf-8"))
+    missing = {}
+    checked = set()
+    for path in FLOW_FILES:
+        section = "options" if path.name.startswith("options") else "config"
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if getattr(getattr(node, "func", None), "attr", None) != "async_show_menu":
+                continue
+            kwargs = {kw.arg: kw.value for kw in node.keywords}
+            passed = kwargs.get("description_placeholders")
+            if not isinstance(passed, ast.Dict):
+                continue
+            step = kwargs["step_id"].value
+            text = strings[section]["step"][step]["description"]
+            checked.add(step)
+            if gone := {k.value for k in passed.keys} - set(
+                re.findall(r"\{(\w+)\}", text)
+            ):
+                missing[step] = gone
+    assert {"deploy_failed", "options_redeploy_user_failed"} <= checked
+    assert not missing, f"strings.json drops placeholders: {missing}"
+
+
 def _flows() -> dict[str, type]:
     from custom_components.openwrt.config_flow import OpenWrtConfigFlow
     from custom_components.openwrt.flows.options import OpenWrtOptionsFlow
