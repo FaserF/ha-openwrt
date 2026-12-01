@@ -92,9 +92,12 @@ async def async_deploy_mqtt_presence(
                 )
 
             elif target_file == "etc/presence/mosquitto_pub":
-                # An empty -P is an error, so leave it out.
-                content = Template(raw_content).substitute(
-                    PASSWORD_OPTION=f"-P {password}" if password else ""
+                # An empty -P is an error, so leave it out. No trailing blank
+                # line: mosquitto 2.0.23 reads before its buffer on an empty one.
+                content = (
+                    Template(raw_content)
+                    .substitute(PASSWORD_OPTION=f"-P {password}" if password else "")
+                    .rstrip("\n")
                 )
 
             elif target_file == "etc/presence/presence.conf":

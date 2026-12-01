@@ -514,6 +514,7 @@ async def test_deploy_helper_success(hass: HomeAssistant) -> None:
         + (TEMPLATES_DIR / "conf" / "mosquitto_pub")
         .read_text(encoding="utf-8")
         .replace("$PASSWORD_OPTION", "-P S3cret PW")
+        .rstrip("\n")
         + "\nEOF"
     ]
     assert any("ln -sf mosquitto_pub /etc/presence/mosquitto_sub" in c for c in cmds)
@@ -567,6 +568,24 @@ async def test_deploy_helper_rejects_unsafe_password(
     assert success is False
     assert "line breaks" in error
     mock_client.execute_command.assert_not_called()
+
+
+async def test_deploy_helper_accepts_1020_byte_password(hass: HomeAssistant) -> None:
+    """1020 bytes plus "-P " and the line break still fit mosquitto's 1023-byte read."""
+    from custom_components.openwrt.helpers.mqtt_presence import (
+        async_deploy_mqtt_presence,
+    )
+
+    hass.async_add_executor_job = AsyncMock(side_effect=lambda func, *args: func(*args))
+    mock_client = AsyncMock()
+    mock_client.execute_command.return_value = "OK"
+    mqtt_config = {"broker": "127.0.0.1", "port": 1883, "username": "u"}
+
+    mqtt_config["password"] = "é" * 510
+    assert await async_deploy_mqtt_presence(hass, mock_client, mqtt_config) == (
+        True,
+        None,
+    )
 
 
 async def test_deploy_helper_install_failure(hass: HomeAssistant) -> None:
