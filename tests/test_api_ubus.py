@@ -399,6 +399,40 @@ async def test_ubus_provision_user(ubus_client: UbusClient):
         assert "/etc/init.d/rpcd restart" in script
 
 
+@pytest.mark.parametrize(
+    "exec_result", [{"stdout": "LOG: Provisioning SUCCESS"}, OSError]
+)
+async def test_ubus_provision_tmp_file_is_private_and_removed(
+    ubus_client: UbusClient, exec_result
+):
+    """The fallback's script file holds the password: owner-only, always removed."""
+    steps = []
+
+    async def call(_obj, method, params):
+        steps.append((method, params))
+        if method == "exec" and exec_result is OSError:
+            raise OSError
+        return exec_result if method == "exec" else {}
+
+    async def execute(cmd):
+        steps.append(("sh", cmd))
+        return ""
+
+    with (
+        patch.object(ubus_client, "_call", side_effect=call),
+        patch.object(ubus_client, "execute_command", side_effect=execute),
+    ):
+        await ubus_client.provision_user("homeassistant", "new-password")
+
+    path = "/tmp/ha_provision.sh"
+    write = next(params for method, params in steps if method == "write")
+    assert write["path"] == path
+    assert write["mode"] == 0o600
+    rm = ("sh", f"rm -f {path}")
+    assert steps.index(rm) < steps.index(("write", write))  # mode needs a new file
+    assert steps[-1] == rm
+
+
 @pytest.mark.asyncio
 async def test_ubus_get_firewall_rules_anonymous(ubus_client: UbusClient):
     """Test fetching firewall rules with anonymous sections."""

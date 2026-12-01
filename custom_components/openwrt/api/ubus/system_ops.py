@@ -207,32 +207,31 @@ class UbusSystemOpsMixin:
         """
         tmp_path = "/tmp/ha_provision.sh"
         try:
-            # 1. Write script to a temp file via ubus file.write
+            # The script holds the password. rpcd applies the mode only when it
+            # creates the file, so remove any file left at that path first.
+            await self.execute_command(f"rm -f {tmp_path}")
             await self._call(
                 "file",
                 "write",
-                {"path": tmp_path, "data": script},
+                {"path": tmp_path, "data": script, "mode": 0o600},
             )
             _LOGGER.debug(
                 "Wrote provisioning script to %s for user %s", tmp_path, username
             )
 
-            # 2. Execute the script file directly
             res = await self._call(
                 "file",
                 "exec",
                 {"command": "/bin/sh", "params": [tmp_path]},
             )
             output = res.get("stdout", "") if isinstance(res, dict) else ""
-
-            # 3. Clean up (best-effort)
-            with contextlib.suppress(Exception):
-                await self.execute_command(f"rm -f {tmp_path}")
-
             return output or ""
         except Exception as err:
             _LOGGER.debug("file.write/exec provisioning fallback failed: %s", err)
             return ""
+        finally:
+            with contextlib.suppress(Exception):
+                await self.execute_command(f"rm -f {tmp_path}")
 
     async def _firmware_exec(self, command: str) -> str:
         """Run a firmware job command via file.exec, raising on any failure.
