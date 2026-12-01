@@ -108,7 +108,7 @@ async def test_full_user_flow(hass) -> None:
 
         # 6. Packages -> MQTT Presence
         result = await flow.async_step_packages({})
-        assert result.get("step_id") == "mqtt_presence"
+        assert result["step_id"] == "mqtt_presence"
 
         # 7. MQTT Presence -> Create Entry
         with patch.object(flow, "_create_entry", return_value={"type": "create_entry"}):
@@ -180,7 +180,7 @@ async def test_full_user_flow_with_check_errors(hass) -> None:
     with patch("custom_components.openwrt.config_flow.asyncio.sleep"):
         result = await flow.async_step_provision_user({"mode": "skip"})
 
-    assert result.get("step_id") == "mqtt_presence"
+    assert result["step_id"] == "mqtt_presence"
 
     # 5. MQTT Presence -> Create Entry
     with patch.object(flow, "_create_entry", return_value={"type": "create_entry"}):
@@ -588,7 +588,7 @@ async def test_reconfigure_flow(hass) -> None:
 
             result = await flow.async_step_packages({"acknowledge": True})
             assert result["type"].lower() == "form"
-            assert result.get("step_id") == "mqtt_presence"
+            assert result["step_id"] == "mqtt_presence"
 
             with (
                 patch.object(hass.config_entries, "async_update_entry") as mock_update,
