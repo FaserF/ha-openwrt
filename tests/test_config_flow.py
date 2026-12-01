@@ -108,7 +108,7 @@ async def test_full_user_flow(hass) -> None:
 
         # 6. Packages -> MQTT Presence
         result = await flow.async_step_packages({})
-        assert result["step_id"] == "mqtt_presence"
+        assert result.get("step_id") == "mqtt_presence"
 
         # 7. MQTT Presence -> Create Entry
         with patch.object(flow, "_create_entry", return_value={"type": "create_entry"}):
@@ -180,7 +180,7 @@ async def test_full_user_flow_with_check_errors(hass) -> None:
     with patch("custom_components.openwrt.config_flow.asyncio.sleep"):
         result = await flow.async_step_provision_user({"mode": "skip"})
 
-    assert result["step_id"] == "mqtt_presence"
+    assert result.get("step_id") == "mqtt_presence"
 
     # 5. MQTT Presence -> Create Entry
     with patch.object(flow, "_create_entry", return_value={"type": "create_entry"}):
@@ -588,7 +588,7 @@ async def test_reconfigure_flow(hass) -> None:
 
             result = await flow.async_step_packages({"acknowledge": True})
             assert result["type"].lower() == "form"
-            assert result["step_id"] == "mqtt_presence"
+            assert result.get("step_id") == "mqtt_presence"
 
             with (
                 patch.object(hass.config_entries, "async_update_entry") as mock_update,
@@ -667,7 +667,7 @@ async def test_run_repair_waits_for_services(hass) -> None:
 
 
 async def test_repair_success_continues_like_setup(hass) -> None:
-    """Without permission or package results, a repair still ends in _create_entry."""
+    """Without permission or package results, a repair continues to the setup steps."""
     from custom_components.openwrt.config_flow import OpenWrtConfigFlow
 
     flow = OpenWrtConfigFlow()
@@ -678,16 +678,9 @@ async def test_repair_success_continues_like_setup(hass) -> None:
         "username": "homeassistant",
     }
 
-    with (
-        patch.object(flow, "async_create_entry") as create,
-        patch.object(
-            flow, "async_step_mqtt_presence", new_callable=AsyncMock
-        ) as mqtt_presence,
-    ):
-        await flow.async_step_repair_success({})
+    result = await flow.async_step_repair_success({})
 
-    create.assert_not_called()
-    mqtt_presence.assert_awaited_once()
+    assert result.get("step_id") == "mqtt_presence"
 
 
 async def test_repair_failed_step(hass) -> None:
