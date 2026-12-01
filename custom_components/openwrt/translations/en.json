@@ -210,6 +210,9 @@
           "mqtt_port": "MQTT Port",
           "mqtt_username": "MQTT Username",
           "mqtt_password": "MQTT Password"
+        },
+        "data_description": {
+          "mqtt_password": "When reconfiguring, leave empty to keep the current password."
         }
       },
       "mqtt_zone": {
@@ -249,6 +252,7 @@
       "reauth_successful": "Re-authentication was successful.",
       "reconfigure_successful": "Reconfiguration was successful.",
       "unique_id_mismatch": "The router at this address is not the one this entry was set up with. If the router got a new address, change it with **Reconfigure**.",
+      "mqtt_remove_failed": "Could not remove MQTT presence from the router, so nothing was changed. Check the router's connection and try again.\n\n**Error:** {error}",
       "no_host": "Discovered device has no valid host address.",
       "not_openwrt": "Discovered device does not appear to be an OpenWrt router.",
       "wrong_router": "The router at this address is not the one this entry was set up with. To add that router, set it up as a new entry."

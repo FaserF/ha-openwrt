@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Mapping
 from typing import Any
 
 import voluptuous as vol
 from homeassistant.config_entries import (
+    SOURCE_RECONFIGURE,
     ConfigFlowResult,
 )
 from homeassistant.const import CONF_HOST, CONF_USERNAME
@@ -34,6 +36,7 @@ from ..const import (
     CONNECTION_TYPE_LUCI_RPC,
     CONNECTION_TYPE_SSH,
     CONNECTION_TYPE_UBUS,
+    DEFAULT_TRACK_DEVICES,
     DOMAIN,
 )
 from ..helpers.mqtt_broker import (
@@ -50,6 +53,7 @@ from .helpers import (
     mqtt_presence_options,
     mqtt_presence_schema,
     selector,
+    should_redeploy_mqtt_presence,
     translation,
 )
 
@@ -71,6 +75,8 @@ CONNECTION_TYPE_MAP = {
 
 class FeaturesFlowMixin:
     """Permissions, package check, selective tracking, and MQTT setup steps."""
+
+    _mqtt_deploy_tried = False
 
     async def async_step_permissions(
         self,
@@ -146,7 +152,6 @@ class FeaturesFlowMixin:
             self._data.update(user_input)
             if user_input.get(CONF_TRACK_DEVICES):
                 return await self.async_step_selective_tracking()
-            # MQTT presence only feeds device trackers, so it has nothing to do.
             return await self._create_entry()
 
         if getattr(self, "_packages", None) is None:
@@ -172,44 +177,33 @@ class FeaturesFlowMixin:
             translations=feature_translations,
         )
 
-        # Build dynamic schema for feature toggles
-        schema_dict = {
-            vol.Optional(CONF_TRACK_DEVICES, default=True): bool,
-            vol.Optional(CONF_ENABLE_LOAD, default=True): bool,
-            vol.Optional(CONF_ENABLE_SERVICES, default=True): bool,
-            vol.Optional(CONF_ENABLE_FIREWALL, default=True): bool,
-            vol.Optional(CONF_ENABLE_LED, default=True): bool,
+        # Reconfigure starts from the saved toggles, setup from what is
+        # installed. A feature whose package is gone starts off.
+        packages = self._packages
+        installed = {
+            CONF_TRACK_DEVICES: True,
+            CONF_ENABLE_LOAD: True,
+            CONF_ENABLE_SERVICES: True,
+            CONF_ENABLE_FIREWALL: True,
+            CONF_ENABLE_LED: True,
+            CONF_ENABLE_SQM: bool(packages.sqm_scripts),
+            CONF_ENABLE_VPN: bool(
+                packages.wireguard or packages.openvpn or packages.tailscale
+            ),
+            CONF_ENABLE_NLBWMON_SENSORS: bool(packages.nlbwmon),
+            CONF_ENABLE_SNORT_SENSORS: bool(packages.snort),
         }
-
-        schema_dict[
-            vol.Optional(CONF_ENABLE_SQM, default=bool(self._packages.sqm_scripts))
-        ] = bool
-        schema_dict[
-            vol.Optional(
-                CONF_ENABLE_VPN,
-                default=bool(
-                    self._packages.wireguard
-                    or self._packages.openvpn
-                    or self._packages.tailscale
-                ),
-            )
-        ] = bool
-        schema_dict[
-            vol.Optional(
-                CONF_ENABLE_NLBWMON_SENSORS,
-                default=bool(self._packages.nlbwmon),
-            )
-        ] = bool
-        schema_dict[
-            vol.Optional(
-                CONF_ENABLE_SNORT_SENSORS,
-                default=bool(self._packages.snort),
-            )
-        ] = bool
 
         return self.async_show_form(
             step_id="packages",
-            data_schema=vol.Schema(schema_dict),
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(
+                        key, default=ok and bool(self._data.get(key, True))
+                    ): bool
+                    for key, ok in installed.items()
+                }
+            ),
             description_placeholders={"packages_table": table},
         )
 
@@ -330,10 +324,18 @@ class FeaturesFlowMixin:
         user_input: dict[str, Any] | None = None,
     ) -> ConfigFlowResult:
         """Handle MQTT presence step."""
+        # MQTT presence only feeds device trackers, so it has nothing to do.
+        # Also reached without the packages step, when they can't be read.
+        if not self._data.get(CONF_TRACK_DEVICES, DEFAULT_TRACK_DEVICES):
+            return await self._create_entry()
+
         errors: dict[str, str] = {}
         defaults = await async_get_broker_defaults(self.hass, self._data[CONF_HOST])
         if user_input is not None:
-            if not user_input.get(CONF_MQTT_PRESENCE):
+            # Saved right away: an earlier "on" (from a failed deploy, or the
+            # entry being reconfigured) must not outlive this answer.
+            self._data[CONF_MQTT_PRESENCE] = bool(user_input.get(CONF_MQTT_PRESENCE))
+            if not self._data[CONF_MQTT_PRESENCE]:
                 return await self._create_entry()
 
             # Inline validation
@@ -389,9 +391,15 @@ class FeaturesFlowMixin:
             ),
         )
 
-    async def async_step_do_deploy_mqtt_presence(self) -> ConfigFlowResult:
-        """Perform the actual deployment."""
-        from ..helpers.mqtt_presence import async_deploy_mqtt_presence
+    def _reconfigure_options(self) -> Mapping[str, Any]:
+        """The saved options of the entry being reconfigured, or none."""
+        if self.source != SOURCE_RECONFIGURE:
+            return {}
+        return self._get_reconfigure_entry().options
+
+    async def _async_remove_mqtt_presence(self) -> str | None:
+        """Remove MQTT presence from the router, returning the error if it fails."""
+        from ..helpers.mqtt_presence import async_remove_mqtt_presence
 
         managed = self._data.get(CONF_MQTT_MANAGED, False)
         client = create_client(self.hass, self._data)
@@ -404,6 +412,35 @@ class FeaturesFlowMixin:
                     self._data[CONF_MQTT_PASSWORD],
                     broker_user_display_name(self._router_name()),
                 )
+            await client.connect()
+            success, error = await async_remove_mqtt_presence(client)
+        except Exception as err:  # noqa: BLE001
+            success, error = False, str(err)
+        finally:
+            await client.disconnect()
+        return None if success else error or "Unknown error"
+
+    async def async_step_do_deploy_mqtt_presence(self) -> ConfigFlowResult:
+        """Perform the actual deployment."""
+        from ..helpers.mqtt_presence import (
+            async_deploy_mqtt_presence,
+            async_remove_mqtt_presence,
+        )
+
+        # As in the options, leave a running deployment alone when nothing it
+        # uses changed. A failed try in this flow may have rewritten it, though.
+        saved = self._reconfigure_options()
+        if (
+            not self._mqtt_deploy_tried
+            and saved.get(CONF_MQTT_PRESENCE)
+            and not should_redeploy_mqtt_presence(saved, self._data)
+        ):
+            return await self._create_entry()
+        self._mqtt_deploy_tried = True
+
+        client = create_client(self.hass, self._data)
+        error: str | None
+        try:
             await client.connect()
 
             mqtt_config, tracked_devices, consider_home = _build_mqtt_deploy_args(
