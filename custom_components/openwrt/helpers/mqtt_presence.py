@@ -61,10 +61,11 @@ async def async_deploy_mqtt_presence(
         else DEFAULT_CONSIDER_HOME
     )
 
-    # mosquitto reads one option per line, so a line break would inject options.
+    # mosquitto reads its options file one line at a time, 1023 bytes per read,
+    # so a line break or a longer line would add options.
     password = str(mqtt_config["password"])
-    if "\n" in password or "\r" in password:
-        return False, "The MQTT password can't contain line breaks"
+    if "\n" in password or "\r" in password or len(password.encode()) > 1020:
+        return False, "The MQTT password can't contain line breaks or exceed 1020 bytes"
 
     try:
         # Ensure directory exists
@@ -138,7 +139,7 @@ async def async_deploy_mqtt_presence(
                 content = raw_content
 
             # Write file to router via heredoc for robustness
-            cmd = f"cat <<'EOF' > /{target_file}\n{content}\nEOF"
+            cmd = f"umask 077 && cat <<'EOF' > /{target_file}\n{content}\nEOF"
             await client.execute_command(cmd)
 
         # Set permissions

@@ -482,6 +482,7 @@ async def test_should_redeploy_mqtt_presence_helper() -> None:
 async def test_deploy_helper_success(hass: HomeAssistant) -> None:
     """Test the deployment helper logic using local templates."""
     from custom_components.openwrt.helpers.mqtt_presence import (
+        TEMPLATES_DIR,
         async_deploy_mqtt_presence,
     )
 
@@ -495,7 +496,7 @@ async def test_deploy_helper_success(hass: HomeAssistant) -> None:
         "broker": "127.0.0.1",
         "port": 1883,
         "username": "u",
-        "password": "p",
+        "password": "S3cret PW",
     }
 
     success, error = await async_deploy_mqtt_presence(hass, mock_client, mqtt_config)
@@ -506,15 +507,49 @@ async def test_deploy_helper_success(hass: HomeAssistant) -> None:
     mock_client.execute_command.assert_any_call("mkdir -p /etc/presence")
     assert mock_client.execute_command.call_count >= 10
 
-    # The password goes only to mosquitto's options file, never to a script.
+    # The password goes only to mosquitto's options file, created private.
     cmds = [c.args[0] for c in mock_client.execute_command.call_args_list]
-    assert [c for c in cmds if "\n-P p\n" in c] == [
-        next(c for c in cmds if "cat <<'EOF' > /etc/presence/mosquitto_pub" in c)
+    assert [c for c in cmds if "S3cret" in c] == [
+        "umask 077 && cat <<'EOF' > /etc/presence/mosquitto_pub\n"
+        + (TEMPLATES_DIR / "conf" / "mosquitto_pub")
+        .read_text(encoding="utf-8")
+        .replace("$PASSWORD_OPTION", "-P S3cret PW")
+        + "\nEOF"
     ]
+    assert any("ln -sf mosquitto_pub /etc/presence/mosquitto_sub" in c for c in cmds)
+    assert " -P " not in (TEMPLATES_DIR / "scripts" / "presence_event.sh").read_text(
+        encoding="utf-8"
+    )
 
 
-async def test_deploy_helper_rejects_password_line_break(hass: HomeAssistant) -> None:
-    """A line break in the password would add options to mosquitto's file."""
+async def test_deploy_helper_empty_password(hass: HomeAssistant) -> None:
+    """No password writes no -P, which mosquitto rejects without a value."""
+    from custom_components.openwrt.helpers.mqtt_presence import (
+        async_deploy_mqtt_presence,
+    )
+
+    hass.async_add_executor_job = AsyncMock(side_effect=lambda func, *args: func(*args))
+    mock_client = AsyncMock()
+    mock_client.execute_command.return_value = "OK"
+    mqtt_config = {"broker": "127.0.0.1", "port": 1883, "username": "", "password": ""}
+
+    assert await async_deploy_mqtt_presence(hass, mock_client, mqtt_config) == (
+        True,
+        None,
+    )
+    options = next(
+        c.args[0]
+        for c in mock_client.execute_command.call_args_list
+        if "> /etc/presence/mosquitto_pub" in c.args[0]
+    )
+    assert "-P" not in options
+
+
+@pytest.mark.parametrize("password", ["p\n-h 192.0.2.99", "p\r", "é" * 511])
+async def test_deploy_helper_rejects_unsafe_password(
+    hass: HomeAssistant, password: str
+) -> None:
+    """mosquitto would read a line break or a line over 1023 bytes as more options."""
     from custom_components.openwrt.helpers.mqtt_presence import (
         async_deploy_mqtt_presence,
     )
@@ -524,7 +559,7 @@ async def test_deploy_helper_rejects_password_line_break(hass: HomeAssistant) ->
         "broker": "127.0.0.1",
         "port": 1883,
         "username": "u",
-        "password": "p\n-h 192.0.2.99",
+        "password": password,
     }
 
     success, error = await async_deploy_mqtt_presence(hass, mock_client, mqtt_config)
