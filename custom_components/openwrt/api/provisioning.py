@@ -2,12 +2,22 @@
 
 from __future__ import annotations
 
+import shlex
+
 
 def build_provision_script(username: str, password: str) -> str:
-    """Fill in the provisioning script; both values go inside single quotes."""
-    return PROVISION_SCRIPT_TEMPLATE.format(
-        username=username.replace("'", "'\\''"),
-        password=password.replace("'", "'\\''"),
+    """Return the shell command that provisions username with password.
+
+    Every client runs it as `sh -c <command>`, which ps and top show. The command
+    puts the password in the environment and execs a shell whose command line is
+    the script alone, so the password is visible only until that exec. It comes
+    after the script, so logging the command's first characters can't show it.
+    """
+    script = PROVISION_SCRIPT_TEMPLATE.format(username=username.replace("'", "'\\''"))
+    return (
+        f"S={shlex.quote(script)}\n"
+        f"export PASS={shlex.quote(password)}\n"
+        'exec /bin/sh -c "$S"'
     )
 
 
@@ -16,7 +26,6 @@ PROVISION_SCRIPT_TEMPLATE = """
 # This script creates a system user, sets a password, and configures RPC/LuCI ACLs.
 
 USER='{username}'
-PASS='{password}'
 LOGGER="/usr/bin/logger"
 [ -x "$LOGGER" ] || LOGGER="logger"
 UCI="/sbin/uci"
@@ -55,6 +64,7 @@ if command -v chpasswd >/dev/null 2>&1; then
 else
     (echo "$PASS"; sleep 1; echo "$PASS") | passwd "$USER" >/dev/null 2>&1
 fi
+unset PASS
 echo "LOG: TRACE: Password set"
 
 ACL_FILE="/usr/share/rpcd/acl.d/homeassistant.json"

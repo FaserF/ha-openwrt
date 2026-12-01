@@ -17,6 +17,7 @@ from custom_components.openwrt.api.luci_rpc import (
     LuciRpcError,
     LuciRpcTimeoutError,
 )
+from custom_components.openwrt.api.provisioning import build_provision_script
 
 
 @pytest.fixture
@@ -260,8 +261,7 @@ async def test_luci_provision_user(luci_client: LuciRpcClient):
         assert success is True
         assert error is None
         script = mock_exec.call_args[0][0]
-        assert "USER='homeassistant'" in script
-        assert "PASS='new-password'" in script
+        assert script == build_provision_script("homeassistant", "new-password")
         assert '$UCI set rpcd."$SECTION"=login' in script
         assert '$UCI set rpcd."$SECTION".password="\\$p\\$$USER"' in script
         assert "/etc/init.d/rpcd restart" in script
