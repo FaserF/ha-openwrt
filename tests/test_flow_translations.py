@@ -458,3 +458,32 @@ def test_same_placeholders_as_strings(path: Path) -> None:
         != set(re.findall(r"\{(\w+)\}", translated[key]))
     ]
     assert not wrong, f"{path.name} has other placeholders in: {wrong}"
+
+
+# Abort reasons Home Assistant raises itself, inside the helper that names them
+HA_REASONS = {
+    "already_configured": "_abort_if_unique_id_configured",
+    "reauth_successful": "async_update_reload_and_abort",
+    "reconfigure_successful": "async_update_reload_and_abort",
+}
+
+
+@pytest.mark.parametrize("path", TRANSLATION_FILES, ids=lambda p: p.name)
+def test_no_unused_error_or_abort(path: Path) -> None:
+    """Every error and abort reason is one the integration can raise."""
+    names = set()
+    for source in INTEGRATION_DIR.rglob("*.py"):
+        for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                names.add(node.value)
+            elif isinstance(node, ast.Attribute):
+                names.add(node.attr)
+    translations = json.loads(path.read_text(encoding="utf-8"))
+    unused = [
+        f"{section}.{kind}.{key}"
+        for section in ("config", "options")
+        for kind in ("error", "abort")
+        for key in translations.get(section, {}).get(kind, {})
+        if key not in names and HA_REASONS.get(key) not in names
+    ]
+    assert not unused, f"{path.name} has reasons nothing raises: {unused}"
