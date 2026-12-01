@@ -66,6 +66,10 @@ CONNECTION_TYPE_MAP = {
 class FeaturesFlowMixin:
     """Permissions, package check, selective tracking, and MQTT setup steps."""
 
+    # Set once this flow tried to change MQTT presence on the router, which
+    # may have left it half done
+    _mqtt_presence_touched = False
+
     async def async_step_permissions(
         self,
         user_input: dict[str, Any] | None = None,
@@ -165,9 +169,10 @@ class FeaturesFlowMixin:
             translations=feature_translations,
         )
 
-        # Reconfigure starts from the saved toggles, setup from what is installed
+        # Reconfigure starts from the saved toggles, setup from what is
+        # installed. A feature whose package is gone starts off.
         packages = self._packages
-        defaults = {
+        installed = {
             CONF_TRACK_DEVICES: True,
             CONF_ENABLE_LOAD: True,
             CONF_ENABLE_SERVICES: True,
@@ -185,8 +190,10 @@ class FeaturesFlowMixin:
             step_id="packages",
             data_schema=vol.Schema(
                 {
-                    vol.Optional(key, default=self._data.get(key, default)): bool
-                    for key, default in defaults.items()
+                    vol.Optional(
+                        key, default=ok and bool(self._data.get(key, True))
+                    ): bool
+                    for key, ok in installed.items()
                 }
             ),
             description_placeholders={"packages_table": table},
@@ -381,6 +388,7 @@ class FeaturesFlowMixin:
 
         from ..helpers.mqtt_presence import async_remove_mqtt_presence
 
+        self._mqtt_presence_touched = True
         client = None
         try:
             client = create_client(self.hass, self._data)
@@ -402,8 +410,10 @@ class FeaturesFlowMixin:
         """Handle MQTT zone selection step."""
         if user_input is not None:
             self._data.update(user_input)
-            if self.source == SOURCE_RECONFIGURE and not should_redeploy_mqtt_presence(
-                self._saved_options(), self._data
+            if (
+                self.source == SOURCE_RECONFIGURE
+                and not self._mqtt_presence_touched
+                and not should_redeploy_mqtt_presence(self._saved_options(), self._data)
             ):
                 # Already on the router as it is
                 return await self._create_entry()
@@ -427,6 +437,7 @@ class FeaturesFlowMixin:
         """Perform the actual deployment."""
         from ..helpers.mqtt_presence import async_deploy_mqtt_presence
 
+        self._mqtt_presence_touched = True
         client = create_client(self.hass, self._data)
         try:
             await client.connect()

@@ -191,9 +191,10 @@ def form_defaults(result: dict) -> dict:
     }
 
 
-async def packages_form(flow: OpenWrtConfigFlow) -> dict:
-    # Every package installed, so a saved "off" differs from the setup default
-    flow._packages = MagicMock()
+async def packages_form(flow: OpenWrtConfigFlow, **packages: bool) -> dict:
+    # Every package installed unless given, so a saved "off" differs from the
+    # setup default
+    flow._packages = MagicMock(**packages)
     with (
         patch.object(
             features.translation, "async_get_translations", AsyncMock(return_value={})
@@ -222,6 +223,20 @@ async def test_packages_step_shows_saved_toggles(flow) -> None:
     assert defaults["enable_vpn"] is False
     assert defaults["enable_nlbwmon_sensors"] is False
     assert defaults["enable_load"] is True
+
+
+async def test_packages_step_turns_off_features_whose_package_is_gone(
+    flow,
+) -> None:
+    """A saved "on" for a package that is no longer installed starts off."""
+    entry = flow._get_reconfigure_entry.return_value
+    entry.options = {**ENTRY_OPTIONS, "enable_sqm": True, "enable_snort_sensors": True}
+    await flow.async_step_reconfigure()
+
+    defaults = form_defaults(await packages_form(flow, sqm_scripts=False))
+
+    assert defaults["enable_sqm"] is False
+    assert defaults["enable_snort_sensors"] is True
 
 
 async def test_new_entry_packages_step_defaults(hass) -> None:
@@ -309,6 +324,30 @@ async def test_mqtt_off_removes_nothing_that_was_not_on(flow, source) -> None:
     ):
         assert await flow.async_step_mqtt_presence({"mqtt_presence": False}) == "saved"
     create_client.assert_not_called()
+
+
+async def test_mqtt_left_on_after_a_failed_removal_is_deployed(flow) -> None:
+    """A removal that failed part way is undone by deploying again."""
+    defaults = form_defaults(await mqtt_form(flow))
+    entry = flow._get_reconfigure_entry.return_value
+    entry.options["mqtt_zone"] = "zone.home"
+    with (
+        patch.object(features, "create_client") as create_client,
+        patch(
+            "custom_components.openwrt.helpers.mqtt_presence.async_remove_mqtt_presence",
+            return_value=(False, "boom"),
+        ),
+    ):
+        create_client.return_value.connect = AsyncMock()
+        create_client.return_value.disconnect = AsyncMock()
+        await flow.async_step_mqtt_presence({"mqtt_presence": False})
+    await flow.async_step_mqtt_presence(defaults)
+    with patch.object(
+        flow, "async_step_do_deploy_mqtt_presence", return_value="deploy"
+    ):
+        result = await flow.async_step_mqtt_zone({"mqtt_zone": "zone.home"})
+
+    assert result == "deploy"
 
 
 @pytest.mark.parametrize(
