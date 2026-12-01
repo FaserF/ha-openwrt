@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import secrets
 from typing import Any
 
 from ..firmware_install import (
@@ -205,15 +206,15 @@ class UbusSystemOpsMixin:
         Used as a fallback when passing the script inline via 'sh -c <script>'
         fails (e.g. ubus JSON-RPC response buffer limit or command-line length).
         """
-        tmp_path = "/tmp/ha_provision.sh"
+        # The script holds the password. A new, unguessable name means rpcd creates
+        # the file, so the mode applies. The script deletes it as soon as it starts,
+        # because the rpcd restart it schedules can end this session before cleanup.
+        tmp_path = f"/tmp/ha_provision.{secrets.token_hex(8)}.sh"
         try:
-            # The script holds the password. rpcd applies the mode only when it
-            # creates the file, so remove any file left at that path first.
-            await self.execute_command(f"rm -f {tmp_path}")
             await self._call(
                 "file",
                 "write",
-                {"path": tmp_path, "data": script, "mode": 0o600},
+                {"path": tmp_path, "data": f'rm -f "$0"\n{script}', "mode": 0o600},
             )
             _LOGGER.debug(
                 "Wrote provisioning script to %s for user %s", tmp_path, username

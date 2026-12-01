@@ -405,7 +405,7 @@ async def test_ubus_provision_user(ubus_client: UbusClient):
 async def test_ubus_provision_tmp_file_is_private_and_removed(
     ubus_client: UbusClient, exec_result
 ):
-    """The fallback's script file holds the password: owner-only, always removed."""
+    """The fallback's script file holds the password: new, owner-only, removed."""
     steps = []
 
     async def call(_obj, method, params):
@@ -423,14 +423,17 @@ async def test_ubus_provision_tmp_file_is_private_and_removed(
         patch.object(ubus_client, "execute_command", side_effect=execute),
     ):
         await ubus_client.provision_user("homeassistant", "new-password")
+        await ubus_client.provision_user("homeassistant", "new-password")
 
-    path = "/tmp/ha_provision.sh"
-    write = next(params for method, params in steps if method == "write")
-    assert write["path"] == path
-    assert write["mode"] == 0o600
-    rm = ("sh", f"rm -f {path}")
-    assert steps.index(rm) < steps.index(("write", write))  # mode needs a new file
-    assert steps[-1] == rm
+    writes = [params for method, params in steps if method == "write"]
+    paths = [w["path"] for w in writes]
+    assert len(set(paths)) == 2  # never a file someone could have left there
+    for write in writes:
+        assert write["path"].startswith("/tmp/ha_provision.")
+        assert write["mode"] == 0o600
+        # Deleted by the script itself, in case the session ends before cleanup.
+        assert write["data"].startswith('rm -f "$0"\n')
+        assert ("sh", f"rm -f {write['path']}") in steps
 
 
 @pytest.mark.asyncio
