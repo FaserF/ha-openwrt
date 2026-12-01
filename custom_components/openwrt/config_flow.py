@@ -7,6 +7,7 @@ import logging
 from typing import Any
 
 from homeassistant.config_entries import (
+    SOURCE_RECONFIGURE,
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
@@ -202,7 +203,7 @@ class OpenWrtConfigFlow(
 
         title = hostname if hostname else host
 
-        if getattr(self, "context", {}).get("source") == "reconfigure":
+        if self.source == SOURCE_RECONFIGURE:
             entry = self._get_reconfigure_entry()
             # Save nothing while the router still runs it, so the user can retry.
             if should_remove_mqtt_presence(entry.options, options) and (
