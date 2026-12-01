@@ -27,6 +27,7 @@ TO_REDACT = {
     "ipv4_address",
     "ipv6_address",
     "host",
+    "mqtt_broker",
     "mac",
     "mac_address",
     "public_key",
