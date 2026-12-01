@@ -59,7 +59,7 @@ async def test_connection_test_log_redacts_secrets(
         await flow._test_connection(dict(ENTRY_DATA))
 
     assert "Starting connection test" in caplog.text
-    assert "openwrt" in caplog.text  # non-secret values stay readable
+    assert "'mqtt_username': 'openwrt'" in caplog.text  # the rest stays readable
     _assert_no_secret(caplog.text)
 
 
