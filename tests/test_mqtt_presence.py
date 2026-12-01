@@ -1147,3 +1147,29 @@ async def test_reconfigure_failed_redeploy_keeps_running_presence(
 
     assert result["step_id"] == "deploy_failed"
     remove.assert_not_called()
+
+
+async def test_reconfigure_keeping_mqtt_presence_leaves_the_router_alone(
+    hass: HomeAssistant,
+) -> None:
+    """A reconfigure that keeps MQTT presence on never removes its scripts."""
+    from custom_components.openwrt.config_flow import OpenWrtConfigFlow
+
+    entry = MagicMock()
+    entry.data = {CONF_HOST: "192.0.2.1"}
+    entry.options = {CONF_MQTT_PRESENCE: True}
+    flow = OpenWrtConfigFlow()
+    flow.hass = hass
+    flow.context = {"source": "reconfigure"}
+    flow._data = {**entry.data, **entry.options}
+
+    with (
+        patch.object(flow, "_async_remove_mqtt_presence", AsyncMock()) as remove,
+        patch.object(flow, "_get_reconfigure_entry", create=True, return_value=entry),
+        patch.object(hass.config_entries, "async_update_entry") as update_entry,
+        patch.object(hass.config_entries, "async_reload", AsyncMock()),
+    ):
+        await flow._create_entry()
+
+    assert update_entry.call_args.kwargs["options"][CONF_MQTT_PRESENCE] is True
+    remove.assert_not_awaited()

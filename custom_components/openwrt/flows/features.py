@@ -412,11 +412,13 @@ class FeaturesFlowMixin:
         client = create_client(self.hass, self._data)
         try:
             await client.connect()
-            await async_remove_mqtt_presence(client)
+            success, error = await async_remove_mqtt_presence(client)
         except Exception as err:  # noqa: BLE001
-            _LOGGER.warning("Could not remove MQTT presence from the router: %s", err)
+            success, error = False, str(err)
         finally:
             await client.disconnect()
+        if not success:
+            _LOGGER.warning("Could not remove MQTT presence from the router: %s", error)
 
     async def async_step_do_deploy_mqtt_presence(self) -> ConfigFlowResult:
         """Perform the actual deployment."""
@@ -447,9 +449,9 @@ class FeaturesFlowMixin:
             )
             if success:
                 return await self._create_entry()
-            # Leave nothing behind in case the user gives up or turns it off; a
-            # retry deploys everything again. A reconfigured entry keeps its
-            # deployment, which may still work.
+            # Leave nothing behind in case the user gives up or turns it off.
+            # A reconfigured entry keeps its deployment: the old service may
+            # still run, though the failed deploy has rewritten its settings.
             if not self._reconfigured_entry_has_mqtt_presence():
                 await async_remove_mqtt_presence(client)
         except Exception as err:
