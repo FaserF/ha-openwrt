@@ -15,6 +15,10 @@ from custom_components.openwrt.api.models import ProcessInfo
             "mosquitto_pub -h 192.0.2.10 -p 1883 -u u -P **REDACTED** -i ap-presence-1 -m home",
         ),
         (
+            "mosquitto_sub -u u -P ab -i cd -i ap-presence-check-1 -t t",
+            "mosquitto_sub -u u -P **REDACTED** -i ap-presence-check-1 -t t",
+        ),
+        (
             "{mosquitto_sub} /usr/bin/mosquitto_sub -u u -P secret",
             "{mosquitto_sub} /usr/bin/mosquitto_sub -u u -P **REDACTED**",
         ),

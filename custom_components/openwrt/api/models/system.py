@@ -6,9 +6,11 @@ import re
 from dataclasses import dataclass, field
 
 # Presence scripts deployed before the password moved to mosquitto's options
-# file pass it as `-P <password>`, followed by `-i`. Hide it until they are
+# file pass it as `-P <password> -i ap-presence-...`. Hide it until they are
 # redeployed.
-_MOSQUITTO_PASSWORD = re.compile(r"(\bmosquitto_(?:pub|sub)\b.*? -P ).*?(?= -i |$)")
+_MOSQUITTO_PASSWORD = re.compile(
+    r"(\bmosquitto_(?:pub|sub)\b.*? -P ).*?(?= -i ap-presence-|$)"
+)
 
 
 @dataclass
