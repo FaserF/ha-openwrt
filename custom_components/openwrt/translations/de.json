@@ -173,7 +173,7 @@
       },
       "provision_failed": {
         "title": "Benutzer-Erstellung fehlgeschlagen",
-        "description": "Die automatische Benutzer-Erstellung ist fehlgeschlagen.\\n\\n**Was kannst du jetzt tun?**\\n- **Berechtigungen prüfen:** Stelle sicher, dass dein aktueller Benutzer `file.exec` Rechte hat.\\n- **Speicherplatz prüfen:** Stelle sicher, dass dein Router genug freien Speicher in `/usr/share/rpcd/` hat.\\n- **SSH versuchen:** SSH ist oft robuster für die Ersteinrichtung, wenn ubus eingeschränkt ist.\\n\\nDu kannst trotzdem mit den aktuellen Zugangsdaten fortfahren, indem du diesen Schritt überspringst."
+        "description": "Die automatische Benutzer-Erstellung ist fehlgeschlagen.\n\n**Analyse:**\n{tip}\n\n**Fehlerausgabe:**\n```\n{error}\n```\n\n**Was kannst du jetzt tun?**\n- **Berechtigungen prüfen:** Stelle sicher, dass dein aktueller Benutzer `file.exec` Rechte hat.\n- **Speicherplatz prüfen:** Stelle sicher, dass dein Router genug freien Speicher in `/usr/share/rpcd/` hat.\n- **SSH versuchen:** SSH ist oft robuster für die Ersteinrichtung, wenn ubus eingeschränkt ist.\n\nDu kannst trotzdem mit den aktuellen Zugangsdaten fortfahren, indem du diesen Schritt überspringst."
       },
       "diagnostics": {
         "title": "Verbindungs-Diagnose",
@@ -271,7 +271,7 @@
       "ssl_error": "SSL-Prüfung fehlgeschlagen. Wenn du selbstsignierte Zertifikate nutzt, deaktiviere 'SSL-Zertifikat prüfen'.",
       "package_missing": "Erforderliches OpenWrt-Paket fehlt. Für ubus: 'uhttpd-mod-ubus'. Für LuCI: 'luci-mod-rpc'. Installation via SSH: 'opkg update && opkg install PAKETNAME' (oder 'apk add PAKETNAME' auf neueren Versionen).",
       "permission_error": "Unzureichende RPC-Berechtigungen. Prüfe deine Benutzer-ACLs in /etc/config/rpcd. Hinweis: 'Eingeschränkte Benutzer' in LuCI haben oft nur Zugriff auf Web-Interface RPCs, aber nicht auf die rohen Ubus-Objekte, die für diese Methode nötig sind.",
-      "provision_failed": "Automatisches Erstellen des Benutzers fehlgeschlagen. Stelle sicher, dass du als root verbunden bist und genug freien Speicher auf dem Router für 'rpcd' ACL-Dateien hast.",
+      "provision_failed": "Automatisches Erstellen des Benutzers fehlgeschlagen. Der ausführliche Fehlerbericht unten hilft bei der Fehlersuche.",
       "unknown": "Ein unerwarteter Fehler ist aufgetreten.",
       "mqtt_permission_missing": "Dem konfigurierten OpenWrt-Benutzer fehlen die erforderlichen Berechtigungen zum Bereitstellen der MQTT-Präsenzerkennungsskripte (erfordert file.exec/sys.exec-Rechte)."
     },

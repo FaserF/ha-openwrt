@@ -9,6 +9,7 @@ import ast
 import importlib
 import inspect
 import json
+import re
 from functools import cache
 from pathlib import Path
 
@@ -420,3 +421,40 @@ def test_every_offered_option_is_translated(path: Path) -> None:
         if value not in selectors.get(key, {}).get("options", {})
     }
     assert not missing, f"{path.name} has no label for: {sorted(missing)}"
+
+
+def _leaves(node: object, prefix: str = "") -> dict[str, str]:
+    """Flatten nested translations to {"a.b.c": text}."""
+    if not isinstance(node, dict):
+        return {prefix: node}  # type: ignore[dict-item]
+    return {
+        key: text
+        for name, child in node.items()
+        for key, text in _leaves(child, f"{prefix}.{name}" if prefix else name).items()
+    }
+
+
+def test_en_matches_strings() -> None:
+    """translations/en.json is strings.json; edit strings.json and copy it."""
+    strings = json.loads((INTEGRATION_DIR / "strings.json").read_text(encoding="utf-8"))
+    en = json.loads(
+        (INTEGRATION_DIR / "translations" / "en.json").read_text(encoding="utf-8")
+    )
+    assert en == strings
+
+
+@pytest.mark.parametrize("path", TRANSLATION_FILES, ids=lambda p: p.name)
+def test_same_placeholders_as_strings(path: Path) -> None:
+    """A translation fills the same {placeholders} as the English text."""
+    strings = _leaves(
+        json.loads((INTEGRATION_DIR / "strings.json").read_text(encoding="utf-8"))
+    )
+    translated = _leaves(json.loads(path.read_text(encoding="utf-8")))
+    wrong = [
+        key
+        for key, text in strings.items()
+        if key in translated
+        and set(re.findall(r"\{(\w+)\}", text))
+        != set(re.findall(r"\{(\w+)\}", translated[key]))
+    ]
+    assert not wrong, f"{path.name} has other placeholders in: {wrong}"
