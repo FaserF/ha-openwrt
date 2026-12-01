@@ -21,7 +21,6 @@ from ..const import (
     CONF_ENABLE_SNORT_SENSORS,
     CONF_ENABLE_SQM,
     CONF_ENABLE_VPN,
-    CONF_MQTT_PRESENCE,
     CONF_TRACK_DEVICES,
     CONNECTION_TYPE_LUCI_RPC,
     CONNECTION_TYPE_SSH,
@@ -168,9 +167,6 @@ class OptionsPackagesFlowMixin:
             self._options.update(user_input)
             if user_input.get(CONF_TRACK_DEVICES):
                 return await self.async_step_options_select_devices()
-            # MQTT presence only feeds device trackers: turn it off too, so
-            # finalizing removes its scripts from the router if deployed.
-            self._options[CONF_MQTT_PRESENCE] = False
             return await self._async_finalize_options()
 
         if self._packages is None:
