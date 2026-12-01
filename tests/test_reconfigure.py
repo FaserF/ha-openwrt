@@ -284,3 +284,12 @@ async def test_mqtt_step_shows_saved_values_but_not_the_password(flow) -> None:
         assert flow._data["mqtt_password"] == "stored-mqtt-password"
         await flow.async_step_mqtt_presence({**defaults, "mqtt_password": "new"})
         assert flow._data["mqtt_password"] == "new"
+
+
+@pytest.mark.parametrize("user_exists", [True, False])
+async def test_provision_step_keeps_the_saved_login(flow, user_exists) -> None:
+    """A root entry was set up without provisioning, so Reconfigure skips it."""
+    await flow.async_step_reconfigure()
+    flow._homeassistant_user_exists = user_exists
+    result = await flow.async_step_provision_user()
+    assert form_defaults(result)["mode"] == "skip"
