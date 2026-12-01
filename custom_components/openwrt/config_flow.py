@@ -108,6 +108,8 @@ class OpenWrtConfigFlow(
         self._repair_username: str = "root"
         self._repair_password: str = ""
         self._repair_port: int = 22
+        self._repair_error: str | None = None
+        self._deploy_error: str = ""
 
     @staticmethod
     @callback

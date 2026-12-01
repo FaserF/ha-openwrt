@@ -433,8 +433,15 @@ class FeaturesFlowMixin:
         # A retry creates the login again, so release it in case the user gives up.
         if managed:
             await async_release_broker_user(self.hass, self._data[CONF_MQTT_USERNAME])
-        return lambda: self.async_show_menu(
+        self._deploy_error = error or "Unknown error"
+        return self.async_step_deploy_failed
+
+    async def async_step_deploy_failed(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Let the user retry the deployment or go back to its settings."""
+        return self.async_show_menu(
             step_id="deploy_failed",
             menu_options=["do_deploy_mqtt_presence", "mqtt_presence"],
-            description_placeholders={"error": error or "Unknown error"},
+            description_placeholders={"error": self._deploy_error},
         )

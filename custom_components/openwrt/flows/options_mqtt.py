@@ -195,10 +195,17 @@ class OptionsMqttFlowMixin:
         # it if it was new.
         if current_opts.get(CONF_MQTT_MANAGED):
             await async_release_broker_user(self.hass, current_opts[CONF_MQTT_USERNAME])
-        return lambda: self.async_show_menu(
+        self._error = error or "Unknown error"
+        return self.async_step_options_deploy_failed
+
+    async def async_step_options_deploy_failed(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Let the user retry the deployment or go back to its settings."""
+        return self.async_show_menu(
             step_id="options_deploy_failed",
             menu_options=["options_do_deploy_mqtt_presence", "options_mqtt_presence"],
-            description_placeholders={"error": error or "Unknown error"},
+            description_placeholders={"error": self._error},
         )
 
     async def async_step_options_do_remove_mqtt_presence(
@@ -219,21 +226,24 @@ class OptionsMqttFlowMixin:
             success, error = await async_remove_mqtt_presence(client)
             if success:
                 return self.async_create_entry(title="", data=self._options)
-
-            return self.async_show_menu(
-                step_id="options_remove_failed",
-                menu_options=["options_do_remove_mqtt_presence", "init"],
-                description_placeholders={"error": error or "Unknown error"},
-            )
         except Exception as err:
             _LOGGER.exception("Failed to clean up MQTT presence on router")
-            return self.async_show_menu(
-                step_id="options_remove_failed",
-                menu_options=["options_do_remove_mqtt_presence", "init"],
-                description_placeholders={"error": str(err)},
-            )
+            error = str(err)
         finally:
             await client.disconnect()
+
+        self._error = error or "Unknown error"
+        return await self.async_step_options_remove_failed()
+
+    async def async_step_options_remove_failed(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Let the user retry the removal or go back to the options."""
+        return self.async_show_menu(
+            step_id="options_remove_failed",
+            menu_options=["options_do_remove_mqtt_presence", "init"],
+            description_placeholders={"error": self._error},
+        )
 
     async def async_step_options_redeploy_user(
         self, user_input: dict[str, Any] | None = None
@@ -292,8 +302,15 @@ class OptionsMqttFlowMixin:
         finally:
             await client.disconnect()
 
-        return lambda: self.async_show_menu(
+        self._error = error or "Unknown error"
+        return self.async_step_options_redeploy_user_failed
+
+    async def async_step_options_redeploy_user_failed(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Let the user enter the root login again or go back to the options."""
+        return self.async_show_menu(
             step_id="options_redeploy_user_failed",
             menu_options=["options_redeploy_user", "init"],
-            description_placeholders={"error": error or "Unknown error"},
+            description_placeholders={"error": self._error},
         )

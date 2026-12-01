@@ -93,6 +93,7 @@ class OpenWrtOptionsFlow(
         self._packages: Any = None
         self._ubus_restricted: bool = False
         self._root_credentials: dict[str, Any] = {}
+        self._error: str = ""
 
     async def async_step_init(
         self,

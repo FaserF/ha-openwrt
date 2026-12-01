@@ -302,6 +302,21 @@ def test_flows_show_menus() -> None:
     }
 
 
+def test_every_menu_step_exists() -> None:
+    """Home Assistant rejects a menu whose step or option has no async_step_."""
+    from custom_components.openwrt.config_flow import OpenWrtConfigFlow
+    from custom_components.openwrt.flows.options import OpenWrtOptionsFlow
+
+    flows = {"config": OpenWrtConfigFlow, "options": OpenWrtOptionsFlow}
+    missing = {
+        f"{flows[section].__name__}.async_step_{step}"
+        for (section, menu), options in MENUS.items()
+        for step in (menu, *options)
+        if not hasattr(flows[section], f"async_step_{step}")
+    }
+    assert not missing, f"no such step: {sorted(missing)}"
+
+
 def test_no_select_shows_raw_values() -> None:
     """Choices use a translated select or a menu step, never bare values."""
     assert not _unlabelled_choices()
