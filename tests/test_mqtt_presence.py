@@ -506,6 +506,33 @@ async def test_deploy_helper_success(hass: HomeAssistant) -> None:
     mock_client.execute_command.assert_any_call("mkdir -p /etc/presence")
     assert mock_client.execute_command.call_count >= 10
 
+    # The password goes only to mosquitto's options file, never to a script.
+    cmds = [c.args[0] for c in mock_client.execute_command.call_args_list]
+    assert [c for c in cmds if "\n-P p\n" in c] == [
+        next(c for c in cmds if "cat <<'EOF' > /etc/presence/mosquitto_pub" in c)
+    ]
+
+
+async def test_deploy_helper_rejects_password_line_break(hass: HomeAssistant) -> None:
+    """A line break in the password would add options to mosquitto's file."""
+    from custom_components.openwrt.helpers.mqtt_presence import (
+        async_deploy_mqtt_presence,
+    )
+
+    mock_client = AsyncMock()
+    mqtt_config = {
+        "broker": "127.0.0.1",
+        "port": 1883,
+        "username": "u",
+        "password": "p\n-h 192.0.2.99",
+    }
+
+    success, error = await async_deploy_mqtt_presence(hass, mock_client, mqtt_config)
+
+    assert success is False
+    assert "line breaks" in error
+    mock_client.execute_command.assert_not_called()
+
 
 async def test_deploy_helper_install_failure(hass: HomeAssistant) -> None:
     """Test that deployment fails when install.sh reports failure."""
@@ -932,7 +959,8 @@ async def test_presence_templates_hostapd_variants_and_mlo(tmp_path) -> None:
     bin_dir.mkdir()
     pub_log = tmp_path / "pub.log"
     (bin_dir / "mosquitto_pub").write_text(
-        f'#!/bin/sh\necho "$*" >> "{pub_log}"\n', encoding="utf-8"
+        f'#!/bin/sh\necho "$* XDG=$XDG_CONFIG_HOME" >> "{pub_log}"\n',
+        encoding="utf-8",
     )
     (bin_dir / "mosquitto_pub").chmod(0o755)
     (bin_dir / "iw").write_text(
@@ -948,9 +976,7 @@ async def test_presence_templates_hostapd_variants_and_mlo(tmp_path) -> None:
     mqtt_conf = tmp_path / "presence_mqtt.conf"
     dev_conf = tmp_path / "presence_devices.conf"
     conf.write_text('ROUTER_ID="ap1"\nGRACE_SECONDS=0\n', encoding="utf-8")
-    mqtt_conf.write_text(
-        'BROKER="127.0.0.1"\nPORT=1883\nUSER="u"\nPASS="p"\n', encoding="utf-8"
-    )
+    mqtt_conf.write_text('BROKER="127.0.0.1"\nPORT=1883\nUSER="u"\n', encoding="utf-8")
     dev_conf.write_text("", encoding="utf-8")
 
     patched_event_sh = (
@@ -987,6 +1013,9 @@ async def test_presence_templates_hostapd_variants_and_mlo(tmp_path) -> None:
         check=True,
     )
     log_text = pub_log.read_text(encoding="utf-8")
+    # mosquitto_pub reads the password from its options file, not from argv.
+    assert " -P " not in log_text
+    assert "XDG=/etc/presence\n" in log_text
     assert "-t presence/02_aa_bb_cc_dd_ee " in log_text
     assert "-t presence/02_11_22_33_44_55 " not in log_text
     assert "-t presence/aa_bb_cc_dd_ee_01 " in log_text

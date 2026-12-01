@@ -22,6 +22,7 @@ FILE_TEMPLATE_MAP = {
     "etc/presence/presence_event.sh": "scripts/presence_event.sh",
     "etc/presence/presence.conf": "conf/presence.conf",
     "etc/presence/presence_mqtt.conf": "conf/presence_mqtt.conf",
+    "etc/presence/mosquitto_pub": "conf/mosquitto_pub",
     "etc/presence/presence_devices.conf": "conf/presence_devices.conf",
     "etc/presence/install.sh": "scripts/install.sh",
     "etc/presence/healthcheck.sh": "scripts/healthcheck.sh",
@@ -60,6 +61,11 @@ async def async_deploy_mqtt_presence(
         else DEFAULT_CONSIDER_HOME
     )
 
+    # mosquitto reads one option per line, so a line break would inject options.
+    password = str(mqtt_config["password"])
+    if "\n" in password or "\r" in password:
+        return False, "The MQTT password can't contain line breaks"
+
     try:
         # Ensure directory exists
         await client.execute_command("mkdir -p /etc/presence")
@@ -82,7 +88,12 @@ async def async_deploy_mqtt_presence(
                     BROKER=escape_shell_value(mqtt_config["broker"]),
                     PORT=escape_shell_value(mqtt_config["port"]),
                     USER=escape_shell_value(mqtt_config["username"]),
-                    PASS=escape_shell_value(mqtt_config["password"]),
+                )
+
+            elif target_file == "etc/presence/mosquitto_pub":
+                # An empty -P is an error, so leave it out.
+                content = Template(raw_content).substitute(
+                    PASSWORD_OPTION=f"-P {password}" if password else ""
                 )
 
             elif target_file == "etc/presence/presence.conf":
@@ -134,7 +145,10 @@ async def async_deploy_mqtt_presence(
         await client.execute_command(
             "chmod +x /etc/presence/*.sh /etc/init.d/presence_hostapd"
         )
-        await client.execute_command("chmod 600 /etc/presence/presence_mqtt.conf")
+        await client.execute_command(
+            "chmod 600 /etc/presence/presence_mqtt.conf /etc/presence/mosquitto_pub"
+            " && ln -sf mosquitto_pub /etc/presence/mosquitto_sub"
+        )
 
         # Run install script (installs deps, checks health, then enables and starts service)
         install_output = await client.execute_command("sh /etc/presence/install.sh")

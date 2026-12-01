@@ -1,0 +1,5 @@
+# Default options for mosquitto_pub (mosquitto_sub is a symlink to this file).
+# The scripts set XDG_CONFIG_HOME=/etc/presence so the clients read it, which
+# keeps the password off their command line, where ps and top show it.
+# IMPORTANT: keep file permissions restrictive (chmod 600).
+$PASSWORD_OPTION
