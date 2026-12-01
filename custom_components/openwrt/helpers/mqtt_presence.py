@@ -62,10 +62,11 @@ async def async_deploy_mqtt_presence(
     )
 
     # mosquitto reads its options file one line at a time, 1023 bytes per read,
-    # so a line break or a longer line would add options.
+    # so a line break, or a "-P <password>" line whose break doesn't fit in that
+    # read, would add options.
     password = str(mqtt_config["password"])
-    if "\n" in password or "\r" in password or len(password.encode()) > 1020:
-        return False, "The MQTT password can't contain line breaks or exceed 1020 bytes"
+    if "\n" in password or "\r" in password or len(password.encode()) > 1019:
+        return False, "The MQTT password can't contain line breaks or exceed 1019 bytes"
 
     try:
         # Ensure directory exists
@@ -92,9 +93,12 @@ async def async_deploy_mqtt_presence(
                 )
 
             elif target_file == "etc/presence/mosquitto_pub":
-                # An empty -P is an error, so leave it out.
-                content = Template(raw_content).substitute(
-                    PASSWORD_OPTION=f"-P {password}" if password else ""
+                # An empty -P is an error, so leave it out. No trailing blank
+                # line: mosquitto 2.0.23 reads before its buffer on an empty one.
+                content = (
+                    Template(raw_content)
+                    .substitute(PASSWORD_OPTION=f"-P {password}" if password else "")
+                    .rstrip("\n")
                 )
 
             elif target_file == "etc/presence/presence.conf":
