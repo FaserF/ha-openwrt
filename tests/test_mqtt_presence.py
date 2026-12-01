@@ -1127,7 +1127,11 @@ async def test_reconfigure_failed_redeploy_keeps_running_presence(
     flow = OpenWrtConfigFlow()
     flow.hass = hass
     flow.context = {"source": "reconfigure"}
-    flow._data = {CONF_HOST: "192.0.2.1", CONF_MQTT_PRESENCE: True}
+    flow._data = {
+        CONF_HOST: "192.0.2.1",
+        CONF_MQTT_PRESENCE: True,
+        CONF_MQTT_ZONE: "zone.work",
+    }
 
     with (
         patch(
@@ -1276,3 +1280,32 @@ async def test_options_without_packages_removes_presence_when_tracking_off(
 
     assert result["data"][CONF_MQTT_PRESENCE] is False
     remove.assert_awaited_once()
+
+
+async def test_reconfigure_without_presence_changes_skips_the_deploy(
+    hass: HomeAssistant,
+) -> None:
+    """Clicking through reconfigure leaves a running deployment alone."""
+    from custom_components.openwrt.config_flow import OpenWrtConfigFlow
+
+    entry = MagicMock()
+    entry.data = {CONF_HOST: "192.0.2.1"}
+    entry.options = {CONF_MQTT_PRESENCE: True, CONF_MQTT_BROKER: "192.0.2.5"}
+    flow = OpenWrtConfigFlow()
+    flow.hass = hass
+    flow.context = {"source": "reconfigure"}
+    flow._data = {**entry.data, **entry.options}
+
+    with (
+        patch(
+            "custom_components.openwrt.helpers.mqtt_presence.async_deploy_mqtt_presence",
+        ) as deploy,
+        patch.object(flow, "_get_reconfigure_entry", create=True, return_value=entry),
+        patch.object(hass.config_entries, "async_update_entry") as update_entry,
+        patch.object(hass.config_entries, "async_reload", AsyncMock()),
+    ):
+        result = await flow.async_step_do_deploy_mqtt_presence()
+
+    assert result["reason"] == "reconfigure_successful"
+    assert update_entry.call_args.kwargs["options"][CONF_MQTT_PRESENCE] is True
+    deploy.assert_not_called()
