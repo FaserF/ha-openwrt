@@ -286,6 +286,37 @@ async def test_mqtt_step_shows_saved_values_but_not_the_password(flow) -> None:
         assert flow._data["mqtt_password"] == "new"
 
 
+@pytest.mark.parametrize(
+    ("change", "deployed"),
+    [
+        ({}, False),
+        ({"mqtt_broker": "192.0.2.11"}, True),
+        ({"mqtt_password": "new"}, True),
+    ],
+)
+async def test_mqtt_left_on_is_deployed_only_when_changed(
+    flow, change, deployed
+) -> None:
+    """Reconfigure deploys MQTT presence again only if its settings changed."""
+    defaults = form_defaults(await mqtt_form(flow))
+    entry = flow._get_reconfigure_entry.return_value
+    entry.options["mqtt_zone"] = "zone.home"
+    await flow.async_step_mqtt_presence({**defaults, **change})
+    with (
+        patch.object(features, "create_client") as create_client,
+        patch(
+            "custom_components.openwrt.helpers.mqtt_presence.async_deploy_mqtt_presence",
+            return_value=(True, None),
+        ) as deploy,
+    ):
+        create_client.return_value.connect = AsyncMock()
+        create_client.return_value.disconnect = AsyncMock()
+        result = await flow.async_step_mqtt_zone({"mqtt_zone": "zone.home"})
+
+    assert result["reason"] == "reconfigure_successful"
+    assert deploy.called is deployed
+
+
 @pytest.mark.parametrize("user_exists", [True, False])
 async def test_provision_step_keeps_the_saved_login(flow, user_exists) -> None:
     """A root entry was set up without provisioning, so Reconfigure skips it."""

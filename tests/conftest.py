@@ -230,12 +230,15 @@ class MockConfigFlow:
         return {"type": "ABORT", "reason": kwargs.get("reason")}
 
     def async_update_reload_and_abort(
-        self, entry, *, data_updates=None, options=None, **kwargs
+        self, entry, *, data=None, data_updates=None, options=None, **kwargs
     ):
         # As in Home Assistant: update the entry, schedule a reload, abort
-        self.hass.config_entries.async_update_entry(
-            entry=entry, data={**entry.data, **(data_updates or {})}, options=options
-        )
+        if data is None:
+            data = {**entry.data, **(data_updates or {})}
+        changes = {"data": data}
+        if options is not None:
+            changes["options"] = options
+        self.hass.config_entries.async_update_entry(entry=entry, **changes)
         self.hass.config_entries.async_schedule_reload(entry.entry_id)
         return self.async_abort(reason=f"{self.source}_successful")
 
