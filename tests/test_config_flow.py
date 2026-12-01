@@ -666,6 +666,30 @@ async def test_run_repair_waits_for_services(hass) -> None:
     )
 
 
+async def test_repair_success_continues_like_setup(hass) -> None:
+    """Without permission or package results, a repair still ends in _create_entry."""
+    from custom_components.openwrt.config_flow import OpenWrtConfigFlow
+
+    flow = OpenWrtConfigFlow()
+    flow.hass = hass
+    flow._data = {
+        "host": "192.0.2.1",
+        "connection_type": "ubus",
+        "username": "homeassistant",
+    }
+
+    with (
+        patch.object(flow, "async_create_entry") as create,
+        patch.object(
+            flow, "async_step_mqtt_presence", new_callable=AsyncMock
+        ) as mqtt_presence,
+    ):
+        await flow.async_step_repair_success({})
+
+    create.assert_not_called()
+    mqtt_presence.assert_awaited_once()
+
+
 async def test_repair_failed_step(hass) -> None:
     """A failed repair can be retried or left via the diagnostics step."""
     from custom_components.openwrt.config_flow import OpenWrtConfigFlow
