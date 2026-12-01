@@ -241,8 +241,9 @@
       "deploy_failed": {
         "title": "Übertragung fehlgeschlagen",
         "description": "Die Übertragung der MQTT-Präsenz-Skripte ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung und den freien Speicherplatz deines Routers.",
-        "data": {
-          "action": "Nächster Schritt"
+        "menu_options": {
+          "do_deploy_mqtt_presence": "Erneut versuchen",
+          "mqtt_presence": "Zurück zu den MQTT-Präsenz-Einstellungen"
         }
       }
     },
@@ -264,6 +265,7 @@
       "reauth_successful": "Die erneute Authentifizierung war erfolgreich.",
       "reconfigure_successful": "Die Neukonfiguration war erfolgreich.",
       "unique_id_mismatch": "Der Router unter dieser Adresse ist nicht der, mit dem dieser Eintrag eingerichtet wurde. Wenn der Router eine neue Adresse hat, ändere sie über **Neu konfigurieren**.",
+      "mqtt_remove_failed": "Die MQTT-Präsenzerkennung konnte nicht vom Router entfernt werden, daher wurde nichts geändert. Prüfe die Verbindung zum Router und versuche es erneut.\n\n**Fehler:** {error}",
       "no_host": "Das entdeckte Gerät hat keine gültige Host-Adresse.",
       "not_openwrt": "Das entdeckte Gerät scheint kein OpenWrt-Router zu sein.",
       "wrong_router": "Der Router unter dieser Adresse ist nicht der, mit dem dieser Eintrag eingerichtet wurde. Um diesen Router hinzuzufügen, richte ihn als neuen Eintrag ein."
@@ -374,15 +376,17 @@
       "options_deploy_failed": {
         "title": "Übertragung fehlgeschlagen",
         "description": "Die Übertragung der MQTT-Präsenz-Skripte ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung und den freien Speicherplatz deines Routers.",
-        "data": {
-          "action": "Nächster Schritt"
+        "menu_options": {
+          "options_do_deploy_mqtt_presence": "Erneut versuchen",
+          "options_mqtt_presence": "Zurück zu den MQTT-Präsenz-Einstellungen"
         }
       },
       "options_remove_failed": {
         "title": "Entfernung fehlgeschlagen",
         "description": "Das Entfernen der MQTT-Präsenz-Skripte vom Router ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung deines Routers.",
-        "data": {
-          "action": "Nächster Schritt"
+        "menu_options": {
+          "options_do_remove_mqtt_presence": "Erneut versuchen",
+          "init": "Zurück zu den Optionen"
         }
       },
       "options_redeploy_user": {
@@ -399,8 +403,9 @@
       "options_redeploy_user_failed": {
         "title": "Neuübertragung fehlgeschlagen",
         "description": "Die Neuübertragung des Home Assistant Benutzers ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Zugangsdaten und stelle sicher, dass der Router erreichbar ist.",
-        "data": {
-          "action": "Nächster Schritt"
+        "menu_options": {
+          "options_redeploy_user": "Erneut versuchen",
+          "init": "Zurück zu den Optionen"
         }
       },
       "options_select_devices": {
