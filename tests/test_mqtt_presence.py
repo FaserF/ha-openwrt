@@ -1192,7 +1192,10 @@ async def test_reconfigure_back_to_saved_values_after_a_failed_deploy_redeploys(
         )
         assert await flow.async_step_mqtt_zone({CONF_MQTT_ZONE: "zone.home"}) == "saved"
 
-    assert deploy.call_count == 2
+    assert [call.args[2]["broker"] for call in deploy.call_args_list] == [
+        "192.0.2.11",
+        "192.0.2.10",
+    ]
 
 
 async def test_reconfigure_keeping_mqtt_presence_leaves_the_router_alone(

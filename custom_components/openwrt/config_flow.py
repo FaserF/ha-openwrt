@@ -153,7 +153,7 @@ class OpenWrtConfigFlow(
 
         # Set unique ID and abort if already configured
         await self.async_set_unique_id(unique_id)
-        if getattr(self, "context", {}).get("source") != "reconfigure":
+        if self.source != SOURCE_RECONFIGURE:
             self._abort_if_unique_id_configured()
 
     async def _create_entry(self) -> ConfigFlowResult:
