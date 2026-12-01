@@ -628,6 +628,34 @@ async def test_repair_success_continues_like_setup(hass) -> None:
     assert result.get("step_id") == "mqtt_presence"
 
 
+async def test_diagnostics_offers_repair_or_login(hass) -> None:
+    """The report ends in a menu: repair (asking for SSH unless root) or log in again."""
+    from custom_components.openwrt.config_flow import OpenWrtConfigFlow
+
+    flow = OpenWrtConfigFlow()
+    flow.hass = hass
+    flow._data = {"host": "192.0.2.1", "username": "homeassistant", "password": "x"}
+    flow._diagnostic_report = "RPC endpoint returned 404"
+
+    with patch(
+        "custom_components.openwrt.flows.provisioning.translation.async_get_translations",
+        AsyncMock(return_value={}),
+    ):
+        result = await flow.async_step_diagnostics()
+    assert result["type"] == "MENU"
+    assert result["menu_options"] == ["start_repair", "credentials"]
+    assert result["description_placeholders"]["report"] == "RPC endpoint returned 404"
+
+    result = await flow.async_step_start_repair()
+    assert result["step_id"] == "repair_credentials"
+
+    flow._data["username"] = "root"
+    with patch.object(flow, "async_step_run_repair", AsyncMock()) as run_repair:
+        await flow.async_step_start_repair()
+    run_repair.assert_awaited_once()
+    assert (flow._repair_username, flow._repair_password) == ("root", "x")
+
+
 async def test_repair_failed_step(hass, run_step) -> None:
     """A failed repair can be retried or left via the diagnostics step."""
     from custom_components.openwrt.config_flow import OpenWrtConfigFlow

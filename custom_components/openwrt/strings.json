@@ -178,11 +178,12 @@
       "diagnostics": {
         "title": "Connection Diagnostics",
         "description": "A connection test was performed and identified several issues. Please review the report below to troubleshoot the problem:\n\n{report}\n\n#### {footer_title}\n{footer_intro} [{footer_link_text}]({issues_url}).\n\nYou can try again after making changes to your router configuration.",
-        "data": {
-          "run_repair": "Attempt automatic repair via SSH (start services / install missing packages)"
+        "menu_options": {
+          "start_repair": "Repair the router over SSH",
+          "credentials": "Back to the login"
         },
-        "data_description": {
-          "run_repair": "Logs in over SSH as root, starts the web server and installs uhttpd-mod-ubus or luci-mod-rpc if the report shows it is missing. Leave off to go back to the login form."
+        "menu_option_descriptions": {
+          "start_repair": "Logs in over SSH as root, starts the web server and installs uhttpd-mod-ubus or luci-mod-rpc if the report shows it is missing."
         }
       },
       "repair_credentials": {

@@ -383,6 +383,7 @@ def test_no_label_without_a_field(path: Path) -> None:
             ("data", FIELDS.get((section, step), set())),
             ("data_description", FIELDS.get((section, step), set())),
             ("menu_options", MENUS.get((section, step), set())),
+            ("menu_option_descriptions", MENUS.get((section, step), set())),
         )
         for key in strings.get(part, {})
         if key not in shown
