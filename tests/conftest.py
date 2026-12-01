@@ -219,6 +219,14 @@ class MockConfigFlow:
             "description_placeholders": kwargs.get("description_placeholders"),
         }
 
+    def async_show_menu(self, *args, **kwargs):
+        return {
+            "type": "MENU",
+            "step_id": kwargs.get("step_id"),
+            "menu_options": kwargs.get("menu_options"),
+            "description_placeholders": kwargs.get("description_placeholders"),
+        }
+
     def async_create_entry(self, *args, **kwargs):
         return {
             "type": "CREATE_ENTRY",
@@ -228,6 +236,13 @@ class MockConfigFlow:
 
     def async_abort(self, *args, **kwargs):
         return {"type": "ABORT", "reason": kwargs.get("reason")}
+
+    def async_update_reload_and_abort(self, entry, *, data_updates=None, **kwargs):
+        """Update the entry and abort, as ConfigFlow does (the reload is skipped)."""
+        if data_updates is not None:
+            kwargs["data"] = {**entry.data, **data_updates}
+        self.hass.config_entries.async_update_entry(entry, **kwargs)
+        return self.async_abort(reason="reconfigure_successful")
 
 
 class MockOptionsFlow(MockConfigFlow):
@@ -239,6 +254,8 @@ sys.modules["homeassistant.config_entries"].ConfigFlow = MockConfigFlow
 sys.modules["homeassistant.config_entries"].OptionsFlow = MockOptionsFlow
 sys.modules["homeassistant.config_entries"].OptionsFlowWithReload = MockOptionsFlow
 sys.modules["homeassistant.config_entries"].ConfigEntry = MagicMock()
+sys.modules["homeassistant.config_entries"].SOURCE_REAUTH = "reauth"
+sys.modules["homeassistant.config_entries"].SOURCE_RECONFIGURE = "reconfigure"
 
 const_mock = sys.modules["homeassistant.const"]
 const_mock.CONF_HOST = "host"

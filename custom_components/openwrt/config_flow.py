@@ -48,6 +48,7 @@ from .const import (
     CONNECTION_TYPE_LUCI_RPC,
     CONNECTION_TYPE_SSH,
     CONNECTION_TYPE_UBUS,
+    DEFAULT_TRACK_DEVICES,
     DOMAIN,
 )
 from .coordinator import create_client
@@ -62,10 +63,12 @@ from .flows.helpers import (
     _generate_permission_table,
     _resolve_tracked_device_label,
     should_redeploy_mqtt_presence,
+    should_remove_broker_user,
     should_remove_mqtt_presence,
 )
 from .flows.options import OpenWrtOptionsFlow
 from .flows.provisioning import ProvisioningFlowMixin
+from .helpers.mqtt_broker import async_remove_broker_user
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -204,14 +207,32 @@ class OpenWrtConfigFlow(
         if CONF_TARGET_OVERRIDE in data:
             options[CONF_TARGET_OVERRIDE] = data.pop(CONF_TARGET_OVERRIDE)
 
+        # MQTT presence only feeds device trackers.
+        if not options.get(CONF_TRACK_DEVICES, DEFAULT_TRACK_DEVICES):
+            options[CONF_MQTT_PRESENCE] = False
+
         if self.source == SOURCE_RECONFIGURE:
             entry = self._get_reconfigure_entry()
+            old = entry.options
+            new = {**old, **options}
+            # Revoke a managed login the router no longer uses before anything
+            # else, as the options flow does.
+            if should_remove_broker_user(old, new):
+                await async_remove_broker_user(self.hass, old[CONF_MQTT_USERNAME])
+            # Save nothing while the router still runs it, so the user can retry.
+            if should_remove_mqtt_presence(old, new) and (
+                error := await self._async_remove_mqtt_presence()
+            ):
+                return self.async_abort(
+                    reason="mqtt_remove_failed",
+                    description_placeholders={"error": error},
+                )
             # self._data holds the options too: keep them out of the data, and
             # keep the options these steps do not ask about
             return self.async_update_reload_and_abort(
                 entry,
-                data_updates={k: v for k, v in data.items() if k not in entry.options},
-                options={**entry.options, **options},
+                data_updates={k: v for k, v in data.items() if k not in old},
+                options=new,
             )
 
         title = hostname if hostname else host

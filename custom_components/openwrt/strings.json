@@ -226,8 +226,9 @@
       "deploy_failed": {
         "title": "Deployment Failed",
         "description": "The deployment of the MQTT presence scripts failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection and free space.",
-        "data": {
-          "action": "Next Step"
+        "menu_options": {
+          "do_deploy_mqtt_presence": "Retry",
+          "mqtt_presence": "Back to MQTT presence settings"
         }
       }
     },
@@ -249,6 +250,7 @@
       "reauth_successful": "Re-authentication was successful.",
       "reconfigure_successful": "Reconfiguration was successful.",
       "unique_id_mismatch": "The router at this address is not the one this entry was set up with. If the router got a new address, change it with **Reconfigure**.",
+      "mqtt_remove_failed": "Could not remove MQTT presence from the router, so nothing was changed. Check the router's connection and try again.\n\n**Error:** {error}",
       "no_host": "Discovered device has no valid host address.",
       "not_openwrt": "Discovered device does not appear to be an OpenWrt router.",
       "wrong_router": "The router at this address is not the one this entry was set up with. To add that router, set it up as a new entry."
@@ -348,15 +350,17 @@
       "options_deploy_failed": {
         "title": "Deployment Failed",
         "description": "The deployment of the MQTT presence scripts failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection and free space.",
-        "data": {
-          "action": "Next Step"
+        "menu_options": {
+          "options_do_deploy_mqtt_presence": "Retry",
+          "options_mqtt_presence": "Back to MQTT presence settings"
         }
       },
       "options_remove_failed": {
         "title": "Removal Failed",
         "description": "The removal of the MQTT presence scripts from the router failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection.",
-        "data": {
-          "action": "Next Step"
+        "menu_options": {
+          "options_do_remove_mqtt_presence": "Retry",
+          "init": "Back to the options"
         }
       },
       "options_redeploy_user": {
@@ -370,8 +374,9 @@
       "options_redeploy_user_failed": {
         "title": "Redeployment Failed",
         "description": "The redeployment of the Home Assistant user failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check the credentials and ensure the router is reachable.",
-        "data": {
-          "action": "Next Step"
+        "menu_options": {
+          "options_redeploy_user": "Retry",
+          "init": "Back to the options"
         }
       },
       "options_select_devices": {
