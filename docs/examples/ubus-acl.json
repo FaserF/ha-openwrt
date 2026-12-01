@@ -76,7 +76,7 @@
         "uci": ["add", "set", "commit", "revert"],
         "rc": ["init"],
         "service": ["reloading"],
-        "file": ["write", "exec"],
+        "file": ["write", "exec", "remove"],
         "sys": ["exec"]
       },
       "uci": ["wireless", "firewall", "sqm", "system"],
@@ -91,7 +91,7 @@
         "/etc/init.d/*": ["exec"],
         "/sys/class/leds/*/brightness": ["write"],
         "/sys/devices/*/leds/*/brightness": ["write"],
-        "/tmp/ha_provision.sh": ["write"]
+        "/tmp/ha_provision.*.sh": ["write"]
       }
     }
   }

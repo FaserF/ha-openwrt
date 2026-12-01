@@ -206,9 +206,9 @@ class UbusSystemOpsMixin:
         Used as a fallback when passing the script inline via 'sh -c <script>'
         fails (e.g. ubus JSON-RPC response buffer limit or command-line length).
         """
-        # The script holds the password. A new, unguessable name means rpcd creates
-        # the file, so the mode applies. The script deletes it as soon as it starts,
-        # because the rpcd restart it schedules can end this session before cleanup.
+        # The script holds the password. An unguessable name means nobody can put a
+        # file there first. The script deletes it as soon as it starts, because the
+        # rpcd restart it schedules can end this session before cleanup.
         tmp_path = f"/tmp/ha_provision.{secrets.token_hex(8)}.sh"
         try:
             await self._call(
@@ -231,8 +231,9 @@ class UbusSystemOpsMixin:
             _LOGGER.debug("file.write/exec provisioning fallback failed: %s", err)
             return ""
         finally:
+            # For when the script never ran; file.remove works without exec rights.
             with contextlib.suppress(Exception):
-                await self.execute_command(f"rm -f {tmp_path}")
+                await self._call("file", "remove", {"path": tmp_path})
 
     async def _firmware_exec(self, command: str) -> str:
         """Run a firmware job command via file.exec, raising on any failure.

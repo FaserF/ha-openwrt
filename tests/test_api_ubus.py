@@ -433,7 +433,9 @@ async def test_ubus_provision_tmp_file_is_private_and_removed(
         assert write["mode"] == 0o600
         # Deleted by the script itself, in case the session ends before cleanup.
         assert write["data"].startswith('rm -f "$0"\n')
-        assert ("sh", f"rm -f {write['path']}") in steps
+        written = steps.index(("write", write))
+        assert steps[written + 1][0] == "exec"
+        assert steps[written + 2] == ("remove", {"path": write["path"]})
 
 
 @pytest.mark.asyncio
