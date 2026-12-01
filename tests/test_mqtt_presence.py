@@ -1217,6 +1217,55 @@ async def test_reconfigure_failed_redeploy_keeps_running_presence(
     remove.assert_not_called()
 
 
+async def test_reconfigure_back_to_saved_values_after_a_failed_deploy_redeploys(
+    hass: HomeAssistant,
+) -> None:
+    """A failed try rewrote the router's settings, so the saved ones go back."""
+    from custom_components.openwrt.config_flow import OpenWrtConfigFlow
+
+    saved = {
+        CONF_MQTT_PRESENCE: True,
+        CONF_MQTT_BROKER: "192.0.2.10",
+        CONF_MQTT_PORT: 1883,
+        CONF_MQTT_ZONE: "zone.home",
+    }
+    entry = MagicMock(options=saved)
+    flow = OpenWrtConfigFlow()
+    flow.hass = hass
+    flow.context = {"source": "reconfigure"}
+    flow._permissions = MagicMock(write_mqtt=True)
+    flow._data = {CONF_HOST: "192.0.2.1", **saved, CONF_MQTT_BROKER: "192.0.2.11"}
+
+    with (
+        patch(
+            "custom_components.openwrt.helpers.mqtt_presence.async_deploy_mqtt_presence",
+            side_effect=[(False, "FAIL: healthcheck"), (True, None)],
+        ) as deploy,
+        patch(
+            "custom_components.openwrt.config_flow.create_client",
+            return_value=AsyncMock(),
+        ),
+        patch.object(flow, "_get_reconfigure_entry", create=True, return_value=entry),
+        patch.object(flow, "_create_entry", return_value="saved"),
+    ):
+        result = await flow.async_step_do_deploy_mqtt_presence()
+        assert result["step_id"] == "deploy_failed"
+        await flow.async_step_deploy_failed({"action": "back"})
+        await flow.async_step_mqtt_presence(
+            {
+                CONF_MQTT_PRESENCE: True,
+                CONF_MQTT_BROKER: "192.0.2.10",
+                CONF_MQTT_PORT: 1883,
+            }
+        )
+        assert await flow.async_step_mqtt_zone({CONF_MQTT_ZONE: "zone.home"}) == "saved"
+
+    assert [call.args[2]["broker"] for call in deploy.call_args_list] == [
+        "192.0.2.11",
+        "192.0.2.10",
+    ]
+
+
 async def test_reconfigure_keeping_mqtt_presence_leaves_the_router_alone(
     hass: HomeAssistant,
 ) -> None:

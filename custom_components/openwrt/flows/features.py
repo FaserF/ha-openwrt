@@ -8,6 +8,7 @@ from typing import Any
 
 import voluptuous as vol
 from homeassistant.config_entries import (
+    SOURCE_RECONFIGURE,
     ConfigFlowResult,
 )
 from homeassistant.const import CONF_HOST, CONF_USERNAME
@@ -75,6 +76,8 @@ CONNECTION_TYPE_MAP = {
 
 class FeaturesFlowMixin:
     """Permissions, package check, selective tracking, and MQTT setup steps."""
+
+    _mqtt_deploy_tried = False
 
     async def async_step_permissions(
         self,
@@ -413,7 +416,7 @@ class FeaturesFlowMixin:
 
     def _reconfigure_options(self) -> Mapping[str, Any]:
         """The saved options of the entry being reconfigured, or none."""
-        if getattr(self, "context", {}).get("source") != "reconfigure":
+        if self.source != SOURCE_RECONFIGURE:
             return {}
         return self._get_reconfigure_entry().options
 
@@ -439,12 +442,15 @@ class FeaturesFlowMixin:
         )
 
         # As in the options, leave a running deployment alone when nothing it
-        # uses changed.
+        # uses changed. A failed try in this flow may have rewritten it, though.
         saved = self._reconfigure_options()
-        if saved.get(CONF_MQTT_PRESENCE) and not should_redeploy_mqtt_presence(
-            saved, self._data
+        if (
+            not self._mqtt_deploy_tried
+            and saved.get(CONF_MQTT_PRESENCE)
+            and not should_redeploy_mqtt_presence(saved, self._data)
         ):
             return await self._create_entry()
+        self._mqtt_deploy_tried = True
 
         managed = self._data.get(CONF_MQTT_MANAGED, False)
         client = create_client(self.hass, self._data)
