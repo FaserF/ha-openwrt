@@ -8,25 +8,21 @@ from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_PASSWORD
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from .const import (
     CONF_MQTT_PRESENCE,
-    CONF_SSH_KEY,
     DATA_CLIENT,
     DATA_COORDINATOR,
     DOMAIN,
+    SECRET_KEYS,
 )
 from .coordinator import OpenWrtDataCoordinator
 
-REDACT_KEYS = {
-    CONF_PASSWORD,
-    CONF_SSH_KEY,
-    "password",
-    "ssh_key",
+TO_REDACT = {
+    *SECRET_KEYS,
     "external_ip",
     "ipv4_address",
     "ipv6_address",
@@ -139,8 +135,8 @@ async def async_get_config_entry_diagnostics(
         return {"error": "Coordinator not found"}
 
     diag: dict[str, Any] = {
-        "config_entry": async_redact_data(dict(entry.data), REDACT_KEYS),
-        "options": async_redact_data(dict(entry.options), REDACT_KEYS),
+        "config_entry": async_redact_data(dict(entry.data), TO_REDACT),
+        "options": async_redact_data(dict(entry.options), TO_REDACT),
         "coordinator_last_update_success": coordinator.last_update_success,
     }
 

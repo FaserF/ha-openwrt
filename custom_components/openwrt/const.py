@@ -42,6 +42,9 @@ CONF_REDEPLOY_USER: Final = "redeploy_user"
 CONF_REVERSE_DNS: Final = "reverse_dns"
 CONF_USE_HOSTNAME_AS_NAME: Final = "use_hostname_as_name"
 
+# Entry data and options keys whose values must never reach logs or diagnostics.
+SECRET_KEYS: Final = frozenset({CONF_PASSWORD, CONF_SSH_KEY, CONF_MQTT_PASSWORD})
+
 CONF_GPS_MODEM_ENABLED: Final = "gps_modem_enabled"
 CONF_GPS_MODEM_PORT: Final = "gps_modem_port"
 CONF_GPS_POLL_INTERVAL: Final = "gps_poll_interval"
