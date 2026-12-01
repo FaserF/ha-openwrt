@@ -525,15 +525,31 @@ def test_no_unused_error_or_abort(path: Path) -> None:
 
 
 def _raised() -> set[tuple[str, str, str]]:
-    """(section, error or abort, key) for each literal reason the flows raise.
-
-    Reasons held in a variable, such as the result of a connection test, are
-    left out.
-    """
+    """(section, error or abort, key) for each literal reason the flows raise."""
     raised = set()
     for path in FLOW_FILES:
         section = "options" if path.name.startswith("options") else "config"
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            # The connection test's errors: return "invalid_auth"
+            if isinstance(node, ast.FunctionDef) and node.name == "_handle_test_error":
+                raised |= {
+                    (section, "error", ret.value.value)
+                    for ret in ast.walk(node)
+                    if isinstance(ret, ast.Return)
+                    and isinstance(ret.value, ast.Constant)
+                }
+            # entry, reason = self._get_reconfigure_entry(), "wrong_router"
+            if (
+                isinstance(node, ast.Assign)
+                and isinstance(target := node.targets[0], ast.Tuple)
+                and isinstance(node.value, ast.Tuple)
+            ):
+                raised |= {
+                    (section, "abort", value.value)
+                    for name, value in zip(target.elts, node.value.elts, strict=True)
+                    if getattr(name, "id", None) == "reason"
+                    and isinstance(value, ast.Constant)
+                }
             # errors["base"] = "cannot_connect"
             if (
                 isinstance(node, ast.Assign)
@@ -558,20 +574,24 @@ def _raised() -> set[tuple[str, str, str]]:
     return raised
 
 
-@pytest.mark.parametrize("path", TRANSLATION_FILES, ids=lambda p: p.name)
-def test_every_raised_reason_is_translated(path: Path) -> None:
-    """Every error and abort reason the flows raise has a translation."""
+def test_every_raised_reason_is_translated() -> None:
+    """Every error and abort reason the flows raise has a translation.
+
+    strings.json is enough: other tests keep the translations in step with it.
+    """
     raised = _raised()
     assert {
+        ("config", "error", "ssl_error"),
+        ("config", "abort", "wrong_router"),
         ("config", "error", "empty_broker"),
         ("config", "error", "provision_failed"),
         ("config", "abort", "not_openwrt"),
         ("options", "error", "mqtt_permission_missing"),
     } <= raised
-    translations = json.loads(path.read_text(encoding="utf-8"))
+    strings = json.loads((INTEGRATION_DIR / "strings.json").read_text(encoding="utf-8"))
     missing = [
         f"{section}.{kind}.{key}"
         for section, kind, key in raised
-        if key not in translations.get(section, {}).get(kind, {})
+        if key not in strings.get(section, {}).get(kind, {})
     ]
-    assert not missing, f"{path.name} lacks a translation for: {sorted(missing)}"
+    assert not missing, f"strings.json lacks a translation for: {sorted(missing)}"
