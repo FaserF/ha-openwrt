@@ -243,7 +243,13 @@ class DiscoveryFlowMixin:
                         default=self._data.get(
                             CONF_CONNECTION_TYPE, CONNECTION_TYPE_LUCI_RPC
                         ),
-                    ): vol.In(CONNECTION_TYPE_MAP),
+                    ): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=list(CONNECTION_TYPE_MAP),
+                            translation_key="connection_type",
+                            mode=selector.SelectSelectorMode.DROPDOWN,
+                        ),
+                    ),
                 },
             ),
         )

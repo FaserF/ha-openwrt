@@ -5,16 +5,12 @@
         "title": "OpenWrt Setup Wizard",
         "description": "Select the connection method for your OpenWrt router. [Learn more]({docs_url}).",
         "data": {
-          "connection_type": "Connection Type",
           "flow_type": "Setup Mode"
         }
       },
       "discovery": {
         "title": "Searching for OpenWrt",
-        "description": "Scanning your network for OpenWrt routers... {discovery_info}",
-        "data": {
-          "next": "Continue with discovery"
-        }
+        "description": "Scanning your network for OpenWrt routers... {discovery_info}"
       },
       "select_device": {
         "title": "Select Your Router",
@@ -44,8 +40,7 @@
           "verify_ssl": "Verify SSL Certificate",
           "port": "Port",
           "ubus_path": "Ubus Path (e.g. /ubus)",
-          "dhcp_software": "DHCP Software",
-          "skip_random_mac": "Ignore devices with randomized MAC addresses"
+          "dhcp_software": "DHCP Software"
         },
         "data_description": {
           "username": "Usually root. When you log in as root, the setup offers to create a dedicated homeassistant user.",
@@ -67,8 +62,7 @@
           "password": "Password",
           "ssh_key": "Private SSH Key (Optional, leaves password blank if used)",
           "port": "Port",
-          "dhcp_software": "DHCP Software",
-          "skip_random_mac": "Ignore devices with randomized MAC addresses"
+          "dhcp_software": "DHCP Software"
         },
         "data_description": {
           "username": "Usually root. When you log in as root, the setup offers to create a dedicated homeassistant user.",
@@ -105,12 +99,6 @@
         "title": "Discovered OpenWrt Router",
         "description": "Do you want to set up {name} ({host})? Connection will be established via **{method}**.\n\nAvailable capabilities: {capabilities}",
         "data": {
-          "username": "Username",
-          "password": "Password",
-          "use_ssl": "Use SSL (HTTPS)",
-          "port": "Port (Optional)",
-          "dhcp_software": "DHCP Software",
-          "skip_random_mac": "Ignore devices with randomized MAC addresses",
           "connection_type": "Connection Type"
         }
       },
@@ -140,8 +128,7 @@
           "enable_sqm": "Enable SQM QoS Controls",
           "enable_vpn": "Enable VPN Monitoring & Controls",
           "enable_nlbwmon_sensors": "Enable NLBWMon Top Hosts Sensor",
-          "enable_snort_sensors": "Enable Snort IDS Sensor",
-          "acknowledge": "I have reviewed this information and want to proceed"
+          "enable_snort_sensors": "Enable Snort IDS Sensor"
         },
         "data_description": {
           "track_devices": "Creates a device tracker for each network client. MQTT presence detection only feeds these trackers, so it is offered only when this is on.",
@@ -213,8 +200,9 @@
       "repair_failed": {
         "title": "Automatic Repair Failed",
         "description": "The integration attempted automatic repair but failed:\n\n```\n{error}\n```\n\nPlease check your router configuration or try configuring manually.",
-        "data": {
-          "run_repair": "Retry the automatic repair (uncheck to go back)"
+        "menu_options": {
+          "run_repair": "Try the repair again",
+          "diagnostics": "Back to the diagnostics report"
         }
       },
       "repair_success": {
@@ -263,18 +251,15 @@
           "mqtt_zone": "Target Zone Entity (e.g. Home, Office)"
         }
       },
-      "deploy_mqtt_presence": {
-        "title": "Deploying Scripts",
-        "description": "Deploying the presence detection scripts to your router. This may take a moment..."
-      },
       "do_deploy_mqtt_presence": {
         "title": "Deploying Scripts"
       },
       "deploy_failed": {
         "title": "Deployment Failed",
         "description": "The deployment of the MQTT presence scripts failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection and free space.",
-        "data": {
-          "action": "Next Step"
+        "menu_options": {
+          "do_deploy_mqtt_presence": "Try again",
+          "mqtt_presence": "Back to the MQTT presence settings"
         }
       }
     },
@@ -392,8 +377,7 @@
           "enable_sqm": "Enable SQM QoS Controls",
           "enable_vpn": "Enable VPN Monitoring & Controls",
           "enable_nlbwmon_sensors": "Enable NLBWMon Top Hosts Sensor",
-          "enable_snort_sensors": "Enable Snort IDS Sensor",
-          "acknowledge": "I have reviewed this information and want to proceed"
+          "enable_snort_sensors": "Enable Snort IDS Sensor"
         },
         "data_description": {
           "track_devices": "Creates a device tracker for each network client. Turning it off also turns off MQTT presence detection and removes its scripts from the router.",
@@ -435,15 +419,17 @@
       "options_deploy_failed": {
         "title": "Deployment Failed",
         "description": "The deployment of the MQTT presence scripts failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection and free space.",
-        "data": {
-          "action": "Next Step"
+        "menu_options": {
+          "options_do_deploy_mqtt_presence": "Try again",
+          "options_mqtt_presence": "Back to the MQTT presence settings"
         }
       },
       "options_remove_failed": {
         "title": "Removal Failed",
         "description": "The removal of the MQTT presence scripts from the router failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection.",
-        "data": {
-          "action": "Next Step"
+        "menu_options": {
+          "options_do_remove_mqtt_presence": "Try again",
+          "init": "Back to the options"
         }
       },
       "options_redeploy_user": {
@@ -460,8 +446,9 @@
       "options_redeploy_user_failed": {
         "title": "Redeployment Failed",
         "description": "The redeployment of the Home Assistant user failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check the credentials and ensure the router is reachable.",
-        "data": {
-          "action": "Next Step"
+        "menu_options": {
+          "options_redeploy_user": "Enter the root login again",
+          "init": "Back to the options"
         }
       },
       "options_select_devices": {
@@ -469,8 +456,7 @@
         "description": "Select the devices you want to track in Home Assistant. If none are selected, all discovered devices will be tracked.",
         "data": {
           "tracked_devices": "Tracked Devices",
-          "manual_tracked_devices": "Manual MAC Address Whitelist (One per line)",
-          "force_wireless_macs": "Force Wireless MACs (One per line)"
+          "manual_tracked_devices": "Manual MAC Address Whitelist (One per line)"
         },
         "data_description": {
           "tracked_devices": "Leave this and the list below empty to track every device.",

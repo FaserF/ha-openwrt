@@ -624,21 +624,12 @@ async def test_repair_failed_step(hass, run_step) -> None:
     ) as mock_ssh_cls:
         mock_ssh_cls.return_value.connect = AsyncMock(side_effect=TimeoutError())
         result = await run_step(flow, flow.async_step_run_repair())
-    assert result["type"].lower() == "form"
+    assert result["type"] == "MENU"
     assert result["step_id"] == "repair_failed"
-    assert result["data_schema"] is not None
-
-    with patch.object(
-        flow, "async_step_run_repair", new_callable=AsyncMock
-    ) as mock_run_repair:
-        await flow.async_step_repair_failed({"run_repair": True})
-        mock_run_repair.assert_awaited_once()
-
-    with patch.object(
-        flow, "async_step_diagnostics", new_callable=AsyncMock
-    ) as mock_diagnostics:
-        await flow.async_step_repair_failed({"run_repair": False})
-        mock_diagnostics.assert_awaited_once()
+    # Home Assistant calls async_step_<option> for the option picked
+    assert result["menu_options"] == ["run_repair", "diagnostics"]
+    for option in result["menu_options"]:
+        assert callable(getattr(flow, f"async_step_{option}"))
 
 
 async def test_repair_retry_installs_again(hass, run_step) -> None:
@@ -672,9 +663,8 @@ async def test_repair_retry_installs_again(hass, run_step) -> None:
     ):
         result = await run_step(flow, flow.async_step_run_repair())
         assert result["step_id"] == "repair_failed"
-        result = await run_step(
-            flow, flow.async_step_repair_failed({"run_repair": True})
-        )
+        assert "run_repair" in result["menu_options"]
+        result = await run_step(flow, flow.async_step_run_repair())
 
     assert result["step_id"] == "repair_failed"
     installs = [

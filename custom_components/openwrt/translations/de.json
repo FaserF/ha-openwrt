@@ -5,16 +5,12 @@
         "title": "OpenWrt Einrichtungs-Assistent",
         "description": "Wähle die Verbindungsmethode für deinen OpenWrt-Router aus. [Mehr erfahren]({docs_url}).",
         "data": {
-          "connection_type": "Verbindungstyp",
           "flow_type": "Einrichtungs-Modus"
         }
       },
       "discovery": {
         "title": "Suche nach OpenWrt",
-        "description": "Scanne dein Netzwerk nach OpenWrt-Routern... {discovery_info}",
-        "data": {
-          "next": "Suche fortsetzen"
-        }
+        "description": "Scanne dein Netzwerk nach OpenWrt-Routern... {discovery_info}"
       },
       "select_device": {
         "title": "Wähle deinen Router",
@@ -44,8 +40,7 @@
           "verify_ssl": "SSL-Zertifikat prüfen",
           "port": "Port",
           "ubus_path": "Ubus Pfad (z.B. /ubus)",
-          "dhcp_software": "DHCP Software",
-          "skip_random_mac": "Geräte mit zufälligen MAC-Adressen ignorieren"
+          "dhcp_software": "DHCP Software"
         },
         "data_description": {
           "username": "Meist root. Wenn du dich als root anmeldest, bietet die Einrichtung an, einen eigenen Benutzer homeassistant anzulegen.",
@@ -67,8 +62,7 @@
           "password": "Passwort",
           "ssh_key": "Privater SSH-Schlüssel (Optional, lässt Passwort leer wenn genutzt)",
           "port": "Port",
-          "dhcp_software": "DHCP Software",
-          "skip_random_mac": "Geräte mit zufälligen MAC-Adressen ignorieren"
+          "dhcp_software": "DHCP Software"
         },
         "data_description": {
           "username": "Meist root. Wenn du dich als root anmeldest, bietet die Einrichtung an, einen eigenen Benutzer homeassistant anzulegen.",
@@ -105,12 +99,6 @@
         "title": "Entdeckter OpenWrt Router",
         "description": "Möchtest du {name} ({host}) einrichten? Die Verbindung wird via **{method}** hergestellt.\n\nVerfügbare Funktionen: {capabilities}",
         "data": {
-          "username": "Benutzername",
-          "password": "Passwort",
-          "use_ssl": "SSL verwenden (HTTPS)",
-          "port": "Port (Optional)",
-          "dhcp_software": "DHCP Software",
-          "skip_random_mac": "Geräte mit zufälligen MAC-Adressen ignorieren",
           "connection_type": "Verbindungstyp"
         }
       },
@@ -140,8 +128,7 @@
           "enable_sqm": "SQM QoS-Steuerung aktivieren",
           "enable_vpn": "VPN-Überwachung & Steuerung aktivieren",
           "enable_nlbwmon_sensors": "NLBWMon Top-Hosts-Sensor aktivieren",
-          "enable_snort_sensors": "Snort IDS-Sensor aktivieren",
-          "acknowledge": "Ich habe diese Informationen geprüft und möchte fortfahren"
+          "enable_snort_sensors": "Snort IDS-Sensor aktivieren"
         },
         "data_description": {
           "track_devices": "Erstellt einen Geräte-Tracker für jeden Netzwerk-Client. Die MQTT Präsenzerkennung speist nur diese Tracker und wird daher nur angeboten, wenn dies aktiviert ist.",
@@ -213,8 +200,9 @@
       "repair_failed": {
         "title": "Automatische Reparatur fehlgeschlagen",
         "description": "Der Reparaturversuch ist fehlgeschlagen:\n\n```\n{error}\n```\n\nBitte überprüfe deine Router-Konfiguration oder konfiguriere manuell.",
-        "data": {
-          "run_repair": "Automatische Reparatur erneut versuchen (abwählen, um zurückzugehen)"
+        "menu_options": {
+          "run_repair": "Reparatur erneut versuchen",
+          "diagnostics": "Zurück zum Diagnosebericht"
         }
       },
       "repair_success": {
@@ -263,18 +251,15 @@
           "mqtt_zone": "Ziel Zone-Entität (z. B. Home, Büro)"
         }
       },
-      "deploy_mqtt_presence": {
-        "title": "Skripte werden übertragen",
-        "description": "Übertrage die Präsenzerkennungs-Skripte auf deinen Router. Dies kann einen Moment dauern..."
-      },
       "do_deploy_mqtt_presence": {
         "title": "Skripte werden übertragen"
       },
       "deploy_failed": {
         "title": "Übertragung fehlgeschlagen",
         "description": "Die Übertragung der MQTT-Präsenz-Skripte ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung und den freien Speicherplatz deines Routers.",
-        "data": {
-          "action": "Nächster Schritt"
+        "menu_options": {
+          "do_deploy_mqtt_presence": "Erneut versuchen",
+          "mqtt_presence": "Zurück zu den Einstellungen der MQTT-Präsenzerkennung"
         }
       }
     },
@@ -392,8 +377,7 @@
           "enable_sqm": "SQM QoS-Steuerung aktivieren",
           "enable_vpn": "VPN-Überwachung & Steuerung aktivieren",
           "enable_nlbwmon_sensors": "NLBWMon Top-Hosts-Sensor aktivieren",
-          "enable_snort_sensors": "Snort IDS-Sensor aktivieren",
-          "acknowledge": "Ich habe diese Informationen geprüft und möchte fortfahren"
+          "enable_snort_sensors": "Snort IDS-Sensor aktivieren"
         },
         "data_description": {
           "track_devices": "Erstellt einen Geräte-Tracker für jeden Netzwerk-Client. Beim Deaktivieren wird auch die MQTT Präsenzerkennung deaktiviert und ihre Skripte werden vom Router entfernt.",
@@ -435,15 +419,17 @@
       "options_deploy_failed": {
         "title": "Übertragung fehlgeschlagen",
         "description": "Die Übertragung der MQTT-Präsenz-Skripte ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung und den freien Speicherplatz deines Routers.",
-        "data": {
-          "action": "Nächster Schritt"
+        "menu_options": {
+          "options_do_deploy_mqtt_presence": "Erneut versuchen",
+          "options_mqtt_presence": "Zurück zu den Einstellungen der MQTT-Präsenzerkennung"
         }
       },
       "options_remove_failed": {
         "title": "Entfernung fehlgeschlagen",
         "description": "Das Entfernen der MQTT-Präsenz-Skripte vom Router ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung deines Routers.",
-        "data": {
-          "action": "Nächster Schritt"
+        "menu_options": {
+          "options_do_remove_mqtt_presence": "Erneut versuchen",
+          "init": "Zurück zu den Optionen"
         }
       },
       "options_redeploy_user": {
@@ -460,8 +446,9 @@
       "options_redeploy_user_failed": {
         "title": "Neuübertragung fehlgeschlagen",
         "description": "Die Neuübertragung des Home Assistant Benutzers ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Zugangsdaten und stelle sicher, dass der Router erreichbar ist.",
-        "data": {
-          "action": "Nächster Schritt"
+        "menu_options": {
+          "options_redeploy_user": "Root-Zugangsdaten erneut eingeben",
+          "init": "Zurück zu den Optionen"
         }
       },
       "options_select_devices": {
@@ -469,8 +456,7 @@
         "description": "Wählen Sie die Geräte aus, die in Home Assistant verfolgt werden sollen. Wenn keine ausgewählt sind, werden alle erkannten Geräte verfolgt.",
         "data": {
           "tracked_devices": "Verfolgte Geräte",
-          "manual_tracked_devices": "Manuelle MAC-Adress-Whitelist (Eine pro Zeile)",
-          "force_wireless_macs": "Drahtlose MACs erzwingen (Eine pro Zeile)"
+          "manual_tracked_devices": "Manuelle MAC-Adress-Whitelist (Eine pro Zeile)"
         },
         "data_description": {
           "tracked_devices": "Dieses Feld und die Liste darunter leer lassen, um alle Geräte zu verfolgen.",

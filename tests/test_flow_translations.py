@@ -1,7 +1,8 @@
-"""Every form field and select option a flow shows needs a label.
+"""Every form field, select option and menu option a flow shows needs a label.
 
 Without one, the frontend shows the raw key or value (e.g. "connection_type" or
-"discovery").
+"discovery"). The reverse holds too: a label for a field or menu option no step
+shows is left over from an older form.
 """
 
 import ast
@@ -50,13 +51,25 @@ def _literal_strings(node: ast.AST) -> set[str] | None:
     return None
 
 
-def _resolve_options(func: ast.AST, options: ast.AST, key: str) -> set[str]:
+def _assigns(func: ast.AST, name: str) -> bool:
+    """Whether func assigns to the local variable name."""
+    return any(
+        isinstance(target, ast.Name) and target.id == name
+        for node in ast.walk(func)
+        if isinstance(node, (ast.Assign, ast.AnnAssign))
+        for target in (node.targets if isinstance(node, ast.Assign) else [node.target])
+    )
+
+
+def _resolve_options(
+    func: ast.AST, options: ast.AST, key: str, module: object
+) -> set[str]:
     """Collect the values an `options=` argument can take inside `func`."""
     if (values := _literal_strings(options)) is not None:
         return values
-    assert isinstance(options, ast.Name), (
-        f"{key}: can't read options {ast.dump(options)}"
-    )
+    if not (isinstance(options, ast.Name) and _assigns(func, options.id)):
+        # Built from module constants, e.g. list(CONNECTION_TYPE_MAP)
+        return set(eval(ast.unparse(options), vars(module)))  # noqa: S307
 
     values, dynamic = set(), False
     for node in ast.walk(func):
@@ -87,6 +100,7 @@ def _offered_options() -> dict[str, set[str]]:
     """Map each selector translation_key to every option value the flows offer."""
     offered: dict[str, set[str]] = {}
     for path in FLOW_FILES:
+        module = _import(path)
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for func in ast.walk(tree):
             if not isinstance(func, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -103,12 +117,48 @@ def _offered_options() -> dict[str, set[str]]:
                     continue
                 key = key_node.value
                 offered.setdefault(key, set()).update(
-                    _resolve_options(func, kwargs["options"], key)
+                    _resolve_options(func, kwargs["options"], key, module)
                 )
     return offered
 
 
-OFFERED = _offered_options()
+def _unlabelled_choices() -> list[str]:
+    """Selects whose options can only show their raw values.
+
+    vol.In has no translation_key, and a select without one shows plain string
+    options as they are. Selects of {"value", "label"} dicts (device pickers)
+    bring their own labels.
+    """
+    found = []
+    for path in FLOW_FILES:
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Call):
+                continue
+            kwargs = {kw.arg: kw.value for kw in node.keywords}
+            if ast.unparse(node.func) == "vol.In" or (
+                getattr(node.func, "attr", None) == "SelectSelectorConfig"
+                and "translation_key" not in kwargs
+                and _literal_strings(kwargs["options"]) is not None
+            ):
+                found.append(f"{path.name}:{node.lineno} {ast.unparse(node)}")
+    return found
+
+
+def _menus() -> dict[tuple[str, str], set[str]]:
+    """Map (section, step_id) to the options of each menu the flows show."""
+    menus: dict[tuple[str, str], set[str]] = {}
+    for path in FLOW_FILES:
+        section = "options" if path.name.startswith("options") else "config"
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not (
+                isinstance(node, ast.Call)
+                and getattr(node.func, "attr", None) == "async_show_menu"
+            ):
+                continue
+            kwargs = {kw.arg: kw.value for kw in node.keywords}
+            options = ast.literal_eval(kwargs["menu_options"])
+            menus.setdefault((section, kwargs["step_id"].value), set()).update(options)
+    return menus
 
 
 def _field_keys(
@@ -212,6 +262,8 @@ def _step_ids(func: ast.AST, step: ast.expr | None) -> list[str]:
     ]
 
 
+OFFERED = _offered_options()
+MENUS = _menus()
 FIELDS = _form_fields()
 
 
@@ -239,6 +291,53 @@ def test_flows_show_forms_with_fields() -> None:
         ("options", "options_permissions_ubus"),
     ):
         assert FIELDS[key] == {"acknowledge"}
+
+
+def test_flows_show_menus() -> None:
+    """Guard against the AST scan silently finding nothing."""
+    assert MENUS[("config", "reauth_method")] == {"reauth_confirm", "reauth_reset"}
+    assert MENUS[("options", "options_remove_failed")] == {
+        "options_do_remove_mqtt_presence",
+        "init",
+    }
+
+
+def test_no_select_shows_raw_values() -> None:
+    """Choices use a translated select or a menu step, never bare values."""
+    assert not _unlabelled_choices()
+
+
+@pytest.mark.parametrize("path", TRANSLATION_FILES, ids=lambda p: p.name)
+def test_every_menu_option_is_labelled(path: Path) -> None:
+    """Each menu option has a label under <section>.step.<step_id>.menu_options."""
+    translations = json.loads(path.read_text(encoding="utf-8"))
+    missing = {
+        f"{section}.step.{step}.menu_options.{option}"
+        for (section, step), options in MENUS.items()
+        for option in options
+        if option
+        not in translations[section]["step"].get(step, {}).get("menu_options", {})
+    }
+    assert not missing, f"{path.name} has no label for: {sorted(missing)}"
+
+
+@pytest.mark.parametrize("path", TRANSLATION_FILES, ids=lambda p: p.name)
+def test_no_label_without_a_field(path: Path) -> None:
+    """Field and menu option labels belong to something a step still shows."""
+    translations = json.loads(path.read_text(encoding="utf-8"))
+    unused = {
+        f"{section}.step.{step}.{part}.{key}"
+        for section in ("config", "options")
+        for step, strings in translations[section]["step"].items()
+        for part, shown in (
+            ("data", FIELDS.get((section, step), set())),
+            ("data_description", FIELDS.get((section, step), set())),
+            ("menu_options", MENUS.get((section, step), set())),
+        )
+        for key in strings.get(part, {})
+        if key not in shown
+    }
+    assert not unused, f"{path.name} labels what no step shows: {sorted(unused)}"
 
 
 @pytest.mark.parametrize("path", TRANSLATION_FILES, ids=lambda p: p.name)

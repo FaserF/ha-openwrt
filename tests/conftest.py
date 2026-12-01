@@ -230,6 +230,9 @@ class MockConfigFlow:
     def async_abort(self, *args, **kwargs):
         return {"type": "ABORT", "reason": kwargs.get("reason")}
 
+    def async_show_menu(self, *args, **kwargs):
+        return {"type": "MENU", **kwargs}
+
     def async_show_progress(self, *args, **kwargs):
         return {"type": "SHOW_PROGRESS", **kwargs}
 

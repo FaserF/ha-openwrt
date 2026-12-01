@@ -442,8 +442,12 @@ class ProvisioningFlowMixin:
         except Exception as err:
             _LOGGER.exception("Automatic repair failed: %s", err)
             self._diagnostic_report = report
-            self._repair_error = str(err)
-            return self.async_step_repair_failed
+            error = str(err)  # err is unbound once the except block ends
+            return lambda: self.async_show_menu(
+                step_id="repair_failed",
+                menu_options=["run_repair", "diagnostics"],
+                description_placeholders={"error": error},
+            )
 
         return self._async_repaired
 
@@ -452,22 +456,6 @@ class ProvisioningFlowMixin:
         # Back in the flow, so an abort (e.g. already configured) reaches the user
         await self._async_set_unique_id_and_check()
         return await self.async_step_repair_success()
-
-    async def async_step_repair_failed(
-        self,
-        user_input: dict[str, Any] | None = None,
-    ) -> ConfigFlowResult:
-        """Let the user retry the repair or go back to the diagnostics."""
-        if user_input is not None:
-            if user_input.get("run_repair"):
-                return await self.async_step_run_repair()
-            return await self.async_step_diagnostics()
-
-        return self.async_show_form(
-            step_id="repair_failed",
-            data_schema=vol.Schema({vol.Optional("run_repair", default=True): bool}),
-            description_placeholders={"error": self._repair_error or "Unknown error"},
-        )
 
     async def async_step_repair_success(
         self,
