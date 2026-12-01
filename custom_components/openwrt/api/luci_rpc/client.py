@@ -159,9 +159,10 @@ class LuciRpcClient(
                     reauthenticated=True,
                 )
 
-        except TimeoutError as err:
+        except TimeoutError:
             msg = f"Timeout communicating with LuCI on {self.host}"
-            raise LuciRpcTimeoutError(msg) from err
+            # Not chained: aiohttp's connection timeout text holds the URL, token included.
+            raise LuciRpcTimeoutError(msg) from None
         except aiohttp.ClientConnectorError as err:
             msg = f"Cannot connect to LuCI on {self.host}: {err}"
             raise LuciRpcConnectionError(msg) from err
@@ -185,6 +186,7 @@ class LuciRpcClient(
                 )
             self._connected = False
             msg = f"Communication error: {detail}"
+            # Not chained, so a traceback can't show the token either.
             raise LuciRpcError(msg) from None
 
         return data.get("result")

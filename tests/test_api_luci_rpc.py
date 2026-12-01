@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import traceback
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import aiohttp
@@ -14,6 +15,7 @@ from custom_components.openwrt.api.luci_rpc import (
     LuciRpcAuthError,
     LuciRpcClient,
     LuciRpcError,
+    LuciRpcTimeoutError,
 )
 
 
@@ -648,3 +650,23 @@ async def test_luci_http_error_hides_session_token(
     assert "secret-session-token" not in caplog.text
     assert "secret-session-token" not in str(exc_info.value)
     assert exc_info.value.__cause__ is None
+
+
+@pytest.mark.asyncio
+async def test_luci_connection_timeout_hides_session_token(
+    luci_client: LuciRpcClient,
+):
+    """aiohttp's connection timeout names the URL too, and is a TimeoutError."""
+
+    def _post(url, json=None, **_kwargs):
+        raise aiohttp.ConnectionTimeoutError(f"Connection timeout to host {url}")
+
+    luci_client._auth_token = "secret-session-token"
+    luci_client.session.post = MagicMock(side_effect=_post)
+
+    with pytest.raises(LuciRpcTimeoutError) as exc_info:
+        await luci_client._rpc_call("sys", "hostname")
+
+    assert "secret-session-token" not in "".join(
+        traceback.format_exception(exc_info.value)
+    )
