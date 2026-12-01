@@ -522,3 +522,56 @@ def test_no_unused_error_or_abort(path: Path) -> None:
     assert not unused, f"{path.name} has reasons nothing raises: {unused}"
     # Kept for releases before 2026.10, see the TODO above
     assert HA_REASONS.keys() <= translations["config"]["abort"].keys()
+
+
+def _raised() -> set[tuple[str, str, str]]:
+    """(section, error or abort, key) for each literal reason the flows raise.
+
+    Reasons held in a variable, such as the result of a connection test, are
+    left out.
+    """
+    raised = set()
+    for path in FLOW_FILES:
+        section = "options" if path.name.startswith("options") else "config"
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            # errors["base"] = "cannot_connect"
+            if (
+                isinstance(node, ast.Assign)
+                and isinstance(node.value, ast.Constant)
+                and isinstance(target := node.targets[0], ast.Subscript)
+                and getattr(target.value, "id", None) == "errors"
+            ):
+                raised.add((section, "error", node.value.value))
+            if not isinstance(node, ast.Call):
+                continue
+            for kw in node.keywords:
+                # errors={"base": "provision_failed"}
+                if kw.arg == "errors" and isinstance(kw.value, ast.Dict):
+                    raised |= {
+                        (section, "error", v.value)
+                        for v in kw.value.values
+                        if isinstance(v, ast.Constant)
+                    }
+                # self.async_abort(reason="not_openwrt")
+                elif kw.arg == "reason" and isinstance(kw.value, ast.Constant):
+                    raised.add((section, "abort", kw.value.value))
+    return raised
+
+
+@pytest.mark.parametrize("path", TRANSLATION_FILES, ids=lambda p: p.name)
+def test_every_raised_reason_is_translated(path: Path) -> None:
+    """Every error and abort reason the flows raise has a translation."""
+    raised = _raised()
+    assert {
+        ("config", "error", "empty_broker"),
+        ("config", "error", "provision_failed"),
+        ("config", "abort", "not_openwrt"),
+        ("options", "error", "mqtt_permission_missing"),
+    } <= raised
+    translations = json.loads(path.read_text(encoding="utf-8"))
+    missing = [
+        f"{section}.{kind}.{key}"
+        for section, kind, key in raised
+        if key not in translations.get(section, {}).get(kind, {})
+    ]
+    assert not missing, f"{path.name} lacks a translation for: {sorted(missing)}"

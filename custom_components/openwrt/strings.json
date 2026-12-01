@@ -273,7 +273,9 @@
       "permission_error": "Insufficient RPC permissions. Check your user ACLs in /etc/config/rpcd. Note: 'Restricted users' in LuCI often only have access to web-interface RPCs, but not the raw ubus objects required for this connection method.",
       "provision_failed": "Failed to automatically create the dedicated user. Please review the detailed error report below for troubleshooting steps.",
       "unknown": "An unexpected error occurred.",
-      "mqtt_permission_missing": "The configured OpenWrt user lacks the necessary permissions to deploy the MQTT presence detection scripts (requires file.exec/sys.exec rights)."
+      "mqtt_permission_missing": "The configured OpenWrt user lacks the necessary permissions to deploy the MQTT presence detection scripts (requires file.exec/sys.exec rights).",
+      "empty_broker": "Enter the address of the MQTT broker.",
+      "invalid_port": "Enter a port from 1 to 65535."
     },
     "abort": {
       "already_configured": "This router is already configured.",
@@ -464,6 +466,9 @@
           "manual_tracked_devices": "MAC addresses of devices that aren't connected right now. They get a tracker right away, which shows them away until they connect."
         }
       }
+    },
+    "error": {
+      "mqtt_permission_missing": "The configured OpenWrt user lacks the necessary permissions to deploy the MQTT presence detection scripts (requires file.exec/sys.exec rights)."
     },
     "progress": {
       "options_do_deploy_mqtt_presence": "Deploying the presence detection scripts to your router. This may take a moment.",

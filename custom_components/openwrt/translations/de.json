@@ -273,7 +273,9 @@
       "permission_error": "Unzureichende RPC-Berechtigungen. Prüfe deine Benutzer-ACLs in /etc/config/rpcd. Hinweis: 'Eingeschränkte Benutzer' in LuCI haben oft nur Zugriff auf Web-Interface RPCs, aber nicht auf die rohen Ubus-Objekte, die für diese Methode nötig sind.",
       "provision_failed": "Automatisches Erstellen des Benutzers fehlgeschlagen. Der ausführliche Fehlerbericht unten hilft bei der Fehlersuche.",
       "unknown": "Ein unerwarteter Fehler ist aufgetreten.",
-      "mqtt_permission_missing": "Dem konfigurierten OpenWrt-Benutzer fehlen die erforderlichen Berechtigungen zum Bereitstellen der MQTT-Präsenzerkennungsskripte (erfordert file.exec/sys.exec-Rechte)."
+      "mqtt_permission_missing": "Dem konfigurierten OpenWrt-Benutzer fehlen die erforderlichen Berechtigungen zum Bereitstellen der MQTT-Präsenzerkennungsskripte (erfordert file.exec/sys.exec-Rechte).",
+      "empty_broker": "Gib die Adresse des MQTT-Brokers ein.",
+      "invalid_port": "Gib einen Port von 1 bis 65535 ein."
     },
     "abort": {
       "already_configured": "Dieser Router ist bereits konfiguriert.",
@@ -464,6 +466,9 @@
           "manual_tracked_devices": "MAC-Adressen von Geräten, die gerade nicht verbunden sind. Sie bekommen sofort einen Tracker, der sie als abwesend zeigt, bis sie sich verbinden."
         }
       }
+    },
+    "error": {
+      "mqtt_permission_missing": "Dem konfigurierten OpenWrt-Benutzer fehlen die erforderlichen Berechtigungen zum Bereitstellen der MQTT-Präsenzerkennungsskripte (erfordert file.exec/sys.exec-Rechte)."
     },
     "progress": {
       "options_do_deploy_mqtt_presence": "Die Skripte zur Präsenzerkennung werden auf den Router übertragen. Das kann einen Moment dauern.",
