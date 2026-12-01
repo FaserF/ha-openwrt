@@ -201,6 +201,8 @@ class OpenWrtConfigFlow(
 
         if getattr(self, "context", {}).get("source") == "reconfigure":
             entry = self._get_reconfigure_entry()
+            if should_remove_mqtt_presence(entry.options, options):
+                await self._async_remove_mqtt_presence()
             self.hass.config_entries.async_update_entry(
                 entry, title=title, data=data, options=options
             )

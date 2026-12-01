@@ -147,6 +147,7 @@ class FeaturesFlowMixin:
             if user_input.get(CONF_TRACK_DEVICES):
                 return await self.async_step_selective_tracking()
             # MQTT presence only feeds device trackers, so it has nothing to do.
+            self._data[CONF_MQTT_PRESENCE] = False
             return await self._create_entry()
 
         if getattr(self, "_packages", None) is None:
@@ -333,7 +334,10 @@ class FeaturesFlowMixin:
         errors: dict[str, str] = {}
         defaults = await async_get_broker_defaults(self.hass, self._data[CONF_HOST])
         if user_input is not None:
-            if not user_input.get(CONF_MQTT_PRESENCE):
+            # Saved right away: an earlier "on" (from a failed deploy, or the
+            # entry being reconfigured) must not outlive this answer.
+            self._data[CONF_MQTT_PRESENCE] = bool(user_input.get(CONF_MQTT_PRESENCE))
+            if not self._data[CONF_MQTT_PRESENCE]:
                 return await self._create_entry()
 
             # Inline validation
@@ -362,7 +366,11 @@ class FeaturesFlowMixin:
 
         return self.async_show_form(
             step_id="mqtt_presence",
-            data_schema=mqtt_presence_schema(self._data, defaults, enabled=False),
+            data_schema=mqtt_presence_schema(
+                self._data,
+                defaults,
+                enabled=self._data.get(CONF_MQTT_PRESENCE, False),
+            ),
             errors=errors,
         )
 
@@ -389,9 +397,33 @@ class FeaturesFlowMixin:
             ),
         )
 
+    def _reconfigured_entry_has_mqtt_presence(self) -> bool:
+        """Whether the entry being reconfigured already runs MQTT presence."""
+        if getattr(self, "context", {}).get("source") != "reconfigure":
+            return False
+        return bool(
+            self._get_reconfigure_entry().options.get(CONF_MQTT_PRESENCE, False)
+        )
+
+    async def _async_remove_mqtt_presence(self) -> None:
+        """Remove MQTT presence from the router, logging a failure."""
+        from ..helpers.mqtt_presence import async_remove_mqtt_presence
+
+        client = create_client(self.hass, self._data)
+        try:
+            await client.connect()
+            await async_remove_mqtt_presence(client)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Could not remove MQTT presence from the router: %s", err)
+        finally:
+            await client.disconnect()
+
     async def async_step_do_deploy_mqtt_presence(self) -> ConfigFlowResult:
         """Perform the actual deployment."""
-        from ..helpers.mqtt_presence import async_deploy_mqtt_presence
+        from ..helpers.mqtt_presence import (
+            async_deploy_mqtt_presence,
+            async_remove_mqtt_presence,
+        )
 
         managed = self._data.get(CONF_MQTT_MANAGED, False)
         client = create_client(self.hass, self._data)
@@ -415,6 +447,11 @@ class FeaturesFlowMixin:
             )
             if success:
                 return await self._create_entry()
+            # Leave nothing behind in case the user gives up or turns it off; a
+            # retry deploys everything again. A reconfigured entry keeps its
+            # deployment, which may still work.
+            if not self._reconfigured_entry_has_mqtt_presence():
+                await async_remove_mqtt_presence(client)
         except Exception as err:
             _LOGGER.exception("Deployment failed")
             error = str(err)

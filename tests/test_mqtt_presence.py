@@ -994,3 +994,156 @@ async def test_presence_templates_hostapd_variants_and_mlo(tmp_path) -> None:
     assert "-t presence/02_aa_bb_cc_dd_ee " in log_text
     assert "-t presence/02_11_22_33_44_55 " not in log_text
     assert "-t presence/aa_bb_cc_dd_ee_01 " in log_text
+
+
+async def test_setup_flow_saves_last_mqtt_presence_choice(hass: HomeAssistant) -> None:
+    """Going back from a failed deploy and unticking saves MQTT presence as off.
+
+    The failed deploy's scripts are removed from the router too.
+    """
+    from custom_components.openwrt.api.base import OpenWrtPermissions
+    from custom_components.openwrt.config_flow import OpenWrtConfigFlow
+
+    flow = OpenWrtConfigFlow()
+    flow.hass = hass
+    flow.context = {"source": "user"}
+    flow._data = {CONF_HOST: "192.0.2.1"}
+    flow._permissions = OpenWrtPermissions(write_mqtt=True)
+    client = AsyncMock()
+    on = {
+        CONF_MQTT_PRESENCE: True,
+        CONF_MQTT_BROKER: "192.0.2.10",
+        CONF_MQTT_PORT: 1883,
+        CONF_MQTT_USERNAME: "",
+        CONF_MQTT_PASSWORD: "",
+    }
+
+    with (
+        patch(
+            "custom_components.openwrt.helpers.mqtt_presence.async_deploy_mqtt_presence",
+            return_value=(False, "FAIL: broker unreachable"),
+        ),
+        patch(
+            "custom_components.openwrt.helpers.mqtt_presence.async_remove_mqtt_presence",
+            return_value=(True, None),
+        ) as remove,
+        patch(
+            "custom_components.openwrt.config_flow.create_client", return_value=client
+        ),
+        patch.object(flow, "async_create_entry", return_value={}) as create_entry,
+    ):
+        await flow.async_step_mqtt_presence(on)
+        result = await flow.async_step_mqtt_zone({CONF_MQTT_ZONE: "zone.home"})
+        assert result["step_id"] == "deploy_failed"
+        result = await flow.async_step_deploy_failed({"action": "back"})
+        assert result["step_id"] == "mqtt_presence"
+        await flow.async_step_mqtt_presence({**on, CONF_MQTT_PRESENCE: False})
+
+    assert create_entry.call_args.kwargs["options"][CONF_MQTT_PRESENCE] is False
+    remove.assert_awaited_once_with(client)
+
+
+async def test_reconfigure_turning_mqtt_presence_off_removes_it(
+    hass: HomeAssistant,
+) -> None:
+    """Reconfigure shows MQTT presence as it is, and unticking it removes it."""
+    from custom_components.openwrt.config_flow import OpenWrtConfigFlow
+
+    entry = MagicMock()
+    entry.entry_id = "test_entry"
+    entry.data = {CONF_HOST: "192.0.2.1", CONF_USERNAME: "root"}
+    entry.options = {CONF_MQTT_PRESENCE: True, CONF_MQTT_BROKER: "192.0.2.10"}
+    flow = OpenWrtConfigFlow()
+    flow.hass = hass
+    flow.context = {"source": "reconfigure"}
+    flow._data = {**entry.data, **entry.options}
+    client = AsyncMock()
+
+    form = await flow.async_step_mqtt_presence()
+    toggle = next(k for k in form["data_schema"].schema if k == CONF_MQTT_PRESENCE)
+    assert toggle.default() is True
+
+    with (
+        patch(
+            "custom_components.openwrt.helpers.mqtt_presence.async_remove_mqtt_presence",
+            return_value=(True, None),
+        ) as remove,
+        patch(
+            "custom_components.openwrt.config_flow.create_client", return_value=client
+        ),
+        patch.object(flow, "_get_reconfigure_entry", create=True, return_value=entry),
+        patch.object(hass.config_entries, "async_update_entry") as update_entry,
+        patch.object(hass.config_entries, "async_reload", AsyncMock()),
+    ):
+        await flow.async_step_mqtt_presence({CONF_MQTT_PRESENCE: False})
+
+    assert update_entry.call_args.kwargs["options"][CONF_MQTT_PRESENCE] is False
+    remove.assert_awaited_once_with(client)
+
+
+async def test_reconfigure_turning_tracking_off_removes_mqtt_presence(
+    hass: HomeAssistant,
+) -> None:
+    """Unticking Device Tracking in reconfigure turns MQTT presence off with it."""
+    from custom_components.openwrt.config_flow import OpenWrtConfigFlow
+    from custom_components.openwrt.const import CONF_TRACK_DEVICES
+
+    entry = MagicMock()
+    entry.data = {CONF_HOST: "192.0.2.1", CONF_USERNAME: "root"}
+    entry.options = {CONF_TRACK_DEVICES: True, CONF_MQTT_PRESENCE: True}
+    flow = OpenWrtConfigFlow()
+    flow.hass = hass
+    flow.context = {"source": "reconfigure"}
+    flow._data = {**entry.data, **entry.options}
+    flow._packages = MagicMock()
+    client = AsyncMock()
+
+    with (
+        patch(
+            "custom_components.openwrt.helpers.mqtt_presence.async_remove_mqtt_presence",
+            return_value=(True, None),
+        ) as remove,
+        patch(
+            "custom_components.openwrt.config_flow.create_client", return_value=client
+        ),
+        patch.object(flow, "_get_reconfigure_entry", create=True, return_value=entry),
+        patch.object(hass.config_entries, "async_update_entry") as update_entry,
+        patch.object(hass.config_entries, "async_reload", AsyncMock()),
+    ):
+        await flow.async_step_packages({CONF_TRACK_DEVICES: False})
+
+    assert update_entry.call_args.kwargs["options"][CONF_MQTT_PRESENCE] is False
+    remove.assert_awaited_once_with(client)
+
+
+async def test_reconfigure_failed_redeploy_keeps_running_presence(
+    hass: HomeAssistant,
+) -> None:
+    """A failed redeploy leaves a reconfigured entry's deployment alone."""
+    from custom_components.openwrt.config_flow import OpenWrtConfigFlow
+
+    entry = MagicMock()
+    entry.options = {CONF_MQTT_PRESENCE: True}
+    flow = OpenWrtConfigFlow()
+    flow.hass = hass
+    flow.context = {"source": "reconfigure"}
+    flow._data = {CONF_HOST: "192.0.2.1", CONF_MQTT_PRESENCE: True}
+
+    with (
+        patch(
+            "custom_components.openwrt.helpers.mqtt_presence.async_deploy_mqtt_presence",
+            return_value=(False, "FAIL: apk update"),
+        ),
+        patch(
+            "custom_components.openwrt.helpers.mqtt_presence.async_remove_mqtt_presence",
+        ) as remove,
+        patch(
+            "custom_components.openwrt.config_flow.create_client",
+            return_value=AsyncMock(),
+        ),
+        patch.object(flow, "_get_reconfigure_entry", create=True, return_value=entry),
+    ):
+        result = await flow.async_step_do_deploy_mqtt_presence()
+
+    assert result["step_id"] == "deploy_failed"
+    remove.assert_not_called()
