@@ -357,6 +357,9 @@ class SshSystemMixin(SshSystemDiagnosticsMixin):
                 )
                 if hwmon_temp and hwmon_temp.strip().isdigit():
                     val = int(hwmon_temp.strip()) / 1000.0
+                    # Some Wi-Fi chips without a sensor always read 0
+                    if not 0 < val < 150:
+                        return
                     resources.temperature = val
                     resources.temperatures["hwmon0"] = val
         except Exception:

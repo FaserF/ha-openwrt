@@ -1,8 +1,9 @@
 """Test the OpenWrt sensor platform."""
 
 from datetime import UTC, datetime, timedelta
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
 from homeassistant.components.sensor import SensorDeviceClass
 
 from custom_components.openwrt.api.base import (
@@ -673,41 +674,54 @@ def test_temperature_sensor_waits_for_a_reading() -> None:
     assert "temperature" not in _keys()
 
 
-async def test_temperature_sensor_cleanup_without_a_reading() -> None:
+@pytest.mark.parametrize(("temperature", "removed"), [(None, True), (61.4, False)])
+async def test_temperature_sensor_cleanup_without_a_reading(
+    temperature: float | None, removed: bool
+) -> None:
     """Test that an existing temperature sensor is removed when none is read."""
     from custom_components.openwrt.sensor import async_setup_entry
 
-    for temperature, removed in ((None, True), (61.4, False)):
-        hass = MagicMock()
-        entry = MagicMock()
-        entry.entry_id = "test_entry"
-        entry.data = {}
-        entry.options = {}
-        coordinator = MagicMock()
-        coordinator.data = OpenWrtData(
-            system_resources=SystemResources(temperature=temperature)
-        )
-        hass.data = {"openwrt": {entry.entry_id: {"coordinator": coordinator}}}
-        jobs: list = []
-        hass.add_job = jobs.append
-        ent_reg = MagicMock()
-        temp = MagicMock(
-            domain="sensor",
-            entity_id="sensor.router_temperature",
-            unique_id="test_entry_temperature",
-        )
+    hass = MagicMock()
+    entry = MagicMock()
+    entry.entry_id = "test_entry"
+    entry.data = {}
+    entry.options = {}
+    coordinator = MagicMock()
+    coordinator.data = OpenWrtData(
+        system_resources=SystemResources(temperature=temperature)
+    )
+    hass.data = {"openwrt": {entry.entry_id: {"coordinator": coordinator}}}
+    jobs: list = []
+    hass.add_job = jobs.append
+    ent_reg = MagicMock()
+    temp = MagicMock(
+        domain="sensor",
+        entity_id="sensor.router_temperature",
+        unique_id="test_entry_temperature",
+    )
 
-        with (
-            patch(
-                "custom_components.openwrt.sensor.er.async_get", return_value=ent_reg
-            ),
-            patch(
-                "custom_components.openwrt.sensor.er.async_entries_for_config_entry",
-                return_value=[temp],
-            ),
-        ):
-            await async_setup_entry(hass, entry, MagicMock())
-            for job in jobs:
-                job()
+    with (
+        patch("custom_components.openwrt.sensor.er.async_get", return_value=ent_reg),
+        patch(
+            "custom_components.openwrt.sensor.er.async_entries_for_config_entry",
+            return_value=[temp],
+        ),
+    ):
+        await async_setup_entry(hass, entry, MagicMock())
+        for job in jobs:
+            job()
 
-        assert ent_reg.async_remove.called is removed
+    assert ent_reg.async_remove.called is removed
+
+
+async def test_ssh_ignores_a_zero_hwmon_reading() -> None:
+    """Test that SSH skips a hwmon chip that always reads 0."""
+    from custom_components.openwrt.api.ssh import SshClient
+
+    client = SshClient(MagicMock(), MagicMock(), "192.0.2.1", "user", "pass")
+    for raw, expected in (("0", None), ("48500", 48.5)):
+        client._exec = AsyncMock(side_effect=["", raw])
+        resources = SystemResources()
+        await client._fetch_dynamic_thermals_ssh(resources)
+        assert resources.temperature == expected
+        assert bool(resources.temperatures) is (expected is not None)
