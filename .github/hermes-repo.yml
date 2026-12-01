@@ -28,4 +28,4 @@ permissions:
     - resolve
     - autofix
     - pause
-  min_ha_version: "2026.12.0"
+  min_ha_version: "2026.11.0"
