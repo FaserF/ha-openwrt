@@ -201,7 +201,11 @@
       },
       "deploy_failed": {
         "title": "Deployment Failed",
-        "description": "The deployment of the MQTT presence scripts failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection and free space."
+        "description": "The deployment of the MQTT presence scripts failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection and free space.",
+        "menu_options": {
+          "do_deploy_mqtt_presence": "Retry",
+          "mqtt_presence": "Back to MQTT presence settings"
+        }
       }
     },
     "error": {
@@ -318,11 +322,19 @@
       },
       "options_deploy_failed": {
         "title": "Deployment Failed",
-        "description": "The deployment of the MQTT presence scripts failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection and free space."
+        "description": "The deployment of the MQTT presence scripts failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection and free space.",
+        "menu_options": {
+          "options_do_deploy_mqtt_presence": "Retry",
+          "options_mqtt_presence": "Back to MQTT presence settings"
+        }
       },
       "options_remove_failed": {
         "title": "Removal Failed",
-        "description": "The removal of the MQTT presence scripts from the router failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection."
+        "description": "The removal of the MQTT presence scripts from the router failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection.",
+        "menu_options": {
+          "options_do_remove_mqtt_presence": "Retry",
+          "init": "Back to the options"
+        }
       },
       "options_redeploy_user": {
         "title": "Redeploy Home Assistant User",
@@ -335,8 +347,9 @@
       "options_redeploy_user_failed": {
         "title": "Redeployment Failed",
         "description": "The redeployment of the Home Assistant user failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check the credentials and ensure the router is reachable.",
-        "data": {
-          "action": "Next Step"
+        "menu_options": {
+          "options_redeploy_user": "Retry",
+          "init": "Back to the options"
         }
       },
       "options_select_devices": {

@@ -432,7 +432,9 @@ class FeaturesFlowMixin:
         if not success:
             _LOGGER.warning("Could not remove MQTT presence from the router: %s", error)
 
-    async def async_step_do_deploy_mqtt_presence(self) -> ConfigFlowResult:
+    async def async_step_do_deploy_mqtt_presence(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Perform the actual deployment."""
         from ..helpers.mqtt_presence import (
             async_deploy_mqtt_presence,
@@ -475,26 +477,14 @@ class FeaturesFlowMixin:
         # A retry creates the login again, so release it in case the user gives up.
         if managed:
             await async_release_broker_user(self.hass, self._data[CONF_MQTT_USERNAME])
-        return self.async_show_form(
-            step_id="deploy_failed",
-            description_placeholders={"error": error or "Unknown error"},
-        )
+        return await self.async_step_deploy_failed(error=error)
 
     async def async_step_deploy_failed(
-        self, user_input: dict[str, Any] | None = None
+        self, user_input: dict[str, Any] | None = None, error: str | None = None
     ) -> ConfigFlowResult:
-        """Handle deployment failure."""
-        if user_input is not None:
-            # Re-try the deployment or go back to settings
-            if user_input.get("action") == "retry":
-                return await self.async_step_do_deploy_mqtt_presence()
-            return await self.async_step_mqtt_presence()
-
-        return self.async_show_form(
+        """Show why the deployment failed, with Retry and Back."""
+        return self.async_show_menu(
             step_id="deploy_failed",
-            data_schema=vol.Schema(
-                {
-                    vol.Required("action", default="retry"): vol.In(["retry", "back"]),
-                }
-            ),
+            menu_options=["do_deploy_mqtt_presence", "mqtt_presence"],
+            description_placeholders={"error": error or "Unknown error"},
         )

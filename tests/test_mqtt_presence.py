@@ -1035,7 +1035,7 @@ async def test_setup_flow_saves_last_mqtt_presence_choice(hass: HomeAssistant) -
         await flow.async_step_mqtt_presence(on)
         result = await flow.async_step_mqtt_zone({CONF_MQTT_ZONE: "zone.home"})
         assert result["step_id"] == "deploy_failed"
-        result = await flow.async_step_deploy_failed({"action": "back"})
+        result = await flow.async_step_mqtt_presence()
         assert result["step_id"] == "mqtt_presence"
         await flow.async_step_mqtt_presence({**on, CONF_MQTT_PRESENCE: False})
 
@@ -1173,3 +1173,81 @@ async def test_reconfigure_keeping_mqtt_presence_leaves_the_router_alone(
 
     assert update_entry.call_args.kwargs["options"][CONF_MQTT_PRESENCE] is True
     remove.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("options_flow", "step", "failed", "retry", "back"),
+    [
+        (
+            False,
+            "do_deploy_mqtt_presence",
+            "deploy_failed",
+            "do_deploy_mqtt_presence",
+            "mqtt_presence",
+        ),
+        (
+            True,
+            "options_do_deploy_mqtt_presence",
+            "options_deploy_failed",
+            "options_do_deploy_mqtt_presence",
+            "options_mqtt_presence",
+        ),
+        (
+            True,
+            "options_do_remove_mqtt_presence",
+            "options_remove_failed",
+            "options_do_remove_mqtt_presence",
+            "init",
+        ),
+        (
+            True,
+            "options_do_redeploy_user",
+            "options_redeploy_user_failed",
+            "options_redeploy_user",
+            "init",
+        ),
+    ],
+)
+async def test_failed_router_change_offers_retry_and_back(
+    hass: HomeAssistant, options_flow, step, failed, retry, back
+) -> None:
+    """A failed router change shows the error with a Retry and a Back choice."""
+    from custom_components.openwrt.config_flow import (
+        OpenWrtConfigFlow,
+        OpenWrtOptionsFlow,
+    )
+
+    if options_flow:
+        entry = MagicMock(
+            entry_id="e",
+            title="router",
+            data={CONF_HOST: "192.0.2.1", CONF_USERNAME: "ha", CONF_PASSWORD: "pw"},
+            options={},
+        )
+        flow = OpenWrtOptionsFlow(entry)
+        flow._root_credentials = {CONF_USERNAME: "root", CONF_PASSWORD: "pw"}
+    else:
+        flow = OpenWrtConfigFlow()
+        flow.context = {"source": "user"}
+        flow._data = {CONF_HOST: "192.0.2.1"}
+    flow.hass = hass
+
+    client = AsyncMock()
+    client.provision_user.return_value = (False, "boom")
+    helpers = "custom_components.openwrt.helpers.mqtt_presence"
+    with (
+        patch(f"{helpers}.async_deploy_mqtt_presence", return_value=(False, "boom")),
+        patch(f"{helpers}.async_remove_mqtt_presence", return_value=(False, "boom")),
+        patch(
+            "custom_components.openwrt.config_flow.create_client", return_value=client
+        ),
+    ):
+        result = await getattr(flow, f"async_step_{step}")()
+
+    assert result["type"] == "MENU"
+    assert result["step_id"] == failed
+    assert result["menu_options"] == [retry, back]
+    assert result["description_placeholders"] == {"error": "boom"}
+    # Home Assistant needs a step for the menu itself and for each choice.
+    for step_id in (failed, *result["menu_options"]):
+        assert callable(getattr(flow, f"async_step_{step_id}"))

@@ -213,6 +213,14 @@ class MockConfigFlow:
             "description_placeholders": kwargs.get("description_placeholders"),
         }
 
+    def async_show_menu(self, *args, **kwargs):
+        return {
+            "type": "MENU",
+            "step_id": kwargs.get("step_id"),
+            "menu_options": kwargs.get("menu_options"),
+            "description_placeholders": kwargs.get("description_placeholders"),
+        }
+
     def async_create_entry(self, *args, **kwargs):
         return {
             "type": "CREATE_ENTRY",

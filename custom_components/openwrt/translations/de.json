@@ -201,7 +201,11 @@
       },
       "deploy_failed": {
         "title": "Übertragung fehlgeschlagen",
-        "description": "Die Übertragung der MQTT-Präsenz-Skripte ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung und den freien Speicherplatz deines Routers."
+        "description": "Die Übertragung der MQTT-Präsenz-Skripte ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung und den freien Speicherplatz deines Routers.",
+        "menu_options": {
+          "do_deploy_mqtt_presence": "Erneut versuchen",
+          "mqtt_presence": "Zurück zu den MQTT-Präsenz-Einstellungen"
+        }
       }
     },
     "error": {
@@ -318,11 +322,19 @@
       },
       "options_deploy_failed": {
         "title": "Übertragung fehlgeschlagen",
-        "description": "Die Übertragung der MQTT-Präsenz-Skripte ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung und den freien Speicherplatz deines Routers."
+        "description": "Die Übertragung der MQTT-Präsenz-Skripte ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung und den freien Speicherplatz deines Routers.",
+        "menu_options": {
+          "options_do_deploy_mqtt_presence": "Erneut versuchen",
+          "options_mqtt_presence": "Zurück zu den MQTT-Präsenz-Einstellungen"
+        }
       },
       "options_remove_failed": {
         "title": "Entfernung fehlgeschlagen",
-        "description": "Das Entfernen der MQTT-Präsenz-Skripte vom Router ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung deines Routers."
+        "description": "Das Entfernen der MQTT-Präsenz-Skripte vom Router ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung deines Routers.",
+        "menu_options": {
+          "options_do_remove_mqtt_presence": "Erneut versuchen",
+          "init": "Zurück zu den Optionen"
+        }
       },
       "options_redeploy_user": {
         "title": "Home Assistant Benutzer neu übertragen",
@@ -335,8 +347,9 @@
       "options_redeploy_user_failed": {
         "title": "Neuübertragung fehlgeschlagen",
         "description": "Die Neuübertragung des Home Assistant Benutzers ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Zugangsdaten und stelle sicher, dass der Router erreichbar ist.",
-        "data": {
-          "action": "Nächster Schritt"
+        "menu_options": {
+          "options_redeploy_user": "Erneut versuchen",
+          "init": "Zurück zu den Optionen"
         }
       },
       "options_select_devices": {

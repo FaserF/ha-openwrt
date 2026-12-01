@@ -492,7 +492,7 @@ async def test_options_disable_after_failed_deploy_keeps_saved_login(hass) -> No
         )
         result = await flow.async_step_options_do_deploy_mqtt_presence()
         assert result["step_id"] == "options_deploy_failed"
-        result = await flow.async_step_options_deploy_failed({"action": "back"})
+        result = await flow.async_step_options_mqtt_presence()
         assert result["step_id"] == "options_mqtt_presence"
         with patch.object(flow, "async_step_options_permissions", AsyncMock()):
             await flow.async_step_options_mqtt_presence(
