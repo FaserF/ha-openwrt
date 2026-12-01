@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant
 
 from custom_components.openwrt.const import (
     CONF_MQTT_BROKER,
+    CONF_MQTT_MANAGED,
     CONF_MQTT_PASSWORD,
     CONF_MQTT_PORT,
     CONF_MQTT_PRESENCE,
@@ -1246,6 +1247,9 @@ async def test_reconfigure_back_to_saved_values_after_a_failed_deploy_redeploys(
         CONF_MQTT_PRESENCE: True,
         CONF_MQTT_BROKER: "192.0.2.10",
         CONF_MQTT_PORT: 1883,
+        CONF_MQTT_USERNAME: "router",
+        CONF_MQTT_PASSWORD: "stored-mqtt-password",
+        CONF_MQTT_MANAGED: False,
         CONF_MQTT_ZONE: "zone.home",
     }
     entry = MagicMock(options=saved)
@@ -1275,8 +1279,11 @@ async def test_reconfigure_back_to_saved_values_after_a_failed_deploy_redeploys(
                 CONF_MQTT_PRESENCE: True,
                 CONF_MQTT_BROKER: "192.0.2.10",
                 CONF_MQTT_PORT: 1883,
+                CONF_MQTT_USERNAME: "router",
+                CONF_MQTT_PASSWORD: PASSWORD_UNCHANGED,
             }
         )
+        assert flow._data == {CONF_HOST: "192.0.2.1", **saved}
         assert await flow.async_step_mqtt_zone({CONF_MQTT_ZONE: "zone.home"}) == "saved"
 
     assert [call.args[2]["broker"] for call in deploy.call_args_list] == [
