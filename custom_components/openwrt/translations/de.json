@@ -277,6 +277,7 @@
     },
     "abort": {
       "already_configured": "Dieser Router ist bereits konfiguriert.",
+      "already_in_progress": "Ein Einrichtungs-Vorgang für diesen Router läuft bereits.",
       "reauth_successful": "Die erneute Authentifizierung war erfolgreich.",
       "reconfigure_successful": "Die Neukonfiguration war erfolgreich.",
       "unique_id_mismatch": "Der Router unter dieser Adresse ist nicht der, mit dem dieser Eintrag eingerichtet wurde. Wenn der Router eine neue Adresse hat, ändere sie über **Neu konfigurieren**.",

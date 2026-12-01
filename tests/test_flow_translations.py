@@ -460,9 +460,15 @@ def test_same_placeholders_as_strings(path: Path) -> None:
     assert not wrong, f"{path.name} has other placeholders in: {wrong}"
 
 
-# Abort reasons Home Assistant raises itself, inside the helper that names them
+# Abort reasons Home Assistant raises itself, inside the helper that names them.
+# Since 2026.10 it translates all but already_configured itself, but older
+# versions show the key raw without these strings.
+# TODO: drop already_in_progress, reauth_successful and reconfigure_successful
+# once the minimum Home Assistant is 2026.10
+# (https://github.com/home-assistant/core/pull/181147).
 HA_REASONS = {
     "already_configured": "_abort_if_unique_id_configured",
+    "already_in_progress": "async_set_unique_id",
     "reauth_successful": "async_update_reload_and_abort",
     "reconfigure_successful": "async_update_reload_and_abort",
 }
@@ -472,7 +478,7 @@ HA_REASONS = {
 def test_no_unused_error_or_abort(path: Path) -> None:
     """Every error and abort reason is one the integration can raise."""
     names = set()
-    for source in INTEGRATION_DIR.rglob("*.py"):
+    for source in FLOW_FILES:
         for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
                 names.add(node.value)
