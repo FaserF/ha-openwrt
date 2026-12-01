@@ -44,6 +44,7 @@ from .const import (
     CONNECTION_TYPE_LUCI_RPC,
     CONNECTION_TYPE_SSH,
     CONNECTION_TYPE_UBUS,
+    DEFAULT_TRACK_DEVICES,
     DOMAIN,
 )
 from .coordinator import create_client
@@ -195,12 +196,22 @@ class OpenWrtConfigFlow(
         if CONF_TARGET_OVERRIDE in data:
             options[CONF_TARGET_OVERRIDE] = data.pop(CONF_TARGET_OVERRIDE)
 
+        # MQTT presence only feeds device trackers.
+        if not options.get(CONF_TRACK_DEVICES, DEFAULT_TRACK_DEVICES):
+            options[CONF_MQTT_PRESENCE] = False
+
         title = hostname if hostname else host
 
         if getattr(self, "context", {}).get("source") == "reconfigure":
             entry = self._get_reconfigure_entry()
-            if should_remove_mqtt_presence(entry.options, options):
-                await self._async_remove_mqtt_presence()
+            # Save nothing while the router still runs it, so the user can retry.
+            if should_remove_mqtt_presence(entry.options, options) and (
+                error := await self._async_remove_mqtt_presence()
+            ):
+                return self.async_abort(
+                    reason="mqtt_remove_failed",
+                    description_placeholders={"error": error},
+                )
             self.hass.config_entries.async_update_entry(
                 entry, title=title, data=data, options=options
             )

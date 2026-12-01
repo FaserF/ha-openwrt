@@ -33,6 +33,7 @@ from ..const import (
     CONNECTION_TYPE_LUCI_RPC,
     CONNECTION_TYPE_SSH,
     CONNECTION_TYPE_UBUS,
+    DEFAULT_TRACK_DEVICES,
     DOMAIN,
 )
 from .helpers import (
@@ -137,8 +138,6 @@ class FeaturesFlowMixin:
             self._data.update(user_input)
             if user_input.get(CONF_TRACK_DEVICES):
                 return await self.async_step_selective_tracking()
-            # MQTT presence only feeds device trackers, so it has nothing to do.
-            self._data[CONF_MQTT_PRESENCE] = False
             return await self._create_entry()
 
         if getattr(self, "_packages", None) is None:
@@ -319,6 +318,11 @@ class FeaturesFlowMixin:
         user_input: dict[str, Any] | None = None,
     ) -> ConfigFlowResult:
         """Handle MQTT presence step."""
+        # MQTT presence only feeds device trackers, so it has nothing to do.
+        # Also reached without the packages step, when they can't be read.
+        if not self._data.get(CONF_TRACK_DEVICES, DEFAULT_TRACK_DEVICES):
+            return await self._create_entry()
+
         errors: dict[str, str] = {}
         if user_input is not None:
             # Saved right away: an earlier "on" (from a failed deploy, or the
@@ -407,8 +411,8 @@ class FeaturesFlowMixin:
             self._get_reconfigure_entry().options.get(CONF_MQTT_PRESENCE, False)
         )
 
-    async def _async_remove_mqtt_presence(self) -> None:
-        """Remove MQTT presence from the router, logging a failure."""
+    async def _async_remove_mqtt_presence(self) -> str | None:
+        """Remove MQTT presence from the router, returning the error if it fails."""
         from ..helpers.mqtt_presence import async_remove_mqtt_presence
 
         client = create_client(self.hass, self._data)
@@ -419,8 +423,7 @@ class FeaturesFlowMixin:
             success, error = False, str(err)
         finally:
             await client.disconnect()
-        if not success:
-            _LOGGER.warning("Could not remove MQTT presence from the router: %s", error)
+        return None if success else error or "Unknown error"
 
     async def async_step_do_deploy_mqtt_presence(self) -> ConfigFlowResult:
         """Perform the actual deployment."""

@@ -1169,3 +1169,106 @@ async def test_reconfigure_keeping_mqtt_presence_leaves_the_router_alone(
 
     assert update_entry.call_args.kwargs["options"][CONF_MQTT_PRESENCE] is True
     remove.assert_not_awaited()
+
+
+@pytest.mark.parametrize("source", ["user", "reconfigure"])
+async def test_mqtt_step_without_tracking_saves_presence_off(
+    hass: HomeAssistant, source: str
+) -> None:
+    """Without the packages step, Device Tracking off still turns presence off."""
+    from custom_components.openwrt.config_flow import OpenWrtConfigFlow
+    from custom_components.openwrt.const import CONF_TRACK_DEVICES
+
+    entry = MagicMock()
+    entry.data = {CONF_HOST: "192.0.2.1", CONF_USERNAME: "root"}
+    entry.options = {CONF_TRACK_DEVICES: False, CONF_MQTT_PRESENCE: True}
+    flow = OpenWrtConfigFlow()
+    flow.hass = hass
+    flow.context = {"source": source}
+    flow._data = {**entry.data, **entry.options}
+    flow._packages = None  # The router's packages couldn't be read.
+    client = AsyncMock()
+
+    with (
+        patch(
+            "custom_components.openwrt.helpers.mqtt_presence.async_remove_mqtt_presence",
+            return_value=(True, None),
+        ) as remove,
+        patch(
+            "custom_components.openwrt.config_flow.create_client", return_value=client
+        ),
+        patch.object(flow, "_get_reconfigure_entry", create=True, return_value=entry),
+        patch.object(flow, "async_create_entry") as create_entry,
+        patch.object(hass.config_entries, "async_update_entry") as update_entry,
+        patch.object(hass.config_entries, "async_reload", AsyncMock()),
+    ):
+        await flow.async_step_permissions({"acknowledge": True})
+
+    saved = update_entry if source == "reconfigure" else create_entry
+    assert saved.call_args.kwargs["options"][CONF_MQTT_PRESENCE] is False
+    assert remove.await_count == (source == "reconfigure")
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [{"return_value": (False, "rm failed")}, {"side_effect": OSError("refused")}],
+)
+async def test_reconfigure_saves_nothing_when_removal_fails(
+    hass: HomeAssistant, failure: dict
+) -> None:
+    """A presence the router still runs stays saved, so the user can retry."""
+    from custom_components.openwrt.config_flow import OpenWrtConfigFlow
+
+    entry = MagicMock()
+    entry.data = {CONF_HOST: "192.0.2.1", CONF_USERNAME: "root"}
+    entry.options = {CONF_MQTT_PRESENCE: True}
+    flow = OpenWrtConfigFlow()
+    flow.hass = hass
+    flow.context = {"source": "reconfigure"}
+    flow._data = {**entry.data, **entry.options}
+
+    with (
+        patch(
+            "custom_components.openwrt.helpers.mqtt_presence.async_remove_mqtt_presence",
+            **failure,
+        ),
+        patch(
+            "custom_components.openwrt.config_flow.create_client",
+            return_value=AsyncMock(),
+        ),
+        patch.object(flow, "_get_reconfigure_entry", create=True, return_value=entry),
+        patch.object(hass.config_entries, "async_update_entry") as update_entry,
+        patch.object(hass.config_entries, "async_reload", AsyncMock()),
+    ):
+        result = await flow.async_step_mqtt_presence({CONF_MQTT_PRESENCE: False})
+
+    assert result["reason"] == "mqtt_remove_failed"
+    update_entry.assert_not_called()
+
+
+async def test_options_without_packages_removes_presence_when_tracking_off(
+    hass: HomeAssistant, mock_config_entry
+) -> None:
+    """Saving options without the packages step still applies the tracking rule."""
+    from custom_components.openwrt.config_flow import OpenWrtOptionsFlow
+    from custom_components.openwrt.const import CONF_TRACK_DEVICES
+
+    mock_config_entry.options = {CONF_TRACK_DEVICES: False, CONF_MQTT_PRESENCE: True}
+    flow = OpenWrtOptionsFlow(mock_config_entry)
+    flow.hass = hass
+    flow._packages = None
+
+    with (
+        patch(
+            "custom_components.openwrt.helpers.mqtt_presence.async_remove_mqtt_presence",
+            AsyncMock(return_value=(True, None)),
+        ) as remove,
+        patch(
+            "custom_components.openwrt.config_flow.create_client",
+            return_value=AsyncMock(),
+        ),
+    ):
+        result = await flow.async_step_options_permissions({"acknowledge": True})
+
+    assert result["data"][CONF_MQTT_PRESENCE] is False
+    remove.assert_awaited_once()
