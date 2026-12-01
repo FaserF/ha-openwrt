@@ -1,13 +1,19 @@
 """Test the OpenWrt LuCI RPC API client."""
 
 import asyncio
+import logging
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import aiohttp
 import pytest
+from aiohttp.client_reqrep import RequestInfo
+from multidict import CIMultiDict, CIMultiDictProxy
+from yarl import URL
 
 from custom_components.openwrt.api.luci_rpc import (
     LuciRpcAuthError,
     LuciRpcClient,
+    LuciRpcError,
 )
 
 
@@ -617,3 +623,28 @@ async def test_luci_failed_relogin_lets_the_next_caller_try(
     assert isinstance(results[0], LuciRpcAuthError)
     assert results[1] == "ok"
     assert len(attempts) == 2
+
+
+@pytest.mark.asyncio
+async def test_luci_http_error_hides_session_token(
+    luci_client: LuciRpcClient, caplog: pytest.LogCaptureFixture
+):
+    """aiohttp puts the URL, and so the ?auth= token, in its error text."""
+
+    def _post(url, json=None, **_kwargs):
+        request_info = RequestInfo(URL(url), "POST", CIMultiDictProxy(CIMultiDict()))
+        raise aiohttp.ClientResponseError(request_info, (), status=500)
+
+    luci_client._auth_token = "secret-session-token"
+    luci_client.session.post = MagicMock(side_effect=_post)
+    luci_client.disconnect = AsyncMock()
+    caplog.set_level(logging.DEBUG, logger="custom_components.openwrt")
+
+    with pytest.raises(LuciRpcError) as exc_info:
+        await luci_client._rpc_call("sys", "hostname")
+
+    assert "500" in str(exc_info.value)
+    assert "retrying after session reset" in caplog.text
+    assert "secret-session-token" not in caplog.text
+    assert "secret-session-token" not in str(exc_info.value)
+    assert exc_info.value.__cause__ is None

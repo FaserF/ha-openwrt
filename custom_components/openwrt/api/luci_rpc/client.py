@@ -169,10 +169,12 @@ class LuciRpcClient(
             msg = f"SSL error connecting to LuCI on {self.host}: {err}"
             raise LuciRpcSslError(msg) from err
         except aiohttp.ClientError as err:
+            # aiohttp's error text includes the URL, which carries the session token.
+            detail = str(err).replace(token, "**REDACTED**") if token else str(err)
             if not reauthenticated:
                 _LOGGER.debug(
                     "LuCI RPC connection error (%s), retrying after session reset",
-                    err,
+                    detail,
                 )
                 await self.disconnect()
                 return await self._rpc_call(
@@ -182,8 +184,8 @@ class LuciRpcClient(
                     reauthenticated=True,
                 )
             self._connected = False
-            msg = f"Communication error: {err}"
-            raise LuciRpcError(msg) from err
+            msg = f"Communication error: {detail}"
+            raise LuciRpcError(msg) from None
 
         return data.get("result")
 
