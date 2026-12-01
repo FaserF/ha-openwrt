@@ -471,20 +471,7 @@ class ProvisioningFlowMixin:
         if user_input is not None:
             if self._data.get(CONF_USERNAME) == "root":
                 return await self.async_step_provision_user()
-            if self._permissions:
-                if self._data.get(CONF_CONNECTION_TYPE) == CONNECTION_TYPE_UBUS:
-                    return await self.async_step_permissions_ubus()
-                return await self.async_step_permissions()
-            if self._packages:
-                return await self.async_step_packages()
-            return self.async_create_entry(
-                title=str(
-                    self._device_info.get("hostname")
-                    or self._data.get(CONF_HOST)
-                    or "OpenWrt"
-                ),
-                data=self._data,
-            )
+            return await self.async_step_permissions()
 
         return self.async_show_form(
             step_id="repair_success",
