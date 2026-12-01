@@ -363,6 +363,7 @@ async def test_config_flow_creates_login_and_removes_it_on_failure(
             flow, flow.async_step_mqtt_zone({"mqtt_zone": "zone.home"})
         )
         assert result["step_id"] == "deploy_failed"
+        assert result["description_placeholders"] == {"error": "FAIL: broker"}
         ensure.assert_awaited_once()
         remove.assert_awaited_once_with(hass, username)
 

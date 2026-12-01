@@ -453,6 +453,33 @@ async def test_options_flow_combined_redeploy_user_and_mqtt(
         assert result["step_id"] == "options_mqtt_presence"
 
 
+async def test_options_flow_redeploy_user_failure(
+    hass, mock_config_entry, run_step
+) -> None:
+    """A failed user redeploy shows the error and offers the root login or the options."""
+    from custom_components.openwrt.config_flow import OpenWrtOptionsFlow
+
+    flow = OpenWrtOptionsFlow(mock_config_entry)
+    flow.hass = hass
+
+    with patch(
+        "custom_components.openwrt.config_flow.create_client",
+        return_value=AsyncMock(
+            provision_user=AsyncMock(return_value=(False, "Access denied"))
+        ),
+    ):
+        result = await run_step(
+            flow,
+            flow.async_step_options_redeploy_user(
+                {"username": "root", "password": "wrong"}
+            ),
+        )
+
+    assert result["step_id"] == "options_redeploy_user_failed"
+    assert result["menu_options"] == ["options_redeploy_user", "init"]
+    assert result["description_placeholders"] == {"error": "Access denied"}
+
+
 async def test_should_redeploy_mqtt_presence_helper() -> None:
     """Test the should_redeploy_mqtt_presence helper with various option changes."""
     from custom_components.openwrt.config_flow import should_redeploy_mqtt_presence
