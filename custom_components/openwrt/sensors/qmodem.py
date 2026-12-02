@@ -14,7 +14,7 @@ from homeassistant.const import (
     EntityCategory,
     UnitOfTemperature,
 )
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.device_registry import ChildDeviceInfo, DeviceInfo
 from homeassistant.helpers.typing import StateType
 
 from ..const import DOMAIN
@@ -41,16 +41,19 @@ class OpenWrtQModemSensorEntity(OpenWrtSensorEntity):
         super().__init__(coordinator, entry, description)
         self._attr_unique_id = f"{entry.entry_id}_{description.key}"
 
-        manufacturer = coordinator.data.qmodem_info.manufacturer or "Unknown"
-        revision = coordinator.data.qmodem_info.revision
-        model = f"QModem {revision}" if revision else "QModem Device"
-
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{entry.unique_id}_qmodem")},
-            name=f"QModem ({entry.title})",
-            manufacturer=manufacturer,
-            model=model,
-            via_device_id=_get_router_device_id(coordinator.hass, coordinator, entry),
+        parent_id = _get_router_device_id(coordinator.hass, coordinator, entry)
+        qmodem_identifiers = {(DOMAIN, f"{entry.unique_id}_qmodem")}
+        self._attr_device_info = (
+            ChildDeviceInfo(
+                identifiers=qmodem_identifiers,
+                name=f"QModem ({entry.title})",
+                parent_device_id=parent_id,
+            )
+            if parent_id is not None
+            else DeviceInfo(
+                identifiers=qmodem_identifiers,
+                name=f"QModem ({entry.title})",
+            )
         )
 
     @property
