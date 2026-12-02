@@ -17,13 +17,13 @@ jobs:
     steps:
       - name: Generate Bot Token
         id: app-token
-        uses: actions/create-github-app-token@v3.4.0
+        uses: actions/create-github-app-token@v3
         continue-on-error: true
         with:
           client-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
 
-      - uses: actions/labeler@v7.0.0
+      - uses: actions/labeler@v7
         if: github.event_name == 'pull_request_target'
         with:
           repo-token: "${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}"
@@ -32,7 +32,7 @@ jobs:
 
       - name: Label Issues
         if: github.event_name == 'issues'
-        uses: actions/github-script@v9.0.0
+        uses: actions/github-script@v9
         with:
           github-token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           script: |
