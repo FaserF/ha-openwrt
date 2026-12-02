@@ -1,12 +1,14 @@
 # OpenWrt (for Homeassistant)
 
+<!-- ha-marketplace:exclude-start -->
 [![GitHub Release](https://img.shields.io/github/release/FaserF/ha-openwrt.svg?style=flat-square)](https://github.com/FaserF/ha-openwrt/releases)
 [![Downloads (Current release)](https://img.shields.io/github/downloads/FaserF/ha-openwrt/latest/openwrt.zip?label=Downloads%20(Current%20release)&style=flat-square)](https://github.com/FaserF/ha-openwrt/releases)
 [![License](https://img.shields.io/github/license/FaserF/ha-openwrt.svg?style=flat-square)](LICENSE)
-[![Home Assistant Marketplace](https://img.shields.io/badge/HA-Marketplace-blue.svg?style=flat-square)](https://my.home-assistant.io/redirect/marketplace_repository/?repository=FaserF/ha-openwrt&category=integration)
+[![Home Assistant Marketplace (fka HACS)](https://img.shields.io/badge/HA-Marketplace-blue.svg?style=flat-square)](https://my.home-assistant.io/redirect/marketplace_repository/?repository=FaserF/ha-openwrt&category=integration)
 [![Documentation](https://img.shields.io/badge/docs-Material--MkDocs-blue.svg?style=flat-square)](https://faserf.github.io/ha-openwrt/)
 [![Add to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=openwrt)
 [![CI Orchestrator](https://github.com/FaserF/ha-openwrt/actions/workflows/ci-orchestrator.yml/badge.svg)](https://github.com/FaserF/ha-openwrt/actions/workflows/ci-orchestrator.yml)
+<!-- ha-marketplace:exclude-end -->
 
 A secure, production-ready Home Assistant integration for OpenWrt devices. Monitor system resources, track connected devices, manage WiFi radios, execute commands, and natively update firmware directly from Home Assistant.
 
@@ -126,18 +128,19 @@ Supports **OpenWrt 25.12** and newer (older versions are supported via `opkg` fa
 
 
 
+<!-- ha-marketplace:exclude-start -->
 ## ?? Installation
 
-### Home Assistant Marketplace (formerly HACS) (Recommended)
+### Home Assistant Marketplace (fka HACS) (Recommended)
 
-This integration is fully compatible with the official **Home Assistant Marketplace** (and classic HACS setups).
+This integration is fully compatible with the official **Home Assistant Marketplace (fka HACS)** (and classic Home Assistant Marketplace (fka HACS) setups).
 
 [![Open your Home Assistant instance and open the repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?repository=FaserF/ha-openwrt&category=integration)
 
 > [!NOTE]
 > This integration is available as a custom repository. The pull request for default inclusion is [pending / approved](https://github.com/hacs/default/pull/6270).
 
-1. Navigate to **Marketplace** (or **HACS** in older versions) in your Home Assistant sidebar.
+1. Navigate to **Marketplace** (or **Home Assistant Marketplace (fka HACS)** in older versions) in your Home Assistant sidebar.
 2. Open the overflow menu (three dots) in the top-right corner and select **Custom repositories**.
 3. Enter `FaserF/ha-openwrt` with the type / category **Integration** and click **Add**.
 4. Find and select **OpenWrt** in the list.
@@ -148,6 +151,7 @@ This integration is fully compatible with the official **Home Assistant Marketpl
 1. Download the latest release from the [Releases page](https://github.com/FaserF/ha-openwrt/releases).
 2. Extract the `custom_components/openwrt` folder into your Home Assistant's `custom_components` directory.
 3. Restart Home Assistant.
+<!-- ha-marketplace:exclude-end -->
 
 ## ?? Configuration
 
