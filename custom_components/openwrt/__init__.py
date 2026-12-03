@@ -20,10 +20,6 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import (
-    ConfigEntryAuthFailed,
-    ConfigEntryNotReady,
-)
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -297,56 +293,64 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up from a config entry."""
     await _async_repair_broker_user(hass, entry)
     client = create_client(hass, {**entry.data, **entry.options})
+    coordinator = OpenWrtDataCoordinator(hass, entry, client)
 
-    try:
+    # Clear any stale unit_of_measurement overrides from previous versions
+    _async_migrate_entity_units(hass, entry)
+
+    hass.data.setdefault(DOMAIN, {})
+    hass.data[DOMAIN][entry.entry_id] = {
+        DATA_COORDINATOR: coordinator,
+        DATA_CLIENT: client,
+    }
+
+    # Pre-import platforms in the background to avoid blocking the event loop
+    # during async_forward_entry_setups which calls sync import_module
+    async def _import_platform(platform: str) -> None:
+        try:
+            await hass.async_add_import_executor_job(
+                importlib.import_module,
+                f"custom_components.{DOMAIN}.{platform}",
+            )
+        except Exception:
+            _LOGGER.debug("Could not pre-import platform %s", platform)
+
+    await asyncio.gather(*(_import_platform(platform) for platform in PLATFORMS))
+
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    if not hass.services.has_service(DOMAIN, SERVICE_REBOOT):
+        register_services(hass)
+
+    async def _async_initial_sync() -> None:
         try:
             await client.connect()
         except AUTH_ERRORS as err:
-            msg = f"Authentication failed: {err}"
-            raise ConfigEntryAuthFailed(msg) from err
-        except (UbusError, LuciRpcError, SshError) as err:
-            msg = f"Cannot connect to {entry.data[CONF_HOST]}: {err}"
-            raise ConfigEntryNotReady(msg) from err
+            _LOGGER.error(
+                "Authentication failed for OpenWrt %s: %s",
+                entry.data[CONF_HOST],
+                err,
+            )
+            entry.async_start_reauth(hass)
+            return
+        except (UbusError, LuciRpcError, SshError, Exception) as err:
+            _LOGGER.warning(
+                "Initial connection to OpenWrt %s failed (%s); coordinator will retry",
+                entry.data[CONF_HOST],
+                err,
+            )
+            return
 
-        coordinator = OpenWrtDataCoordinator(hass, entry, client)
-
-        # Initialize coordinator data which also handles device registry updates
-        await coordinator.async_config_entry_first_refresh()
-
-        # Clear any stale unit_of_measurement overrides from previous versions
-        _async_migrate_entity_units(hass, entry)
-
-        # Clean up any entities or devices from disabled features
+        await coordinator.async_refresh()
         await _async_cleanup_disabled_features(hass, entry)
 
-        hass.data.setdefault(DOMAIN, {})
-        hass.data[DOMAIN][entry.entry_id] = {
-            DATA_COORDINATOR: coordinator,
-            DATA_CLIENT: client,
-        }
+    entry.async_create_background_task(
+        hass,
+        _async_initial_sync(),
+        f"{DOMAIN}_initial_sync_{entry.entry_id}",
+    )
 
-        # Pre-import platforms in the background to avoid blocking the event loop
-        # during async_forward_entry_setups which calls sync import_module
-        async def _import_platform(platform: str) -> None:
-            try:
-                await hass.async_add_import_executor_job(
-                    importlib.import_module,
-                    f"custom_components.{DOMAIN}.{platform}",
-                )
-            except Exception:
-                _LOGGER.debug("Could not pre-import platform %s", platform)
-
-        await asyncio.gather(*(_import_platform(platform) for platform in PLATFORMS))
-
-        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-
-        if not hass.services.has_service(DOMAIN, SERVICE_REBOOT):
-            register_services(hass)
-
-        return True
-    except Exception:
-        await client.disconnect()
-        raise
+    return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> bool:
