@@ -137,7 +137,7 @@ def test_txpower_number_uses_canonical_router_id_without_entry_unique_id() -> No
     assert entity._attr_device_info["identifiers"] == {
         ("openwrt", "canonical_router_radio_radio0")
     }
-    assert entity._attr_device_info["via_device_id"] == "canonical_router_id"
+    assert entity._attr_device_info["parent_device_id"] == "canonical_router_id"
 
 
 def test_txpower_number_max_value() -> None:

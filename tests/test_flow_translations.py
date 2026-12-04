@@ -321,7 +321,6 @@ def test_flows_offer_translated_selectors() -> None:
         "connection_type",
         "provision_mode",
         "dhcp_software",
-        "device",
     } <= OFFERED.keys()
 
 

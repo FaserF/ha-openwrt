@@ -457,7 +457,16 @@ class UbusSystemMixin(UbusSystemOpsMixin):
         try:
             pid_idx = header.index("PID")
             user_idx = header.index("USER")
-            vsz_idx = header.index("VSZ")
+            vsz_idx = next(
+                (
+                    i
+                    for col in ("VSZ", "RSS", "VSS")
+                    if col in header and (i := header.index(col)) >= 0
+                ),
+                None,
+            )
+            if vsz_idx is None:
+                return
             cpu_idx = header.index("%CPU")
             cmd_idx = header.index("COMMAND")
         except ValueError:

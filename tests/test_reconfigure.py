@@ -201,13 +201,13 @@ async def test_new_entry_sensor_toggle_is_read(hass, key) -> None:
 
 
 def form_defaults(result: dict) -> dict:
-    """What the frontend submits when the user changes nothing."""
+    """What the frontend pre-fills: each field's default or suggested value."""
     values = {}
     for key in result["data_schema"].schema:
         if key.default is not vol.UNDEFINED:
             values[key.schema] = key.default()
-        elif (key.description or {}).get("suggested_value") is not None:
-            values[key.schema] = key.description["suggested_value"]
+        elif (suggested := (key.description or {}).get("suggested_value")) is not None:
+            values[key.schema] = suggested
     return values
 
 
@@ -289,14 +289,15 @@ async def mqtt_form(flow: OpenWrtConfigFlow) -> dict:
 
 
 async def test_mqtt_step_shows_saved_values_but_not_the_password(flow) -> None:
-    """The saved MQTT settings are pre-filled, the password only as a placeholder."""
-    defaults = form_defaults(await mqtt_form(flow))
-    assert defaults == {**MQTT_OPTIONS, "mqtt_password": PASSWORD_UNCHANGED}
+    """The saved MQTT settings are pre-filled, but not the password."""
+    shown = form_defaults(await mqtt_form(flow))
+    assert shown == {**MQTT_OPTIONS, "mqtt_password": PASSWORD_UNCHANGED}
 
+    # Leaving the placeholder keeps the stored password
     with patch.object(flow, "async_step_mqtt_zone", return_value="zone"):
-        assert await flow.async_step_mqtt_presence(defaults) == "zone"
+        assert await flow.async_step_mqtt_presence(shown) == "zone"
         assert flow._data["mqtt_password"] == "stored-mqtt-password"
-        await flow.async_step_mqtt_presence({**defaults, "mqtt_password": "new"})
+        await flow.async_step_mqtt_presence({**shown, "mqtt_password": "new"})
         assert flow._data["mqtt_password"] == "new"
 
 
