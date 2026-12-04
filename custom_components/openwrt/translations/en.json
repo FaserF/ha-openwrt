@@ -210,9 +210,6 @@
           "mqtt_port": "MQTT Port",
           "mqtt_username": "MQTT Username",
           "mqtt_password": "MQTT Password"
-        },
-        "data_description": {
-          "mqtt_password": "When reconfiguring, leave empty to keep the current password."
         }
       },
       "mqtt_zone": {
