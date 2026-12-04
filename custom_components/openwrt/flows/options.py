@@ -10,6 +10,7 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     OptionsFlow,
 )
+from homeassistant.helpers.redact import async_redact_data
 
 from ..const import (
     CONF_ASU_URL,
@@ -56,6 +57,7 @@ from ..const import (
     DEFAULT_UPDATE_INTERVAL,
     DEFAULT_USE_HOSTNAME_AS_NAME,
     DOMAIN,
+    SECRET_KEYS,
 )
 from .helpers import (
     _resolve_tracked_device_label,
@@ -94,7 +96,9 @@ class OpenWrtOptionsFlow(OptionsPackagesFlowMixin, OptionsMqttFlowMixin, Options
     ) -> ConfigFlowResult:
         """Manage the options."""
         if user_input is not None:
-            _LOGGER.debug("Options init submitted: %s", user_input)
+            _LOGGER.debug(
+                "Options init submitted: %s", async_redact_data(user_input, SECRET_KEYS)
+            )
             self._options = {**self._config_entry.options, **user_input}
             if user_input.get(CONF_REDEPLOY_USER):
                 return await self.async_step_options_redeploy_user()

@@ -2,7 +2,15 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
+
+# Presence scripts deployed before the password moved to mosquitto's options
+# file pass it as `-P <password> -i ap-presence-...`. Hide it until they are
+# redeployed.
+_MOSQUITTO_PASSWORD = re.compile(
+    r"(\bmosquitto_(?:pub|sub)\b.*? -P ).*?(?= -i ap-presence-|$)"
+)
 
 
 @dataclass
@@ -83,6 +91,10 @@ class ProcessInfo:
     memory_usage: float = 0.0
     vsz: int = 0
     rss: int = 0
+
+    def __post_init__(self) -> None:
+        """Hide an MQTT password on a mosquitto client's command line."""
+        self.command = _MOSQUITTO_PASSWORD.sub(r"\1**REDACTED**", self.command)
 
 
 @dataclass
