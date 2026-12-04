@@ -7,16 +7,17 @@ on:
   workflow_dispatch:
     inputs:
       channel:
-        description: "Release channel (stable, beta, nightly)"
+        description: "Release channel (stable, rc, beta, nightly)"
         required: true
         default: "stable"
         type: choice
         options:
           - stable
+          - rc
           - beta
           - nightly
       bump_level:
-        description: "SemVer increment level (patch, minor, major)"
+        description: "Version increment level (patch, minor, major, hotfix)"
         required: true
         default: "patch"
         type: choice
@@ -24,11 +25,17 @@ on:
           - patch
           - minor
           - major
+          - hotfix
       version_override:
         description: "Force explicit version (e.g. 1.2.3 or 2026.11.0b1; overrides auto bump)"
         required: false
         default: ""
         type: string
+      sync_counterpart:
+        description: "Trigger paired counterpart release sync (when enabled)"
+        required: false
+        default: true
+        type: boolean
       re_release:
         description: "Re-release / update existing tag & GitHub release without bumping version"
         required: false
@@ -54,25 +61,30 @@ on:
         default: ""
         type: string
       post_dev_bump:
-        description: "Bump files to next -dev0 after stable release"
+        description: "Post-release -dev0 bump ('auto', 'true', 'false')"
         required: false
-        default: false
-        type: boolean
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - "true"
+          - "false"
 
 permissions:
   contents: write
 
 jobs:
   release:
-    uses: FaserF/repo-template/.github/workflows/reusable-release.yml@v1.1.2
+    uses: FaserF/repo-template/.github/workflows/reusable-release.yml@v1.2.0
     with:
       tag_name: ${{ github.event_name == 'push' && github.ref_name || '' }}
       channel: ${{ github.event_name == 'workflow_dispatch' && inputs.channel || 'stable' }}
       bump_level: ${{ github.event_name == 'workflow_dispatch' && inputs.bump_level || 'patch' }}
       version_override: ${{ github.event_name == 'workflow_dispatch' && inputs.version_override || '' }}
+      sync_counterpart: ${{ github.event_name == 'workflow_dispatch' && inputs.sync_counterpart != false || true }}
       re_release: ${{ github.event_name == 'workflow_dispatch' && inputs.re_release || false }}
       prerelease: ${{ github.event_name == 'workflow_dispatch' && inputs.prerelease || 'auto' }}
       draft: ${{ github.event_name == 'workflow_dispatch' && inputs.draft || false }}
       custom_message: ${{ github.event_name == 'workflow_dispatch' && inputs.custom_message || '' }}
-      post_dev_bump: ${{ github.event_name == 'workflow_dispatch' && inputs.post_dev_bump || false }}
+      post_dev_bump: ${{ github.event_name == 'workflow_dispatch' && inputs.post_dev_bump || 'auto' }}
     secrets: inherit

@@ -1,0 +1,27 @@
+name: Scheduled Weekly Beta Release
+
+on:
+  schedule:
+    - cron: "0 5 * * 1"  # Every Monday at 05:00 UTC
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Force beta release regardless of cooldown/commit threshold"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: scheduled-beta-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  scheduled-beta:
+    uses: FaserF/repo-template/.github/workflows/reusable-scheduled-beta.yml@v1.2.0
+    with:
+      force: ${{ github.event.inputs.force || false }}
+    secrets: inherit
