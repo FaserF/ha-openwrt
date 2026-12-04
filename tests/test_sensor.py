@@ -133,7 +133,7 @@ def test_wifi_sensors_are_grouped_under_their_ssid_below_the_radio() -> None:
     assert {sensor._attr_device_info["name"] for sensor in sensors} == {
         "SSID Main (2.4 GHz)"
     }
-    assert {sensor._attr_device_info["via_device_id"] for sensor in sensors} == {
+    assert {sensor._attr_device_info["parent_device_id"] for sensor in sensors} == {
         "radio0_dev_id"
     }
 

@@ -284,7 +284,6 @@ class DeviceRegistryMixin(_Base):
             )
             radio_info.setdefault(wifi.radio, band)
 
-        radio_devices: dict[str, dr.DeviceEntry] = {}
         for radio, band in radio_info.items():
             label = format_subdevice_name(
                 format_radio_name(radio, band), self.config_entry, new_name
@@ -295,7 +294,6 @@ class DeviceRegistryMixin(_Base):
                 identifiers={(DOMAIN, format_radio_device_id(self.router_id, radio))},
                 name=label,
             )
-            radio_devices[radio] = radio_device
             # Preserve user-defined name_by_user while updating generated name.
             if radio_device.name != label:
                 device_registry.async_update_device(

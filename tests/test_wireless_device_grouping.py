@@ -534,7 +534,8 @@ async def test_coordinator_preserves_active_radio_device(hass):
         radio_dev.id: radio_dev,
     }
     device_registry.async_get_device.return_value = router_dev
-    device_registry.async_get_or_create.return_value = radio_dev
+    device_registry.async_get_or_create.return_value = router_dev
+    device_registry.async_get_or_create_child.return_value = radio_dev
 
     data = OpenWrtData(
         device_info=DeviceInfo(mac_address="router_mac"),
@@ -558,24 +559,22 @@ async def test_coordinator_preserves_active_radio_device(hass):
     device_registry.async_update_device.assert_any_call(
         "radio_dev_id",
         name="2.4 GHz",
-        manufacturer="OpenWrt",
-        model="Wireless Radio",
     )
     created_identifiers = [
         identifier
-        for call in device_registry.async_get_or_create.call_args_list
+        for call in device_registry.async_get_or_create_child.call_args_list
         for identifier in call.kwargs.get("identifiers", set())
     ]
     assert (DOMAIN, "router_mac_radio_radio0") in created_identifiers
     assert (DOMAIN, "router_mac_ap_radio0_Test_2.4 GHz") in created_identifiers
     ap_call = next(
         call
-        for call in device_registry.async_get_or_create.call_args_list
+        for call in device_registry.async_get_or_create_child.call_args_list
         if (DOMAIN, "router_mac_ap_radio0_Test_2.4 GHz")
         in call.kwargs.get("identifiers", set())
     )
     assert ap_call.kwargs["name"] == "SSID Test (2.4 GHz)"
-    assert ap_call.kwargs["via_device_id"] == "radio_dev_id"
+    assert ap_call.kwargs["parent_device_id"] == "router_dev_id"
 
 
 def test_coordinator_reparents_existing_wireless_client_to_ssid(hass) -> None:
