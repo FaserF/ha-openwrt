@@ -58,3 +58,32 @@ async def test_ubus_get_top_processes(ubus_client: UbusClient):
         assert p2.pid == 5678
         assert p2.cpu_usage == 2.0
         assert p2.command == "/usr/sbin/uhttpd"
+
+
+@pytest.mark.asyncio
+async def test_ubus_get_top_processes_snapshot_rss(ubus_client: UbusClient):
+    """Test fetching top processes when BusyBox top reports RSS instead of VSZ."""
+    with (
+        patch.object(ubus_client, "_call", new_callable=AsyncMock) as mock_call,
+        patch.object(
+            ubus_client, "execute_command", new_callable=AsyncMock
+        ) as mock_exec,
+    ):
+        mock_call.return_value = {
+            "uptime": 1000,
+            "load": [0, 0, 0],
+            "memory": {"total": 1024, "free": 512},
+        }
+        mock_exec.return_value = (
+            "  PID  PPID USER     STAT   RSS %MEM %CPU COMMAND\n"
+            " 2345     1 root     S     2048   2%   3.5 /usr/sbin/dnsmasq\n"
+        )
+
+        resources = await ubus_client.get_system_resources()
+
+        assert len(resources.top_processes) == 1
+        p1 = resources.top_processes[0]
+        assert p1.pid == 2345
+        assert p1.vsz == 2048
+        assert p1.cpu_usage == 3.5
+        assert p1.command == "/usr/sbin/dnsmasq"

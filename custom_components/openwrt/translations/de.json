@@ -18,7 +18,7 @@
       },
       "select_device": {
         "title": "Wähle deinen Router",
-        "description": "Es wurden mehrere OpenWrt-Geräte gefunden. Bitte wähle das Gerät aus, das du konfigurieren möchtest:\n\n{public_info}",
+        "description": "Es wurden mehrere OpenWrt-Geräte gefunden. Bitte wähle das Gerät aus, das du konfigurieren möchtest:",
         "data": {
           "device": "Gerät auswählen (oder Details manuell eingeben)"
         }
@@ -97,7 +97,8 @@
           "use_ssl": "SSL verwenden (HTTPS)",
           "port": "Port (Optional)",
           "dhcp_software": "DHCP Software",
-          "skip_random_mac": "Geräte mit zufälligen MAC-Adressen ignorieren"
+          "skip_random_mac": "Geräte mit zufälligen MAC-Adressen ignorieren",
+          "connection_type": "Verbindungstyp"
         }
       },
       "permissions": {
@@ -202,7 +203,7 @@
       },
       "mqtt_presence": {
         "title": "MQTT Präsenzerkennung (Optional)",
-        "description": "Aktiviere die MQTT-basierte Präsenzerkennung für höhere Zuverlässigkeit und geringere Latenz.",
+        "description": "Aktiviere die MQTT-basierte Präsenzerkennung für höhere Zuverlässigkeit und geringere Latenz.\n\nDer Broker ist mit dem vorausgefüllt, den Home Assistant nutzt. Mit der Mosquitto-Broker-App lässt du Benutzername und Passwort leer, und Home Assistant legt eine Anmeldung für diesen Router an und verwaltet sie; bei jedem anderen Broker gibst du die Anmeldung ein, die der Router nutzen soll.",
         "data": {
           "mqtt_presence": "MQTT Präsenzerkennung aktivieren",
           "mqtt_broker": "MQTT Broker (vom Router aus erreichbar)",
@@ -227,7 +228,10 @@
       },
       "deploy_failed": {
         "title": "Übertragung fehlgeschlagen",
-        "description": "Die Übertragung der MQTT-Präsenz-Skripte ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung und den freien Speicherplatz deines Routers."
+        "description": "Die Übertragung der MQTT-Präsenz-Skripte ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung und den freien Speicherplatz deines Routers.",
+        "data": {
+          "action": "Nächster Schritt"
+        }
       }
     },
     "error": {
@@ -271,7 +275,7 @@
           "target_override": "Target Override (z.B. arch/subtarget)",
           "skip_random_mac": "Geräte mit zufälligen MAC-Adressen ignorieren",
           "mqtt_presence": "MQTT Präsenzerkennung aktivieren",
-          "redeploy_mqtt": "MQTT-Präsenz-Skripte erneut übertragen",
+          "redeploy_mqtt": "MQTT-Präsenz-Skripte erneut übertragen (erneuert auch das Passwort einer verwalteten MQTT-Anmeldung)",
           "redeploy_user": "Home Assistant Benutzer & ACLs neu übertragen",
           "trust_stale_arp": "ARP-Status 'STALE' als anwesend werten",
           "trust_bridge_fdb": "Bridge-FDB für Anwesenheit nutzen (Kabel)",
@@ -329,7 +333,7 @@
       },
       "options_mqtt_presence": {
         "title": "MQTT Präsenzerkennung (Optional)",
-        "description": "Aktiviere die MQTT-basierte Präsenzerkennung für höhere Zuverlässigkeit und geringere Latenz.",
+        "description": "Aktiviere die MQTT-basierte Präsenzerkennung für höhere Zuverlässigkeit und geringere Latenz.\n\nDer Broker ist mit dem vorausgefüllt, den Home Assistant nutzt. Mit der Mosquitto-Broker-App lässt du Benutzername und Passwort leer, und Home Assistant legt eine Anmeldung für diesen Router an und verwaltet sie; bei jedem anderen Broker gibst du die Anmeldung ein, die der Router nutzen soll.",
         "data": {
           "mqtt_presence": "MQTT Präsenzerkennung aktivieren",
           "mqtt_broker": "MQTT Broker (vom Router aus erreichbar)",
@@ -347,11 +351,17 @@
       },
       "options_deploy_failed": {
         "title": "Übertragung fehlgeschlagen",
-        "description": "Die Übertragung der MQTT-Präsenz-Skripte ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung und den freien Speicherplatz deines Routers."
+        "description": "Die Übertragung der MQTT-Präsenz-Skripte ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung und den freien Speicherplatz deines Routers.",
+        "data": {
+          "action": "Nächster Schritt"
+        }
       },
       "options_remove_failed": {
         "title": "Entfernung fehlgeschlagen",
-        "description": "Das Entfernen der MQTT-Präsenz-Skripte vom Router ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung deines Routers."
+        "description": "Das Entfernen der MQTT-Präsenz-Skripte vom Router ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung deines Routers.",
+        "data": {
+          "action": "Nächster Schritt"
+        }
       },
       "options_redeploy_user": {
         "title": "Home Assistant Benutzer neu übertragen",
@@ -404,9 +414,14 @@
         "manual": "Manuell konfigurieren..."
       }
     },
+    "device": {
+      "options": {
+        "manual": "Details manuell eingeben..."
+      }
+    },
     "flow_type": {
       "options": {
-        "detect": "Automatische Erkennung",
+        "discovery": "Automatische Erkennung",
         "manual": "Manuelle Konfiguration"
       }
     }

@@ -89,8 +89,12 @@ async def test_manual_entry_in_selection(hass):
     ]
 
     # Check selection form
-    result = await flow.async_step_select_device()
-    assert "manual" in result["data_schema"].schema["device"].container
+    with patch("custom_components.openwrt.config_flow.selector") as mock_selector:
+        await flow.async_step_select_device()
+    config = mock_selector.SelectSelectorConfig.call_args.kwargs
+    # The label is a fallback: the frontend shows selector.device.options.manual
+    assert config["translation_key"] == "device"
+    assert config["options"][-1] == {"value": "manual", "label": "manual"}
 
     # Select manual entry
     result = await flow.async_step_select_device({"device": "manual"})

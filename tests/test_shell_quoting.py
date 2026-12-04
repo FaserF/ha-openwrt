@@ -9,8 +9,9 @@ when the command quotes it.
 import json
 import os
 import shlex
+import subprocess
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 import voluptuous as vol
@@ -220,16 +221,19 @@ async def test_gps_port() -> None:
 async def test_provisioning_keeps_a_quote_in_the_password(
     client_cls, transport
 ) -> None:
-    """A ' in the config entry password stays inside PASS='...'."""
+    """A ' in the config entry password stays inside export PASS='...'."""
     client = client_cls(MagicMock(), MagicMock(), **KWARGS)
     send = recorder()
     setattr(client, transport, send)
     client._call = AsyncMock(return_value={})  # ubus tmp-file fallback
     await client.provision_user("homeassistant", H)
     script = commands(send)[0]
-    line = next(ln for ln in script.splitlines() if ln.startswith("PASS="))
-    assert words(line) == [f"PASS={H}"]
-    assert "USER='homeassistant'" in build_provision_script("homeassistant", "pw")
+    line = next(ln for ln in script.splitlines() if ln.startswith("export PASS="))
+    assert words(line) == ["export", f"PASS={H}"]
+    assert (
+        "USER='homeassistant'"
+        in words(build_provision_script("homeassistant", "pw"))[0]
+    )
 
 
 # Values read from the router
@@ -382,3 +386,21 @@ async def test_ubus_reads_with_router_names() -> None:
     await client.set_led(H, 1)
     assert len(commands(client.execute_command)) == 4
     assert_quoted(client.execute_command)
+
+
+def test_provisioning_password_reaches_the_script_but_not_its_command_line() -> None:
+    """The exec'd shell gets the password from its environment, not from argv."""
+    template = "USER='{username}'\nprintf '%s|%s|' \"$USER\" \"$PASS\"\ntr '\\0' ' ' < /proc/$$/cmdline\n"
+    with patch(
+        "custom_components.openwrt.api.provisioning.PROVISION_SCRIPT_TEMPLATE", template
+    ):
+        command = build_provision_script("homeassistant", H)
+
+    out = subprocess.run(
+        ["/bin/sh", "-c", command], capture_output=True, text=True, check=True
+    ).stdout
+    user, password, cmdline = out.split("|", 2)
+
+    assert (user, password) == ("homeassistant", H)
+    assert cmdline.startswith("/bin/sh -c USER=")
+    assert H not in cmdline

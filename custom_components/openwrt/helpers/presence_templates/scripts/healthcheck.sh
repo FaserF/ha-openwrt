@@ -34,4 +34,35 @@ if [ "$active" -ne 1 ]; then
   exit 1
 fi
 
-echo "OK: dependencies present and hostapd control reachable"
+# The broker must accept the configured login, or every presence event is lost.
+# shellcheck disable=SC1091
+. /etc/presence/presence_mqtt.conf
+# mosquitto_pub reads the password from $XDG_CONFIG_HOME/mosquitto_pub.
+XDG_CONFIG_HOME=/etc/presence
+export XDG_CONFIG_HOME
+# An address that drops packets makes mosquitto_pub wait about 2 minutes, longer
+# than Home Assistant waits for this script. OpenWrt's busybox has no `timeout`,
+# so give it 5 seconds by hand.
+out=/tmp/presence-healthcheck.$$
+mosquitto_pub -h "$BROKER" -p "$PORT" -u "$USER" \
+  -i "ap-presence-healthcheck-$$" -t presence/healthcheck -n >"$out" 2>&1 &
+pid=$!
+waited=0
+while kill -0 "$pid" 2>/dev/null && [ "$waited" -lt 5 ]; do
+  sleep 1
+  waited=$((waited + 1))
+done
+if kill -0 "$pid" 2>/dev/null; then
+  kill "$pid" 2>/dev/null || true
+  rm -f "$out"
+  echo "FAIL: cannot publish to MQTT broker $BROKER:$PORT: no answer within 5 seconds"
+  exit 1
+fi
+if ! wait "$pid"; then
+  echo "FAIL: cannot publish to MQTT broker $BROKER:$PORT: $(cat "$out")"
+  rm -f "$out"
+  exit 1
+fi
+rm -f "$out"
+
+echo "OK: dependencies present, hostapd control reachable, MQTT broker accepts the login"

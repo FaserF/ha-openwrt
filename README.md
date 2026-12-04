@@ -81,6 +81,7 @@ Supports **OpenWrt 25.12** and newer (older versions are supported via `opkg` fa
   - Integration with native presence detection scripts provided by this project.
   - High-performance, low-latency tracking via MQTT events instead of polling.
   - Automatic script deployment and configuration directly from the Home Assistant UI.
+  - With the Mosquitto broker app, a separate MQTT login for each router is created and managed for you.
 
   > [!IMPORTANT]
   > **Randomized MACs**: The "Ignore devices with randomized MAC addresses" option currently **only applies to native device tracking**. MQTT presence detection (via native scripts) will still track and create entities for randomized MAC addresses if they connect to your WiFi.
@@ -188,7 +189,7 @@ Adding your OpenWrt router is entirely done via the UI. **No YAML configuration 
 When using the **Ubus** connection method, some sensors may be unavailable (showing as 0 or missing) depending on your OpenWrt version and RPC ACL configuration:
 
 - **CPU Usage**: Many OpenWrt releases do not expose CPU statistics directly via Ubus. The integration attempts to read `/proc/stat`, but this is often restricted by default `rpcd` ACLs. If CPU usage stays at 0%, this is likely a permission limitation.
-- **System Temperature**: Access to thermal data (e.g., `/sys/class/thermal/...`) is frequently restricted via Ubus. If the temperature sensor is missing, it's due to these security restrictions.
+- **System Temperature**: Access to thermal data (e.g., `/sys/class/thermal/...`) is frequently restricted via Ubus. If the temperature sensor is missing, these restrictions are the usual cause. Boards without a thermal sensor, such as many MT7621 routers, never get one.
 - **Disk/Storage Usage**: Similar to CPU/Temp, detailed filesystem info might be restricted.
 
 **Check the ACLs first**: Both the ubus method and the requested file path must be authorized. See the [permissions guide](docs/permissions.md) for `/proc/stat`, thermal paths and symlink targets before changing connection methods.
@@ -900,7 +901,7 @@ OpenWrt's `rpcd` has very strict ACLs. Even `root` is sometimes restricted via t
 If only the router, radios and SSIDs appear, first check **Enable Device Tracking** and the client filters. A denied client-discovery request can leave the client list empty while Wi-Fi counts still update. See [client-discovery troubleshooting](docs/troubleshooting.md#router-visible-but-no-client-devices) and the [ubus permissions guide](docs/permissions.md).
 
 ### Why did my sensors stop working after an OpenWrt upgrade?
-If you recently upgraded OpenWrt and noticed that system sensors like CPU, memory, load, or temperature are suddenly showing `0`, `unknown`, or `unavailable`, it is almost certainly because your **RPC ACL rules were reset** during the upgrade.
+If you recently upgraded OpenWrt and noticed that system sensors like CPU, memory, load, or temperature are suddenly showing `0`, `unknown` or `unavailable`, or the temperature sensor is gone, it is almost certainly because your **RPC ACL rules were reset** during the upgrade.
 
 By default, OpenWrt does not preserve the custom ACL file `/usr/share/rpcd/acl.d/homeassistant.json` during a sysupgrade unless you have manually added it to `/etc/sysupgrade.conf`.
 

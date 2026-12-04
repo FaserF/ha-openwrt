@@ -146,6 +146,7 @@ def test_config_keys_in_strings():
                 "verify_ssl",
                 "ubus_path",
                 "ssh_key",
+                "mqtt_managed",  # internal flag, never a form field
             ]:
                 continue
 

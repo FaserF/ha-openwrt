@@ -8,6 +8,7 @@ Creates actionable repair issues for common problems:
 
 from __future__ import annotations
 
+import inspect
 import logging
 from typing import Any, cast
 
@@ -21,6 +22,24 @@ from homeassistant.helpers import issue_registry as ir
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
+_SUPPORTS_ISSUE_CONFIG_ENTRY_ID = (
+    "config_entry_id" in inspect.signature(ir.async_create_issue).parameters
+)
+
+
+def _async_create_issue(
+    hass: HomeAssistant,
+    domain: str,
+    issue_id: str,
+    *,
+    config_entry_id: str | None = None,
+    **kwargs: Any,
+) -> None:
+    """Create a repair issue compatible with HA <2026.12 and 2026.12+."""
+    if _SUPPORTS_ISSUE_CONFIG_ENTRY_ID and config_entry_id is not None:
+        kwargs["config_entry_id"] = config_entry_id
+    ir.async_create_issue(hass, domain, issue_id, **kwargs)
+
 
 ISSUE_WAN_DOWN = "wan_down_{entry_id}"
 ISSUE_MISSING_PACKAGES = "missing_packages_{entry_id}"
@@ -38,7 +57,7 @@ def async_create_stale_permissions_repair(
     """Create a repair issue for stale permissions."""
     translation_key = "stale_permissions_upgrade" if is_upgrade else "stale_permissions"
 
-    ir.async_create_issue(
+    _async_create_issue(
         hass,
         DOMAIN,
         ISSUE_STALE_PERMISSIONS.format(entry_id=entry.entry_id),
@@ -74,7 +93,7 @@ def async_create_connection_lost_repair(
     entry: ConfigEntry,
 ) -> None:
     """Create a repair issue for connection loss."""
-    ir.async_create_issue(
+    _async_create_issue(
         hass,
         DOMAIN,
         ISSUE_CONNECTION_LOST.format(entry_id=entry.entry_id),
@@ -109,7 +128,7 @@ def async_create_wan_down_repair(
     entry: ConfigEntry,
 ) -> None:
     """Create a repair issue for WAN connectivity loss."""
-    ir.async_create_issue(
+    _async_create_issue(
         hass,
         DOMAIN,
         ISSUE_WAN_DOWN.format(entry_id=entry.entry_id),
@@ -145,7 +164,7 @@ def async_create_missing_packages_repair(
     packages: list[str],
 ) -> None:
     """Create a repair issue for missing recommended OpenWrt packages."""
-    ir.async_create_issue(
+    _async_create_issue(
         hass,
         DOMAIN,
         ISSUE_MISSING_PACKAGES.format(entry_id=entry.entry_id),

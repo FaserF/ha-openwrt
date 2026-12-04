@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import secrets
 from typing import Any
 
 from ..firmware_install import (
@@ -205,34 +206,34 @@ class UbusSystemOpsMixin:
         Used as a fallback when passing the script inline via 'sh -c <script>'
         fails (e.g. ubus JSON-RPC response buffer limit or command-line length).
         """
-        tmp_path = "/tmp/ha_provision.sh"
+        # The script holds the password. An unguessable name means nobody can put a
+        # file there first. The script deletes it as soon as it starts, because the
+        # rpcd restart it schedules can end this session before cleanup.
+        tmp_path = f"/tmp/ha_provision.{secrets.token_hex(8)}.sh"
         try:
-            # 1. Write script to a temp file via ubus file.write
             await self._call(
                 "file",
                 "write",
-                {"path": tmp_path, "data": script},
+                {"path": tmp_path, "data": f'rm -f "$0"\n{script}', "mode": 0o600},
             )
             _LOGGER.debug(
                 "Wrote provisioning script to %s for user %s", tmp_path, username
             )
 
-            # 2. Execute the script file directly
             res = await self._call(
                 "file",
                 "exec",
                 {"command": "/bin/sh", "params": [tmp_path]},
             )
             output = res.get("stdout", "") if isinstance(res, dict) else ""
-
-            # 3. Clean up (best-effort)
-            with contextlib.suppress(Exception):
-                await self.execute_command(f"rm -f {tmp_path}")
-
             return output or ""
         except Exception as err:
             _LOGGER.debug("file.write/exec provisioning fallback failed: %s", err)
             return ""
+        finally:
+            # For when the script never ran; file.remove works without exec rights.
+            with contextlib.suppress(Exception):
+                await self._call("file", "remove", {"path": tmp_path})
 
     async def _firmware_exec(self, command: str) -> str:
         """Run a firmware job command via file.exec, raising on any failure.
