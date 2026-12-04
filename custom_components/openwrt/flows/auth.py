@@ -466,7 +466,10 @@ class AuthFlowMixin:
                         "luci - openwrt",
                         "<title>luci",
                         "ubus rpc",
-                        "cgi-bin/luci",
+                        # Not "cgi-bin/luci": error pages often repeat the path
+                        # ("Cannot GET /cgi-bin/luci/"). LuCI pages link to
+                        # their assets, including the 403 login page.
+                        "luci-static/",
                     ]
                     if any(p in text.lower() for p in patterns) or "uhttpd" in server:
                         return True
@@ -476,7 +479,9 @@ class AuthFlowMixin:
         with contextlib.suppress(Exception):
             async with asyncio.timeout(2):
                 async with session.get(asset_url) as resp:
-                    if resp.status == 200:
+                    # A catch-all web server answers 200 for any path, so check
+                    # that this is LuCI's script: it names its classes "LuCI.*"
+                    if resp.status == 200 and "LuCI." in await resp.text():
                         return True
 
         return False

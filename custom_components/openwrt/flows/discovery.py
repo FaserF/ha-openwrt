@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import ipaddress
 import logging
 import socket
@@ -11,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
 
 import voluptuous as vol
+from homeassistant.components import network
 from homeassistant.config_entries import (
     ConfigFlowResult,
 )
@@ -62,6 +62,27 @@ def _is_private_ipv4(value: str) -> bool:
     # ipaddress' is_private also accepts loopback, link-local and reserved
     # ranges; HA's helper only accepts 10/8, 172.16/12 and 192.168/16
     return address.version == 4 and is_private(address)
+
+
+def _router_rank(router: Mapping[str, Any]) -> tuple[Any, ...]:
+    """Sort key putting the likeliest OpenWrt router first.
+
+    More capabilities first, since each one is a separate probe that matched.
+    Then ubus, the most OpenWrt-specific probe, then a resolved hostname, then
+    IP order, so the list is the same on every scan.
+    """
+    capabilities = router.get("capabilities", [])
+    host = router["host"]
+    try:
+        address: tuple[int, Any] = (0, ipaddress.ip_address(host).packed)
+    except ValueError:
+        address = (1, host)
+    return (
+        -len(capabilities),
+        CONNECTION_TYPE_UBUS not in capabilities,
+        router.get("hostname", host) == host,
+        address,
+    )
 
 
 class DiscoveryFlowMixin:
@@ -130,6 +151,8 @@ class DiscoveryFlowMixin:
                 ):
                     self._discovered_routers.append(router_info)
 
+        self._discovered_routers.sort(key=_router_rank)
+
         if not self._discovered_routers:
             return await self.async_step_manual_entry()
 
@@ -162,16 +185,29 @@ class DiscoveryFlowMixin:
         """Gather potential router IPs from defaults, HA adapters and known hosts."""
         potential_hosts: set[str] = {"192.168.1.1", "192.168.0.1", "10.0.0.1"}
 
-        with contextlib.suppress(Exception):
-            from homeassistant.components import network
-
-            adapters = await network.async_get_adapters(self.hass)
-            for adapter in adapters:
-                for ipv4 in adapter.get("ipv4", []):
-                    local_ip = ipv4.get("address")
-                    if local_ip and (parts := local_ip.split(".")) and len(parts) == 4:
-                        potential_hosts.add(".".join([*parts[:-1], "1"]))
-                        potential_hosts.add(".".join([*parts[:-1], "254"]))
+        # Guess the first and last usable host of each network HA is on, the
+        # usual gateway addresses. Only the interfaces enabled in Settings >
+        # Network (by default the one with the default route) count, which
+        # leaves out Docker and other container bridges. The prefix comes from
+        # the adapter, as core's network.async_get_ipv4_broadcast_addresses does.
+        for adapter in await network.async_get_adapters(self.hass):
+            if not adapter["enabled"]:
+                continue
+            for ipv4 in adapter["ipv4"]:
+                interface = ipaddress.IPv4Interface(
+                    f"{ipv4['address']}/{ipv4['network_prefix']}"
+                )
+                net = interface.network
+                # /31 and /32 are point-to-point links or host routes, not a LAN.
+                if (
+                    interface.is_loopback
+                    or interface.is_link_local
+                    or net.prefixlen > 30
+                ):
+                    continue
+                potential_hosts.update(
+                    {str(net[1]), str(net[-2])} - {str(interface.ip)}
+                )
 
         # Other OpenWrt devices (e.g. access points) may only be known to an
         # already-configured router, through its DHCP leases or neighbours.
@@ -247,23 +283,31 @@ class DiscoveryFlowMixin:
             self._discovered_name = router.get("hostname")
             return await self.async_step_confirm_discovery()
 
-        device_options = {
-            r[
-                "host"
-            ]: f"{r.get('hostname', 'OpenWrt')} ({r['host']}) - {r['method'].upper()} [Available: {', '.join(r['capabilities'])}]"
+        # Routers keep their own labels; "manual" is translated
+        device_options = [
+            {
+                "value": r["host"],
+                "label": f"{r.get('hostname', 'OpenWrt')} ({r['host']}) - {r['method'].upper()} [Available: {', '.join(r['capabilities'])}]",
+            }
             for r in self._discovered_routers
-        }
-        # Add manual entry option
-        device_options["manual"] = "Enter details manually..."
+        ]
+        device_options.append({"value": "manual", "label": "manual"})
 
         return self.async_show_form(
             step_id="select_device",
             data_schema=vol.Schema(
                 {
-                    vol.Required("device"): vol.In(device_options),
+                    vol.Required(
+                        "device", default=self._discovered_routers[0]["host"]
+                    ): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=device_options,
+                            translation_key="device",
+                            mode=selector.SelectSelectorMode.LIST,
+                        ),
+                    ),
                 },
             ),
-            description_placeholders={"public_info": ""},
         )
 
     def _is_excluded(
