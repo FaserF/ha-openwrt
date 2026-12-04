@@ -5,16 +5,12 @@
         "title": "OpenWrt Einrichtungs-Assistent",
         "description": "Wähle die Verbindungsmethode für deinen OpenWrt-Router aus. [Mehr erfahren]({docs_url}).",
         "data": {
-          "connection_type": "Verbindungstyp",
           "flow_type": "Einrichtungs-Modus"
         }
       },
       "discovery": {
         "title": "Suche nach OpenWrt",
-        "description": "Scanne dein Netzwerk nach OpenWrt-Routern... {discovery_info}",
-        "data": {
-          "next": "Suche fortsetzen"
-        }
+        "description": "Scanne dein Netzwerk nach OpenWrt-Routern... {discovery_info}"
       },
       "select_device": {
         "title": "Wähle deinen Router",
@@ -29,6 +25,9 @@
         "data": {
           "host": "Host (IP-Adresse oder Hostname)",
           "connection_type": "Verbindungstyp"
+        },
+        "data_description": {
+          "connection_type": "ubus ist am schnellsten und braucht uhttpd-mod-ubus. LuCI RPC braucht luci-mod-rpc. SSH kommt ohne Webserver aus, ist aber langsamer und belastet den Router mehr."
         }
       },
       "credentials": {
@@ -41,9 +40,19 @@
           "verify_ssl": "SSL-Zertifikat prüfen",
           "port": "Port",
           "ubus_path": "Ubus Pfad (z.B. /ubus)",
-          "dhcp_software": "DHCP Software",
-          "skip_random_mac": "Geräte mit zufälligen MAC-Adressen ignorieren"
+          "dhcp_software": "DHCP Software"
+        },
+        "data_description": {
+          "username": "Meist root. Wenn du dich als root anmeldest, bietet die Einrichtung an, einen eigenen Benutzer homeassistant anzulegen.",
+          "password": "Beim Neukonfigurieren leer lassen, um das aktuelle Passwort zu behalten.",
+          "use_ssl": "Über HTTPS verbinden. Der Webserver des Routers muss HTTPS anbieten, zum Beispiel mit dem Paket luci-ssl.",
+          "verify_ssl": "Für das selbstsignierte Zertifikat der meisten Router ausgeschaltet lassen. Nur einschalten, wenn der Router ein Zertifikat hat, dem Home Assistant vertraut.",
+          "ubus_path": "Nur ändern, wenn dein Router ubus nicht unter /ubus anbietet.",
+          "dhcp_software": "Der DHCP-Server, dessen Leases Gerätenamen und IP-Adressen liefern. Die Auto-Erkennung eignet sich für die meisten Router."
         }
+      },
+      "test_connection": {
+        "title": "Verbindung wird hergestellt"
       },
       "ssh": {
         "title": "SSH Authentifizierung",
@@ -53,8 +62,21 @@
           "password": "Passwort",
           "ssh_key": "Privater SSH-Schlüssel (Optional, lässt Passwort leer wenn genutzt)",
           "port": "Port",
-          "dhcp_software": "DHCP Software",
-          "skip_random_mac": "Geräte mit zufälligen MAC-Adressen ignorieren"
+          "dhcp_software": "DHCP Software"
+        },
+        "data_description": {
+          "username": "Meist root. Wenn du dich als root anmeldest, bietet die Einrichtung an, einen eigenen Benutzer homeassistant anzulegen.",
+          "password": "Beim Neukonfigurieren leer lassen, um das aktuelle Passwort zu behalten.",
+          "ssh_key": "Den vollständigen privaten Schlüssel (RSA, Ed25519 oder ECDSA) ohne Passphrase einfügen. Ist ein Schlüssel gesetzt, wird das Passwort ignoriert. Beim Neukonfigurieren leer lassen, um den aktuellen Schlüssel zu behalten; ein neues Passwort ohne Schlüssel entfernt ihn.",
+          "dhcp_software": "Der DHCP-Server, dessen Leases Gerätenamen und IP-Adressen liefern. Die Auto-Erkennung eignet sich für die meisten Router."
+        }
+      },
+      "reauth_method": {
+        "title": "Erneute Authentifizierung",
+        "description": "Home Assistant kann sich mit den gespeicherten Zugangsdaten nicht mehr am Router {host} anmelden.\n\nWenn du das neue Passwort kennst, gib es ein. Wenn niemand das Passwort des Kontos **homeassistant** kennt (zum Beispiel, weil es auf dem Router geändert oder nie notiert wurde), setze das Konto mit den root-Zugangsdaten des Routers zurück: Home Assistant erzeugt ein neues Passwort, zeigt es einmal an und verwendet es weiter.",
+        "menu_options": {
+          "reauth_confirm": "Neues Passwort eingeben",
+          "reauth_reset": "Konto homeassistant mit root-Zugangsdaten zurücksetzen"
         }
       },
       "reauth_confirm": {
@@ -65,16 +87,18 @@
           "password": "Passwort"
         }
       },
+      "reauth_reset": {
+        "title": "Konto homeassistant zurücksetzen",
+        "description": "Gib die Zugangsdaten eines Benutzers mit root-Rechten auf dem Router {host} ein (meist **root**).\n\nHome Assistant legt das Konto **homeassistant** mit einem neuen Passwort und neuen Berechtigungen an, so wie bei der Ersteinrichtung. Das alte Passwort funktioniert danach nicht mehr; alles andere, das sich als **homeassistant** anmeldet, braucht das neue. Das root-Passwort wird nur einmal verwendet und nicht gespeichert.",
+        "data": {
+          "username": "Root-Benutzername",
+          "password": "Root-Passwort"
+        }
+      },
       "confirm_discovery": {
         "title": "Entdeckter OpenWrt Router",
         "description": "Möchtest du {name} ({host}) einrichten? Die Verbindung wird via **{method}** hergestellt.\n\nVerfügbare Funktionen: {capabilities}",
         "data": {
-          "username": "Benutzername",
-          "password": "Passwort",
-          "use_ssl": "SSL verwenden (HTTPS)",
-          "port": "Port (Optional)",
-          "dhcp_software": "DHCP Software",
-          "skip_random_mac": "Geräte mit zufälligen MAC-Adressen ignorieren",
           "connection_type": "Verbindungstyp"
         }
       },
@@ -104,11 +128,17 @@
           "enable_sqm": "SQM QoS-Steuerung aktivieren",
           "enable_vpn": "VPN-Überwachung & Steuerung aktivieren",
           "enable_nlbwmon_sensors": "NLBWMon Top-Hosts-Sensor aktivieren",
-          "enable_snort_sensors": "Snort IDS-Sensor aktivieren",
-          "acknowledge": "Ich habe diese Informationen geprüft und möchte fortfahren"
+          "enable_snort_sensors": "Snort IDS-Sensor aktivieren"
         },
         "data_description": {
-          "track_devices": "Erstellt einen Geräte-Tracker für jeden Netzwerk-Client. Die MQTT Präsenzerkennung speist nur diese Tracker und wird daher nur angeboten, wenn dies aktiviert ist."
+          "track_devices": "Erstellt einen Geräte-Tracker für jeden Netzwerk-Client. Die MQTT Präsenzerkennung speist nur diese Tracker und wird daher nur angeboten, wenn dies aktiviert ist.",
+          "enable_load": "Sensoren für die durchschnittliche Last der letzten 1, 5 und 15 Minuten.",
+          "enable_services": "Zeigt für jeden Dienst auf dem Router, ob er läuft, mit Schaltern zum Starten und Stoppen.",
+          "enable_firewall": "Schalter für die Firewall-Regeln und Portweiterleitungen des Routers.",
+          "enable_sqm": "Schalter und Bandbreitenlimits für jede SQM-Instanz. Erfordert sqm-scripts auf dem Router.",
+          "enable_vpn": "Status von WireGuard, OpenVPN und Tailscale auf dem Router, mit Schaltern für die WireGuard-Schnittstellen.",
+          "enable_nlbwmon_sensors": "Listet die 5 Hosts mit der höchsten Bandbreitennutzung. Erfordert nlbwmon auf dem Router.",
+          "enable_snort_sensors": "Zählt Snort-Warnungen. Erfordert Snort auf dem Router; der Sensor ist anfangs deaktiviert."
         }
       },
       "provision_user": {
@@ -117,6 +147,9 @@
         "data": {
           "mode": "Wie möchtest du fortfahren?"
         }
+      },
+      "do_provision": {
+        "title": "Benutzer wird erstellt"
       },
       "reuse_user": {
         "title": "Bestehende Zugangsdaten",
@@ -127,20 +160,30 @@
       },
       "display_new_user": {
         "title": "Benutzer erfolgreich erstellt",
-        "description": "Ein neuer Benutzer wurde auf deinem OpenWrt-Router erstellt:\n\n**Benutzername:** {username}\n**Passwort:** {password}\n\n**WICHTIG:** Bitte notiere dir dieses Passwort, da du es erneut benötigen wirst, falls du die Integration neu einrichten musst. Wenn du dich entscheidest, diesen Benutzer zu verwenden, wird Home Assistant jetzt auf diese Zugangsdaten umstellen.",
+        "description": "Ein neuer Benutzer wurde auf deinem OpenWrt-Router erstellt:\n\n**Benutzername:** {username}\n**Passwort:** {password}\n\n**WICHTIG:** Notiere dir dieses Passwort jetzt. Wenn du es verlierst, kannst du das Konto mit den root-Zugangsdaten erneut zurücksetzen.",
         "data": {
           "use_new_user": "Jetzt zum neuen Benutzer wechseln"
+        },
+        "data_description": {
+          "use_new_user": "Meldet sich ab jetzt als homeassistant an. Ausschalten, um weiter root zu verwenden."
         }
+      },
+      "wait_new_user": {
+        "title": "Neuer Login wird geprüft"
       },
       "provision_failed": {
         "title": "Benutzer-Erstellung fehlgeschlagen",
-        "description": "Die automatische Benutzer-Erstellung ist fehlgeschlagen.\\n\\n**Was kannst du jetzt tun?**\\n- **Berechtigungen prüfen:** Stelle sicher, dass dein aktueller Benutzer `file.exec` Rechte hat.\\n- **Speicherplatz prüfen:** Stelle sicher, dass dein Router genug freien Speicher in `/usr/share/rpcd/` hat.\\n- **SSH versuchen:** SSH ist oft robuster für die Ersteinrichtung, wenn ubus eingeschränkt ist.\\n\\nDu kannst trotzdem mit den aktuellen Zugangsdaten fortfahren, indem du diesen Schritt überspringst."
+        "description": "Die automatische Benutzer-Erstellung ist fehlgeschlagen.\n\n**Analyse:**\n{tip}\n\n**Fehlerausgabe:**\n```\n{error}\n```\n\n**Was kannst du jetzt tun?**\n- **Berechtigungen prüfen:** Stelle sicher, dass dein aktueller Benutzer `file.exec` Rechte hat.\n- **Speicherplatz prüfen:** Stelle sicher, dass dein Router genug freien Speicher in `/usr/share/rpcd/` hat.\n- **SSH versuchen:** SSH ist oft robuster für die Ersteinrichtung, wenn ubus eingeschränkt ist.\n\nDu kannst trotzdem mit den aktuellen Zugangsdaten fortfahren, indem du diesen Schritt überspringst."
       },
       "diagnostics": {
         "title": "Verbindungs-Diagnose",
         "description": "Ein Verbindungstest wurde durchgeführt und hat mehrere Probleme identifiziert. Bitte prüfe den Bericht unten, um das Problem zu beheben:\n\n{report}\n\n#### {footer_title}\n{footer_intro} [{footer_link_text}]({issues_url}).\n\nDu kannst es erneut versuchen, nachdem du Änderungen an deiner Router-Konfiguration vorgenommen hast.",
-        "data": {
-          "run_repair": "Automatische Reparatur via SSH versuchen (Dienste starten / fehlende Pakete installieren)"
+        "menu_options": {
+          "start_repair": "Router per SSH reparieren",
+          "login": "Zurück zur Anmeldung"
+        },
+        "menu_option_descriptions": {
+          "start_repair": "Meldet sich per SSH als root an, startet den Webserver und installiert uhttpd-mod-ubus oder luci-mod-rpc, wenn der Bericht es als fehlend zeigt."
         }
       },
       "repair_credentials": {
@@ -152,11 +195,15 @@
           "port": "SSH-Port"
         }
       },
+      "run_repair": {
+        "title": "Router wird repariert"
+      },
       "repair_failed": {
         "title": "Automatische Reparatur fehlgeschlagen",
         "description": "Der Reparaturversuch ist fehlgeschlagen:\n\n```\n{error}\n```\n\nBitte überprüfe deine Router-Konfiguration oder konfiguriere manuell.",
-        "data": {
-          "run_repair": "Automatische Reparatur erneut versuchen (abwählen, um zurückzugehen)"
+        "menu_options": {
+          "run_repair": "Reparatur erneut versuchen",
+          "diagnostics": "Zurück zum Diagnosebericht"
         }
       },
       "repair_success": {
@@ -176,6 +223,10 @@
         "data": {
           "tracked_devices": "Verfolgte Geräte",
           "manual_tracked_devices": "Manuelle MAC-Whitelist (Eine pro Zeile)"
+        },
+        "data_description": {
+          "tracked_devices": "Dieses Feld und die Liste darunter leer lassen, um alle Geräte zu verfolgen.",
+          "manual_tracked_devices": "MAC-Adressen von Geräten, die gerade nicht verbunden sind. Sie bekommen sofort einen Tracker, der sie als abwesend zeigt, bis sie sich verbinden."
         }
       },
       "mqtt_presence": {
@@ -187,6 +238,11 @@
           "mqtt_port": "MQTT Port",
           "mqtt_username": "MQTT Benutzername",
           "mqtt_password": "MQTT Passwort"
+        },
+        "data_description": {
+          "mqtt_presence": "Der Router meldet WLAN-Verbindungen und -Trennungen per MQTT, und diese ersetzen die eingebauten Geräte-Tracker.",
+          "mqtt_broker": "Die Adresse, über die der Router den Broker erreicht. Nicht localhost verwenden: Auf dem Router ist das der Router selbst.",
+          "mqtt_username": "Mit der Mosquitto Broker App leer lassen: Home Assistant legt dann Zugangsdaten für diesen Router an und verwaltet sie."
         }
       },
       "mqtt_zone": {
@@ -196,15 +252,15 @@
           "mqtt_zone": "Ziel Zone-Entität (z. B. Home, Büro)"
         }
       },
-      "deploy_mqtt_presence": {
-        "title": "Skripte werden übertragen",
-        "description": "Übertrage die Präsenzerkennungs-Skripte auf deinen Router. Dies kann einen Moment dauern..."
+      "do_deploy_mqtt_presence": {
+        "title": "Skripte werden übertragen"
       },
       "deploy_failed": {
         "title": "Übertragung fehlgeschlagen",
         "description": "Die Übertragung der MQTT-Präsenz-Skripte ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung und den freien Speicherplatz deines Routers.",
-        "data": {
-          "action": "Nächster Schritt"
+        "menu_options": {
+          "do_deploy_mqtt_presence": "Erneut versuchen",
+          "mqtt_presence": "Zurück zu den Einstellungen der MQTT-Präsenzerkennung"
         }
       }
     },
@@ -215,19 +271,30 @@
       "ssl_error": "SSL-Prüfung fehlgeschlagen. Wenn du selbstsignierte Zertifikate nutzt, deaktiviere 'SSL-Zertifikat prüfen'.",
       "package_missing": "Erforderliches OpenWrt-Paket fehlt. Für ubus: 'uhttpd-mod-ubus'. Für LuCI: 'luci-mod-rpc'. Installation via SSH: 'opkg update && opkg install PAKETNAME' (oder 'apk add PAKETNAME' auf neueren Versionen).",
       "permission_error": "Unzureichende RPC-Berechtigungen. Prüfe deine Benutzer-ACLs in /etc/config/rpcd. Hinweis: 'Eingeschränkte Benutzer' in LuCI haben oft nur Zugriff auf Web-Interface RPCs, aber nicht auf die rohen Ubus-Objekte, die für diese Methode nötig sind.",
-      "provision_failed": "Automatisches Erstellen des Benutzers fehlgeschlagen. Stelle sicher, dass du als root verbunden bist und genug freien Speicher auf dem Router für 'rpcd' ACL-Dateien hast.",
-      "no_devices_found": "Es wurden keine OpenWrt-Router automatisch in deinem Netzwerk gefunden. Du kannst versuchen, die Details manuell einzugeben.",
+      "provision_failed": "Automatisches Erstellen des Benutzers fehlgeschlagen. Der ausführliche Fehlerbericht unten hilft bei der Fehlersuche.",
       "unknown": "Ein unerwarteter Fehler ist aufgetreten.",
-      "mqtt_permission_missing": "Dem konfigurierten OpenWrt-Benutzer fehlen die erforderlichen Berechtigungen zum Bereitstellen der MQTT-Präsenzerkennungsskripte (erfordert file.exec/sys.exec-Rechte)."
+      "mqtt_permission_missing": "Dem konfigurierten OpenWrt-Benutzer fehlen die erforderlichen Berechtigungen zum Bereitstellen der MQTT-Präsenzerkennungsskripte (erfordert file.exec/sys.exec-Rechte).",
+      "empty_broker": "Gib die Adresse des MQTT-Brokers ein.",
+      "invalid_port": "Gib einen Port von 1 bis 65535 ein."
     },
     "abort": {
       "already_configured": "Dieser Router ist bereits konfiguriert.",
       "already_in_progress": "Ein Einrichtungs-Vorgang für diesen Router läuft bereits.",
       "reauth_successful": "Die erneute Authentifizierung war erfolgreich.",
       "reconfigure_successful": "Die Neukonfiguration war erfolgreich.",
+      "unique_id_mismatch": "Der Router unter dieser Adresse ist nicht der, mit dem dieser Eintrag eingerichtet wurde. Wenn der Router eine neue Adresse hat, ändere sie über **Neu konfigurieren**.",
       "mqtt_remove_failed": "Die MQTT-Präsenzerkennung konnte nicht vom Router entfernt werden, daher wurde nichts geändert. Prüfe die Verbindung zum Router und versuche es erneut.\n\n**Fehler:** {error}",
       "no_host": "Das entdeckte Gerät hat keine gültige Host-Adresse.",
-      "not_openwrt": "Das entdeckte Gerät scheint kein OpenWrt-Router zu sein."
+      "not_openwrt": "Das entdeckte Gerät scheint kein OpenWrt-Router zu sein.",
+      "wrong_router": "Der Router unter dieser Adresse ist nicht der, mit dem dieser Eintrag eingerichtet wurde. Um diesen Router hinzuzufügen, richte ihn als neuen Eintrag ein."
+    },
+    "progress": {
+      "discovery": "Suche nach OpenWrt-Routern im Netzwerk. Das dauert einige Sekunden.",
+      "test_connection": "Anmeldung am Router und Abruf der Geräteinformationen. Antwortet der Router nicht, folgt eine Diagnose, die einige Minuten dauern kann.",
+      "do_provision": "Der Benutzer homeassistant wird auf dem Router angelegt. Das kann bis zu einer Minute dauern.",
+      "wait_new_user": "Warte, bis der Router die neue Anmeldung annimmt. Der Router startet zuerst einige Dienste neu, das kann bis zu zwei Minuten dauern.",
+      "run_repair": "Der Router wird per SSH repariert. Die Installation eines Pakets kann einige Minuten dauern.",
+      "do_deploy_mqtt_presence": "Die Skripte zur Präsenzerkennung werden auf den Router übertragen. Das kann einen Moment dauern."
     }
   },
   "options": {
@@ -259,7 +326,24 @@
           "use_hostname_as_name": "Router-Hostnamen als Gerätenamen verwenden und Untergeräte präfixieren"
         },
         "data_description": {
-          "mqtt_presence": "Der Router meldet WLAN-Verbindungen und -Trennungen per MQTT, und diese ersetzen die eingebauten Geräte-Tracker. Erfordert die Geräteverfolgung, die im Schritt Paket-Übersicht eingestellt wird."
+          "update_interval": "Wie oft Home Assistant den Router abfragt. Kürzere Intervalle aktualisieren schneller, belasten den Router aber mehr.",
+          "track_wired": "Verfolgt auch Geräte an Ethernet-Ports. Ausgeschaltet werden nur WLAN-Clients verfolgt.",
+          "consider_home": "Wie lange ein Gerät, das aus dem Netz verschwindet, noch als anwesend gilt, damit eine kurze Ruhephase es nicht als abwesend markiert.",
+          "dhcp_software": "Der DHCP-Server, dessen Leases Gerätenamen und IP-Adressen liefern. Die Auto-Erkennung eignet sich für die meisten Router.",
+          "auto_backup": "Speichert vor einem Firmware-Update ein Backup der Router-Einstellungen in Home Assistant.",
+          "backup_retention_days": "Wie lange die Backup-Aktion ihre Backups behält. Ältere werden gelöscht, wenn sie ein neues erstellt.",
+          "custom_firmware_repo": "Das GitHub-Repository, dessen Releases deine eigenen Builds enthalten. Für offizielle OpenWrt-Versionen leer lassen.",
+          "asu_url": "Der Server, der Firmware-Images mit deinen installierten Paketen baut. Die Vorgabe nur ändern, wenn du einen eigenen betreibst.",
+          "target_override": "Nur nötig, wenn der Router ein Target meldet, für das die Update-Prüfung keine Images findet. Sonst leer lassen.",
+          "skip_random_mac": "Überspringt Geräte mit privater (zufälliger) WLAN-Adresse, die sich ändern kann und alte Tracker zurücklässt.",
+          "mqtt_presence": "Der Router meldet WLAN-Verbindungen und -Trennungen per MQTT, und diese ersetzen die eingebauten Geräte-Tracker. Erfordert die Geräteverfolgung, die im Schritt Paket-Übersicht eingestellt wird.",
+          "redeploy_user": "Fragt nach der root-Anmeldung und legt dann den Benutzer homeassistant samt Berechtigungen auf dem Router neu an.",
+          "trust_stale_arp": "Wertet Geräte mit ARP-Eintrag STALE als anwesend. Ausgeschaltet gelten inaktive Geräte schneller als abwesend, was aber zu Flackern führen kann.",
+          "trust_bridge_fdb": "Nutzt die MAC-Tabelle der Bridge, um kabelgebundene Geräte zu sehen, die nur mit anderen lokalen Geräten sprechen. Ausgeschaltet wird nur ARP genutzt.",
+          "force_wireless_macs": "MAC-Adressen, die als WLAN-Clients gelten sollen, eine pro Zeile. Für Geräte hinter einem separaten Access Point, die der Router als kabelgebunden sieht und sonst als anwesend behält.",
+          "gps_modem_port": "Der AT-Befehlsport des Modems auf dem Router. Erfordert stty und timeout auf dem Router.",
+          "reverse_dns": "Sucht über den DNS-Resolver, den Home Assistant nutzt, einen Namen für Geräte ohne DHCP-Hostnamen.",
+          "use_hostname_as_name": "Benennt das Router-Gerät nach seinem Hostnamen statt nach dem Modell, damit Router desselben Modells unterscheidbar sind."
         },
         "description": "Konfiguriere die Optionen der OpenWrt-Integration."
       },
@@ -296,11 +380,17 @@
           "enable_sqm": "SQM QoS-Steuerung aktivieren",
           "enable_vpn": "VPN-Überwachung & Steuerung aktivieren",
           "enable_nlbwmon_sensors": "NLBWMon Top-Hosts-Sensor aktivieren",
-          "enable_snort_sensors": "Snort IDS-Sensor aktivieren",
-          "acknowledge": "Ich habe diese Informationen geprüft und möchte fortfahren"
+          "enable_snort_sensors": "Snort IDS-Sensor aktivieren"
         },
         "data_description": {
-          "track_devices": "Erstellt einen Geräte-Tracker für jeden Netzwerk-Client. Beim Deaktivieren wird auch die MQTT Präsenzerkennung deaktiviert und ihre Skripte werden vom Router entfernt."
+          "track_devices": "Erstellt einen Geräte-Tracker für jeden Netzwerk-Client. Beim Deaktivieren wird auch die MQTT Präsenzerkennung deaktiviert und ihre Skripte werden vom Router entfernt.",
+          "enable_load": "Sensoren für die durchschnittliche Last der letzten 1, 5 und 15 Minuten.",
+          "enable_services": "Zeigt für jeden Dienst auf dem Router, ob er läuft, mit Schaltern zum Starten und Stoppen.",
+          "enable_firewall": "Schalter für die Firewall-Regeln und Portweiterleitungen des Routers.",
+          "enable_sqm": "Schalter und Bandbreitenlimits für jede SQM-Instanz. Erfordert sqm-scripts auf dem Router.",
+          "enable_vpn": "Status von WireGuard, OpenVPN und Tailscale auf dem Router, mit Schaltern für die WireGuard-Schnittstellen.",
+          "enable_nlbwmon_sensors": "Listet die 5 Hosts mit der höchsten Bandbreitennutzung. Erfordert nlbwmon auf dem Router.",
+          "enable_snort_sensors": "Zählt Snort-Warnungen. Erfordert Snort auf dem Router; der Sensor ist anfangs deaktiviert."
         }
       },
       "options_mqtt_presence": {
@@ -312,7 +402,15 @@
           "mqtt_port": "MQTT Port",
           "mqtt_username": "MQTT Benutzername",
           "mqtt_password": "MQTT Passwort"
+        },
+        "data_description": {
+          "mqtt_presence": "Der Router meldet WLAN-Verbindungen und -Trennungen per MQTT, und diese ersetzen die eingebauten Geräte-Tracker.",
+          "mqtt_broker": "Die Adresse, über die der Router den Broker erreicht. Nicht localhost verwenden: Auf dem Router ist das der Router selbst.",
+          "mqtt_username": "Mit der Mosquitto Broker App leer lassen: Home Assistant legt dann Zugangsdaten für diesen Router an und verwaltet sie."
         }
+      },
+      "options_do_deploy_mqtt_presence": {
+        "title": "Skripte werden übertragen"
       },
       "options_mqtt_zone": {
         "title": "MQTT Präsenz Standort-Zone",
@@ -324,15 +422,17 @@
       "options_deploy_failed": {
         "title": "Übertragung fehlgeschlagen",
         "description": "Die Übertragung der MQTT-Präsenz-Skripte ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung und den freien Speicherplatz deines Routers.",
-        "data": {
-          "action": "Nächster Schritt"
+        "menu_options": {
+          "options_do_deploy_mqtt_presence": "Erneut versuchen",
+          "options_mqtt_presence": "Zurück zu den Einstellungen der MQTT-Präsenzerkennung"
         }
       },
       "options_remove_failed": {
         "title": "Entfernung fehlgeschlagen",
         "description": "Das Entfernen der MQTT-Präsenz-Skripte vom Router ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung deines Routers.",
-        "data": {
-          "action": "Nächster Schritt"
+        "menu_options": {
+          "options_do_remove_mqtt_presence": "Erneut versuchen",
+          "init": "Zurück zu den Optionen"
         }
       },
       "options_redeploy_user": {
@@ -343,11 +443,15 @@
           "password": "Root Passwort"
         }
       },
+      "options_do_redeploy_user": {
+        "title": "Benutzer wird neu erstellt"
+      },
       "options_redeploy_user_failed": {
         "title": "Neuübertragung fehlgeschlagen",
         "description": "Die Neuübertragung des Home Assistant Benutzers ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Zugangsdaten und stelle sicher, dass der Router erreichbar ist.",
-        "data": {
-          "action": "Nächster Schritt"
+        "menu_options": {
+          "options_redeploy_user": "Root-Zugangsdaten erneut eingeben",
+          "init": "Zurück zu den Optionen"
         }
       },
       "options_select_devices": {
@@ -355,10 +459,20 @@
         "description": "Wählen Sie die Geräte aus, die in Home Assistant verfolgt werden sollen. Wenn keine ausgewählt sind, werden alle erkannten Geräte verfolgt.",
         "data": {
           "tracked_devices": "Verfolgte Geräte",
-          "manual_tracked_devices": "Manuelle MAC-Adress-Whitelist (Eine pro Zeile)",
-          "force_wireless_macs": "Drahtlose MACs erzwingen (Eine pro Zeile)"
+          "manual_tracked_devices": "Manuelle MAC-Adress-Whitelist (Eine pro Zeile)"
+        },
+        "data_description": {
+          "tracked_devices": "Dieses Feld und die Liste darunter leer lassen, um alle Geräte zu verfolgen.",
+          "manual_tracked_devices": "MAC-Adressen von Geräten, die gerade nicht verbunden sind. Sie bekommen sofort einen Tracker, der sie als abwesend zeigt, bis sie sich verbinden."
         }
       }
+    },
+    "error": {
+      "mqtt_permission_missing": "Dem konfigurierten OpenWrt-Benutzer fehlen die erforderlichen Berechtigungen zum Bereitstellen der MQTT-Präsenzerkennungsskripte (erfordert file.exec/sys.exec-Rechte)."
+    },
+    "progress": {
+      "options_do_deploy_mqtt_presence": "Die Skripte zur Präsenzerkennung werden auf den Router übertragen. Das kann einen Moment dauern.",
+      "options_do_redeploy_user": "Der Home Assistant Benutzer und seine Berechtigungen werden auf dem Router neu angelegt."
     }
   },
   "selector": {
@@ -373,7 +487,7 @@
     "provision_mode": {
       "options": {
         "create": "Neuen 'homeassistant' Benutzer erstellen",
-        "reset": "Bestehenden Benutzer zurücksetzen (neues Passwort & Berechtigungen)",
+        "reset": "Bestehenden Benutzer zurücksetzen (neues Passwort & Berechtigungen, auch bei verlorenem Passwort)",
         "reuse": "Bestehenden 'homeassistant' Benutzer verwenden",
         "skip": "Weiterhin root verwenden (nicht empfohlen)"
       }
@@ -929,10 +1043,6 @@
     }
   },
   "issues": {
-    "auth_failed": {
-      "title": "Authentifizierung für {host} fehlgeschlagen",
-      "description": "Die OpenWrt-Integration konnte sich nicht bei {host} authentifizieren. Die Zugangsdaten wurden möglicherweise geändert.\n\nBitte aktualisiere die Zugangsdaten, um die Verbindung wiederherzustellen."
-    },
     "wan_down": {
       "title": "WAN-Verbindung auf {host} ist unterbrochen",
       "description": "Der OpenWrt-Router {host} meldet, dass die Haupt-WAN-Schnittstelle aktuell unterbrochen ist. Die Internetverbindung könnte beeinträchtigt sein."

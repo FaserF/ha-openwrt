@@ -97,7 +97,7 @@ async def test_options_init_offers_mqtt_presence_only_with_tracking(
 
 @pytest.mark.parametrize("deployed", [True, False])
 async def test_options_turning_tracking_off_turns_mqtt_presence_off(
-    hass: HomeAssistant, entry: MagicMock, deployed: bool
+    hass: HomeAssistant, entry: MagicMock, deployed: bool, run_step
 ) -> None:
     """Turning Device Tracking off removes MQTT presence from the router."""
     entry.options = {CONF_TRACK_DEVICES: True, CONF_MQTT_PRESENCE: deployed}
@@ -125,7 +125,9 @@ async def test_options_turning_tracking_off_turns_mqtt_presence_off(
         assert result["step_id"] == "options_permissions"
         result = await flow.async_step_options_permissions({"acknowledge": True})
         assert result["step_id"] == "options_packages"
-        result = await flow.async_step_options_packages({CONF_TRACK_DEVICES: False})
+        result = await run_step(
+            flow, flow.async_step_options_packages({CONF_TRACK_DEVICES: False})
+        )
 
     assert result["type"] in ("create_entry", "CREATE_ENTRY")
     assert result["data"][CONF_TRACK_DEVICES] is False

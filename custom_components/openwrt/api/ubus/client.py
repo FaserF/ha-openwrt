@@ -9,6 +9,8 @@ from urllib.parse import urlsplit
 import aiohttp
 
 from ..base import (
+    CONNECT_TIMEOUT,
+    LOGIN_TIMEOUT,
     OpenWrtClient,
 )
 from .devices import UbusDevicesMixin
@@ -30,6 +32,7 @@ from .wireless import UbusWirelessMixin
 _LOGGER = logging.getLogger(__name__)
 UBUS_JSONRPC_VERSION = "2.0"
 UBUS_ID_AUTH = 1
+UBUS_STATUS_PERMISSION_DENIED = 6
 UBUS_ID_CALL = 2
 
 
@@ -427,7 +430,7 @@ class UbusClient(
                 self._base_url,
                 allow_redirects=False,
                 ssl=False,
-                timeout=aiohttp.ClientTimeout(total=10),
+                timeout=aiohttp.ClientTimeout(total=10, sock_connect=CONNECT_TIMEOUT),
             ) as resp:
                 location = resp.headers.get("Location", "")
                 if resp.status in (301, 302, 307, 308) and location.startswith(
@@ -450,6 +453,9 @@ class UbusClient(
                         "common self-signed case unless you enable it)",
                         self._base_url,
                     )
+        except (aiohttp.ClientConnectorError, aiohttp.ConnectionTimeoutError):
+            # The login goes to the same address, so it would fail the same way.
+            raise
         except Exception as err:  # noqa: BLE001
             # Non-fatal: fall back to the configured scheme and let the login
             # attempt surface any real connection error.
@@ -460,7 +466,6 @@ class UbusClient(
         """Authenticate with ubus."""
         if self.session is None:
             raise UbusError("Session not initialized")
-        await self._resolve_endpoint()
         session = self.session
         payload = self._build_request(
             "call",
@@ -474,11 +479,13 @@ class UbusClient(
         )
 
         try:
+            await self._resolve_endpoint()
             async with session.post(
                 self._base_url,
                 json=payload,
                 headers={"Content-Type": "application/json"},
                 ssl=self.verify_ssl if self.use_ssl else False,
+                timeout=LOGIN_TIMEOUT,
             ) as response:
                 raise_fn: Any = getattr(response, "raise_for_status", None)
                 if raise_fn is not None:
@@ -513,12 +520,17 @@ class UbusClient(
             raise UbusError(msg) from err
 
         result = data.get("result")
-        if (
-            result is None
-            or (isinstance(result, list) and not result)
-            or (isinstance(result, list) and result[0] != 0)
-        ):
-            _LOGGER.error("Ubus auth failed: %s", data)
+        if not (isinstance(result, list) and result and result[0] == 0):
+            _LOGGER.error("Ubus login failed: %s", data)
+            # rpcd answers a wrong login with "permission denied". Anything
+            # else, like "access denied" while rpcd restarts, is no reason to
+            # ask for a new password.
+            if not (
+                isinstance(result, list)
+                and result[:1] == [UBUS_STATUS_PERMISSION_DENIED]
+            ):
+                msg = f"Login to {self.host} failed: {data}"
+                raise UbusError(msg)
             msg = f"Authentication failed for {self.username}@{self.host}. Check credentials."
             raise UbusAuthError(
                 msg,

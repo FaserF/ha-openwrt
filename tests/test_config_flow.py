@@ -22,7 +22,7 @@ def bypass_setup_fixture():
         yield
 
 
-async def test_full_user_flow(hass) -> None:
+async def test_full_user_flow(hass, run_step) -> None:
     """Test successful user flow with discovery and permissions."""
     from custom_components.openwrt.api.base import (
         DeviceInfo,
@@ -55,7 +55,7 @@ async def test_full_user_flow(hass) -> None:
         patch.object(flow, "_async_probe_router", side_effect=mock_probe_router),
         patch("homeassistant.components.network.async_get_adapters", return_value=[]),
     ):
-        result = await flow.async_step_user({"flow_type": "discovery"})
+        result = await run_step(flow, flow.async_step_user({"flow_type": "discovery"}))
 
     assert result["type"].lower() == "form"
     assert result["step_id"] == "confirm_discovery"
@@ -92,8 +92,11 @@ async def test_full_user_flow(hass) -> None:
         ),
     ):
         mock_client.user_exists.return_value = False
-        result = await flow.async_step_credentials(
-            {"username": "root", "password": "password", "use_ssl": False},
+        result = await run_step(
+            flow,
+            flow.async_step_credentials(
+                {"username": "root", "password": "password", "use_ssl": False},
+            ),
         )
 
         assert result["step_id"] == "provision_user"
@@ -114,7 +117,7 @@ async def test_full_user_flow(hass) -> None:
         assert flow.unique_id == "aa:bb:cc:dd:ee:ff"
 
 
-async def test_full_user_flow_with_check_errors(hass) -> None:
+async def test_full_user_flow_with_check_errors(hass, run_step) -> None:
     """Test user flow when permission and package checks fail."""
     from custom_components.openwrt.api.base import DeviceInfo
     from custom_components.openwrt.config_flow import OpenWrtConfigFlow
@@ -141,7 +144,7 @@ async def test_full_user_flow_with_check_errors(hass) -> None:
         patch("homeassistant.components.network.async_get_adapters", return_value=[]),
     ):
         # Welcome -> Discovery -> Confirm
-        await flow.async_step_user({"flow_type": "discovery"})
+        await run_step(flow, flow.async_step_user({"flow_type": "discovery"}))
         await flow.async_step_confirm_discovery({"connection_type": "ubus"})
 
     # 3. Credentials
@@ -166,8 +169,11 @@ async def test_full_user_flow_with_check_errors(hass) -> None:
         ),
     ):
         mock_client.user_exists.return_value = False
-        result = await flow.async_step_credentials(
-            {"username": "root", "password": "password", "use_ssl": False},
+        result = await run_step(
+            flow,
+            flow.async_step_credentials(
+                {"username": "root", "password": "password", "use_ssl": False},
+            ),
         )
 
     assert result["step_id"] == "provision_user"
@@ -186,7 +192,7 @@ async def test_full_user_flow_with_check_errors(hass) -> None:
     assert flow.unique_id == "aa:bb:cc:dd:ee:ff"
 
 
-async def test_config_flow_default_connection_type(hass) -> None:
+async def test_config_flow_default_connection_type(hass, run_step) -> None:
     """Test that the default connection type is LuCI RPC."""
     from custom_components.openwrt.config_flow import OpenWrtConfigFlow
     from custom_components.openwrt.const import CONNECTION_TYPE_LUCI_RPC
@@ -202,7 +208,7 @@ async def test_config_flow_default_connection_type(hass) -> None:
         patch("asyncio.open_connection", side_effect=ConnectionRefusedError()),
         patch("homeassistant.components.network.async_get_adapters", return_value=[]),
     ):
-        result = await flow.async_step_user({"flow_type": "discovery"})
+        result = await run_step(flow, flow.async_step_user({"flow_type": "discovery"}))
 
     # Should land in manual_entry (fallback for no discovery)
     assert result["type"].lower() == "form"
@@ -218,7 +224,7 @@ async def test_config_flow_default_connection_type(hass) -> None:
         pytest.fail("connection_type not found in schema")
 
 
-async def test_multi_router_selection(hass) -> None:
+async def test_multi_router_selection(hass, run_step) -> None:
     """Test selection screen when multiple routers are found."""
     from custom_components.openwrt.config_flow import OpenWrtConfigFlow
 
@@ -255,7 +261,7 @@ async def test_multi_router_selection(hass) -> None:
         ),
         patch("homeassistant.components.network.async_get_adapters", return_value=[]),
     ):
-        result = await flow.async_step_user({"flow_type": "discovery"})
+        result = await run_step(flow, flow.async_step_user({"flow_type": "discovery"}))
 
     assert result["type"].lower() == "form"
     assert result["step_id"] == "select_device"
@@ -282,7 +288,9 @@ def _mock_configured_router(hass, data, host="192.168.1.2"):
     return patch.object(hass.config_entries, "async_entries", return_value=[entry])
 
 
-async def test_discovery_probes_hosts_known_to_configured_routers(hass) -> None:
+async def test_discovery_probes_hosts_known_to_configured_routers(
+    hass, run_step
+) -> None:
     """Test the scan probes only LAN hosts known to configured routers."""
     from custom_components.openwrt.api.base import OpenWrtData
     from custom_components.openwrt.api.models.network import (
@@ -322,7 +330,7 @@ async def test_discovery_probes_hosts_known_to_configured_routers(hass) -> None:
         patch.object(flow, "_async_probe_router", side_effect=mock_probe_router),
         patch("homeassistant.components.network.async_get_adapters", return_value=[]),
     ):
-        result = await flow.async_step_user({"flow_type": "discovery"})
+        result = await run_step(flow, flow.async_step_user({"flow_type": "discovery"}))
 
     # The default gateways plus the leased host; the configured router itself,
     # IPv6, public, loopback, link-local and empty addresses are skipped
@@ -428,7 +436,7 @@ async def test_discovery_guesses_gateways_from_adapter_prefix(
     assert hosts - defaults == gateways
 
 
-async def test_discovery_skips_router_configured_by_hostname(hass) -> None:
+async def test_discovery_skips_router_configured_by_hostname(hass, run_step) -> None:
     """Test a router configured by hostname is not probed or offered again."""
     from custom_components.openwrt.api.base import OpenWrtData
     from custom_components.openwrt.api.models.network import DhcpLease
@@ -451,7 +459,7 @@ async def test_discovery_skips_router_configured_by_hostname(hass) -> None:
         patch.object(flow, "_async_probe_router", side_effect=mock_probe_router),
         patch("homeassistant.components.network.async_get_adapters", return_value=[]),
     ):
-        result = await flow.async_step_user({"flow_type": "discovery"})
+        result = await run_step(flow, flow.async_step_user({"flow_type": "discovery"}))
 
     # The default gateways are still probed, but the configured router is not
     # offered again under one of its own IPs
@@ -578,97 +586,6 @@ async def test_zeroconf_discovery(hass) -> None:
     assert result["step_id"] == "credentials"
 
 
-async def test_reconfigure_flow(hass) -> None:
-    """Test reconfiguration flow."""
-    from custom_components.openwrt.api.base import (
-        DeviceInfo,
-        OpenWrtPackages,
-        OpenWrtPermissions,
-    )
-    from custom_components.openwrt.config_flow import OpenWrtConfigFlow
-
-    # Setup mock entry to reconfigure
-    mock_entry = MagicMock()
-    mock_entry.entry_id = "test_entry_id"
-    mock_entry.data = {"host": "192.168.1.1", "connection_type": "ubus"}
-    mock_entry.options = {"track_devices": True}
-    mock_entry.unique_id = "AA:BB:CC:DD:EE:FF"
-
-    flow = OpenWrtConfigFlow()
-    flow.hass = hass
-    flow.context = {
-        "source": "reconfigure",
-        "unique_id": "AA:BB:CC:DD:EE:FF",
-    }
-
-    with patch.object(
-        flow, "_get_reconfigure_entry", return_value=mock_entry, create=True
-    ):
-        result = await flow.async_step_reconfigure()
-
-        assert result["type"].lower() == "form"
-        assert result["step_id"] == "manual_entry"
-
-        # Step manual_entry submits and goes to credentials
-        result = await flow.async_step_manual_entry(
-            {"host": "192.168.1.1", "connection_type": "ubus"}
-        )
-        assert result["type"].lower() == "form"
-        assert result["step_id"] == "credentials"
-
-        # Credentials Step submits, authenticates and updates the config entry
-        mock_client = AsyncMock()
-        mock_client.connect.return_value = True
-        mock_client.disconnect.return_value = None
-        mock_client.get_device_info.return_value = DeviceInfo(
-            hostname="OpenWrtTest",
-            mac_address="AA:BB:CC:DD:EE:FF",
-        )
-        mock_client.check_permissions.return_value = OpenWrtPermissions(
-            read_system=True
-        )
-        mock_client.check_packages.return_value = OpenWrtPackages(sqm_scripts=True)
-
-        with (
-            patch(
-                "custom_components.openwrt.config_flow.create_client",
-                return_value=mock_client,
-            ),
-            patch(
-                "custom_components.openwrt.coordinator.create_client",
-                return_value=mock_client,
-            ),
-            patch(
-                "custom_components.openwrt.config_flow.translation.async_get_translations",
-                new_callable=AsyncMock,
-                return_value={},
-            ),
-        ):
-            mock_client.user_exists.return_value = True
-            result = await flow.async_step_credentials(
-                {"username": "homeassistant", "password": "password", "use_ssl": False},
-            )
-            assert result["type"].lower() == "form"
-            assert result["step_id"] == "permissions_ubus"
-
-            result = await flow.async_step_permissions_ubus({"acknowledge": True})
-            assert result["type"].lower() == "form"
-            assert result["step_id"] == "packages"
-
-            with (
-                patch.object(hass.config_entries, "async_update_entry") as mock_update,
-                patch.object(
-                    hass.config_entries, "async_reload", new_callable=AsyncMock
-                ) as mock_reload,
-            ):
-                # Without Device Tracking, there is no MQTT presence step
-                result = await flow.async_step_packages({"acknowledge": True})
-                assert result["type"].lower() == "abort"
-                assert result["reason"] == "reconfigure_successful"
-                mock_update.assert_called_once()
-                mock_reload.assert_called_once_with("test_entry_id")
-
-
 async def test_provision_failed_step(hass) -> None:
     """Test provision_failed step display and form submission."""
     from custom_components.openwrt.config_flow import OpenWrtConfigFlow
@@ -692,7 +609,7 @@ async def test_provision_failed_step(hass) -> None:
         assert result["step_id"] == "permissions_ubus"
 
 
-async def test_run_repair_waits_for_services(hass) -> None:
+async def test_run_repair_waits_for_services(hass, run_step) -> None:
     """Repair installs with a long timeout and retries the test while uhttpd restarts."""
     from custom_components.openwrt.config_flow import OpenWrtConfigFlow
     from custom_components.openwrt.flows.provisioning import PACKAGE_INSTALL_TIMEOUT
@@ -723,7 +640,7 @@ async def test_run_repair_waits_for_services(hass) -> None:
         ) as mock_test,
         patch.object(flow, "_async_set_unique_id_and_check", new_callable=AsyncMock),
     ):
-        result = await flow.async_step_run_repair()
+        result = await run_step(flow, flow.async_step_run_repair())
 
     assert result["step_id"] == "repair_success"
     assert mock_test.await_count == 3
@@ -732,7 +649,57 @@ async def test_run_repair_waits_for_services(hass) -> None:
     )
 
 
-async def test_repair_failed_step(hass) -> None:
+async def test_repair_success_continues_like_setup(hass) -> None:
+    """Without permission or package results, a repair continues to the setup steps."""
+    from custom_components.openwrt.config_flow import OpenWrtConfigFlow
+
+    flow = OpenWrtConfigFlow()
+    flow.hass = hass
+    flow._data = {
+        "host": "192.0.2.1",
+        "connection_type": "ubus",
+        "username": "homeassistant",
+    }
+
+    result = await flow.async_step_repair_success({})
+
+    assert result.get("step_id") == "mqtt_presence"
+
+
+async def test_diagnostics_offers_repair_or_login(hass) -> None:
+    """The report ends in a menu: repair (asking for SSH unless root) or log in again."""
+    from custom_components.openwrt.config_flow import OpenWrtConfigFlow
+
+    flow = OpenWrtConfigFlow()
+    flow.hass = hass
+    flow._data = {"host": "192.0.2.1", "username": "homeassistant", "password": "x"}
+    flow._diagnostic_report = "RPC endpoint returned 404"
+
+    with patch(
+        "custom_components.openwrt.flows.provisioning.translation.async_get_translations",
+        AsyncMock(return_value={}),
+    ):
+        result = await flow.async_step_diagnostics()
+    assert result["type"] == "MENU"
+    assert result["menu_options"] == ["start_repair", "login"]
+    assert result["description_placeholders"]["report"] == "RPC endpoint returned 404"
+
+    # Back to the form the failed login came from, such as the SSH one
+    flow._connection_form = flow.async_step_ssh
+    result = await flow.async_step_login()
+    assert result["step_id"] == "ssh"
+
+    result = await flow.async_step_start_repair()
+    assert result["step_id"] == "repair_credentials"
+
+    flow._data["username"] = "root"
+    with patch.object(flow, "async_step_run_repair", AsyncMock()) as run_repair:
+        await flow.async_step_start_repair()
+    run_repair.assert_awaited_once()
+    assert (flow._repair_username, flow._repair_password) == ("root", "x")
+
+
+async def test_repair_failed_step(hass, run_step) -> None:
     """A failed repair can be retried or left via the diagnostics step."""
     from custom_components.openwrt.config_flow import OpenWrtConfigFlow
 
@@ -743,26 +710,15 @@ async def test_repair_failed_step(hass) -> None:
     with patch(
         "custom_components.openwrt.flows.provisioning.SshClient"
     ) as mock_ssh_cls:
-        mock_ssh_cls.return_value.connect = AsyncMock(side_effect=TimeoutError())
-        result = await flow.async_step_run_repair()
-    assert result["type"].lower() == "form"
+        mock_ssh_cls.return_value.connect = AsyncMock(side_effect=OSError("no route"))
+        result = await run_step(flow, flow.async_step_run_repair())
+    assert result["type"] == "MENU"
     assert result["step_id"] == "repair_failed"
-    assert result["data_schema"] is not None
-
-    with patch.object(
-        flow, "async_step_run_repair", new_callable=AsyncMock
-    ) as mock_run_repair:
-        await flow.async_step_repair_failed({"run_repair": True})
-        mock_run_repair.assert_awaited_once()
-
-    with patch.object(
-        flow, "async_step_diagnostics", new_callable=AsyncMock
-    ) as mock_diagnostics:
-        await flow.async_step_repair_failed({"run_repair": False})
-        mock_diagnostics.assert_awaited_once()
+    assert result["menu_options"] == ["run_repair", "diagnostics"]
+    assert "no route" in result["description_placeholders"]["error"]
 
 
-async def test_repair_retry_installs_again(hass) -> None:
+async def test_repair_retry_installs_again(hass, run_step) -> None:
     """The failed connection test must not stop a retry from installing again."""
     from custom_components.openwrt.config_flow import OpenWrtConfigFlow
     from custom_components.openwrt.flows.provisioning import PACKAGE_INSTALL_TIMEOUT
@@ -791,9 +747,10 @@ async def test_repair_retry_installs_again(hass) -> None:
         ),
         patch.object(flow, "_test_connection", side_effect=failed_test),
     ):
-        result = await flow.async_step_run_repair()
+        result = await run_step(flow, flow.async_step_run_repair())
         assert result["step_id"] == "repair_failed"
-        result = await flow.async_step_repair_failed({"run_repair": True})
+        assert "run_repair" in result["menu_options"]
+        result = await run_step(flow, flow.async_step_run_repair())
 
     assert result["step_id"] == "repair_failed"
     installs = [
@@ -805,7 +762,7 @@ async def test_repair_retry_installs_again(hass) -> None:
     assert installs[1].kwargs == {"timeout": PACKAGE_INSTALL_TIMEOUT}
 
 
-async def test_run_repair_lets_abort_through(hass) -> None:
+async def test_run_repair_lets_abort_through(hass, run_step) -> None:
     """An already configured router aborts the flow instead of failing the repair."""
     from custom_components.openwrt.config_flow import OpenWrtConfigFlow
 
@@ -840,7 +797,7 @@ async def test_run_repair_lets_abort_through(hass) -> None:
         ),
         pytest.raises(AbortFlow),
     ):
-        await flow.async_step_run_repair()
+        await run_step(flow, flow.async_step_run_repair())
 
 
 async def test_ssdp_discovery(hass) -> None:

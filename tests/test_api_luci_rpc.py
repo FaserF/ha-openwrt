@@ -14,6 +14,7 @@ from yarl import URL
 from custom_components.openwrt.api.luci_rpc import (
     LuciRpcAuthError,
     LuciRpcClient,
+    LuciRpcConnectionError,
     LuciRpcError,
     LuciRpcTimeoutError,
 )
@@ -73,12 +74,67 @@ async def test_luci_connect_auth_error(luci_client: LuciRpcClient):
     """Test auth error handling."""
     mock_post = MagicMock()
     luci_client.session.post = mock_post
+    # What LuCI answers to a wrong password
     mock_post.return_value = MockResponse(
         200,
-        {"id": 1, "error": {"message": "Invalid credentials"}},
+        {"id": 1, "result": None, "error": None},
     )
 
     with pytest.raises(LuciRpcAuthError):
+        await luci_client.connect()
+
+
+# What LuCI answers to any login while rpcd is stopped
+_RPCD_DOWN = {
+    "id": 1,
+    "result": None,
+    "error": {
+        "message": "Invalid params.",
+        "data": "/usr/lib/lua/luci/controller/rpc.lua:71: attempt to index field 'sauth' (a boolean value)",
+        "code": -32602,
+    },
+}
+
+
+@pytest.mark.asyncio
+async def test_luci_connect_rpcd_down_is_not_auth_error(luci_client: LuciRpcClient):
+    """While rpcd restarts, the login fails without the password being wrong."""
+    luci_client.session.post = MagicMock(return_value=MockResponse(200, _RPCD_DOWN))
+
+    with pytest.raises(LuciRpcError) as err:
+        await luci_client.connect()
+    assert not isinstance(err.value, LuciRpcAuthError)
+
+
+@pytest.mark.asyncio
+async def test_luci_call_rpcd_down_is_not_auth_error(luci_client: LuciRpcClient):
+    """A call answers 403 while rpcd is stopped, and logging in again fails too."""
+
+    def _post(url, json=None, **_kwargs):
+        if url.endswith("/rpc/auth"):
+            return MockResponse(200, _RPCD_DOWN)
+        return MockResponse(403, {}, {"Content-Type": "text/html"})
+
+    luci_client._auth_token = "token"
+    luci_client.session.post = MagicMock(side_effect=_post)
+
+    with pytest.raises(LuciRpcError) as err:
+        await luci_client._rpc_call("sys", "hostname")
+    assert not isinstance(err.value, LuciRpcAuthError)
+
+
+@pytest.mark.asyncio
+async def test_luci_connect_uhttpd_down_is_connection_error(
+    luci_client: LuciRpcClient,
+):
+    """With uhttpd stopped the connection is refused."""
+    luci_client.session.post = MagicMock(
+        side_effect=aiohttp.ClientConnectorError(
+            MagicMock(), ConnectionRefusedError(111, "Connection refused")
+        )
+    )
+
+    with pytest.raises(LuciRpcConnectionError):
         await luci_client.connect()
 
 

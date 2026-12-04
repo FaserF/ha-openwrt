@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from functools import partial
 from typing import Any
 
 import voluptuous as vol
@@ -40,6 +41,7 @@ from .helpers import (
     should_redeploy_mqtt_presence,
     should_remove_broker_user,
 )
+from .progress import NextStep
 
 
 def create_client(*args: Any, **kwargs: Any) -> Any:
@@ -139,7 +141,17 @@ class OptionsMqttFlowMixin:
             ),
         )
 
-    async def async_step_options_do_deploy_mqtt_presence(self) -> ConfigFlowResult:
+    async def async_step_options_do_deploy_mqtt_presence(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Deploy MQTT presence to the router while showing progress."""
+        return await self._async_progress(
+            "options_do_deploy_mqtt_presence",
+            self._async_deploy_mqtt_presence,
+            shield=True,
+        )
+
+    async def _async_deploy_mqtt_presence(self) -> NextStep:
         """Perform the actual deployment in options flow."""
         from ..helpers.mqtt_presence import async_deploy_mqtt_presence
 
@@ -169,8 +181,8 @@ class OptionsMqttFlowMixin:
                 if should_remove_broker_user(old, current_opts):
                     await async_remove_broker_user(self.hass, old[CONF_MQTT_USERNAME])
                 if self._options.get(CONF_REDEPLOY_USER) and not self._root_credentials:
-                    return await self.async_step_options_redeploy_user()
-                return self.async_create_entry(title="", data=self._options)
+                    return self.async_step_options_redeploy_user
+                return lambda: self.async_create_entry(title="", data=self._options)
         except Exception as err:
             _LOGGER.exception("Deployment failed")
             error = str(err)
@@ -181,31 +193,21 @@ class OptionsMqttFlowMixin:
         # it if it was new.
         if current_opts.get(CONF_MQTT_MANAGED):
             await async_release_broker_user(self.hass, current_opts[CONF_MQTT_USERNAME])
-        return self.async_show_form(
+        return partial(self.async_step_options_deploy_failed, error=error)
+
+    async def async_step_options_deploy_failed(
+        self, user_input: dict[str, Any] | None = None, error: str | None = None
+    ) -> ConfigFlowResult:
+        """Show why the deployment failed, with Retry and Back."""
+        return self.async_show_menu(
             step_id="options_deploy_failed",
+            menu_options=["options_do_deploy_mqtt_presence", "options_mqtt_presence"],
             description_placeholders={"error": error or "Unknown error"},
         )
 
-    async def async_step_options_deploy_failed(
+    async def async_step_options_do_remove_mqtt_presence(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Handle deployment failure in options flow."""
-        if user_input is not None:
-            # Re-try the deployment or go back to settings
-            if user_input.get("action") == "retry":
-                return await self.async_step_options_do_deploy_mqtt_presence()
-            return await self.async_step_options_mqtt_presence()
-
-        return self.async_show_form(
-            step_id="options_deploy_failed",
-            data_schema=vol.Schema(
-                {
-                    vol.Required("action", default="retry"): vol.In(["retry", "back"]),
-                }
-            ),
-        )
-
-    async def async_step_options_do_remove_mqtt_presence(self) -> ConfigFlowResult:
         """Perform the actual MQTT presence removal in options flow."""
         from ..helpers.mqtt_presence import async_remove_mqtt_presence
 
@@ -222,35 +224,21 @@ class OptionsMqttFlowMixin:
             if success:
                 return self.async_create_entry(title="", data=self._options)
 
-            return self.async_show_form(
-                step_id="options_remove_failed",
-                description_placeholders={"error": error or "Unknown error"},
-            )
+            return await self.async_step_options_remove_failed(error=error)
         except Exception as err:
             _LOGGER.exception("Failed to clean up MQTT presence on router")
-            return self.async_show_form(
-                step_id="options_remove_failed",
-                description_placeholders={"error": str(err)},
-            )
+            return await self.async_step_options_remove_failed(error=str(err))
         finally:
             await client.disconnect()
 
     async def async_step_options_remove_failed(
-        self, user_input: dict[str, Any] | None = None
+        self, user_input: dict[str, Any] | None = None, error: str | None = None
     ) -> ConfigFlowResult:
-        """Handle MQTT presence removal failure in options flow."""
-        if user_input is not None:
-            if user_input.get("action") == "retry":
-                return await self.async_step_options_do_remove_mqtt_presence()
-            return await self.async_step_init()
-
-        return self.async_show_form(
+        """Show why the removal failed, with Retry and Back."""
+        return self.async_show_menu(
             step_id="options_remove_failed",
-            data_schema=vol.Schema(
-                {
-                    vol.Required("action", default="retry"): vol.In(["retry", "back"]),
-                }
-            ),
+            menu_options=["options_do_remove_mqtt_presence", "init"],
+            description_placeholders={"error": error or "Unknown error"},
         )
 
     async def async_step_options_redeploy_user(
@@ -273,7 +261,15 @@ class OptionsMqttFlowMixin:
             errors=errors,
         )
 
-    async def async_step_options_do_redeploy_user(self) -> ConfigFlowResult:
+    async def async_step_options_do_redeploy_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Redeploy the HA user and ACLs while showing progress."""
+        return await self._async_progress(
+            "options_do_redeploy_user", self._async_redeploy_user, shield=True
+        )
+
+    async def _async_redeploy_user(self) -> NextStep:
         """Perform the actual user redeployment."""
         # Use root credentials to redeploy the HA user
         root_data = {
@@ -294,36 +290,22 @@ class OptionsMqttFlowMixin:
                 if should_redeploy_mqtt_presence(
                     self._config_entry.options, self._options
                 ):
-                    return await self.async_step_options_mqtt_presence()
-                return await self.async_step_options_permissions()
-
-            return self.async_show_form(
-                step_id="options_redeploy_user_failed",
-                description_placeholders={"error": error or "Unknown error"},
-            )
+                    return self.async_step_options_mqtt_presence
+                return self.async_step_options_permissions
         except Exception as err:
             _LOGGER.exception("User redeployment failed")
-            return self.async_show_form(
-                step_id="options_redeploy_user_failed",
-                description_placeholders={"error": str(err)},
-            )
+            error = str(err)
         finally:
             await client.disconnect()
 
-    async def async_step_options_redeploy_user_failed(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Handle user redeployment failure."""
-        if user_input is not None:
-            if user_input.get("action") == "retry":
-                return await self.async_step_options_redeploy_user()
-            return await self.async_step_init()
+        return partial(self.async_step_options_redeploy_user_failed, error=error)
 
-        return self.async_show_form(
+    async def async_step_options_redeploy_user_failed(
+        self, user_input: dict[str, Any] | None = None, error: str | None = None
+    ) -> ConfigFlowResult:
+        """Show why the user redeployment failed, with Retry and Back."""
+        return self.async_show_menu(
             step_id="options_redeploy_user_failed",
-            data_schema=vol.Schema(
-                {
-                    vol.Required("action", default="retry"): vol.In(["retry", "back"]),
-                }
-            ),
+            menu_options=["options_redeploy_user", "init"],
+            description_placeholders={"error": error or "Unknown error"},
         )

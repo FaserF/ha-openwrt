@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -57,7 +58,9 @@ async def test_device_tracker_skips_when_mqtt_enabled(
         )
 
 
-async def test_config_flow_mqtt_steps(hass: HomeAssistant, mock_config_entry) -> None:
+async def test_config_flow_mqtt_steps(
+    hass: HomeAssistant, mock_config_entry, run_step
+) -> None:
     """Test the MQTT presence configuration steps in the config flow."""
     from custom_components.openwrt.config_flow import OpenWrtConfigFlow
 
@@ -104,7 +107,9 @@ async def test_config_flow_mqtt_steps(hass: HomeAssistant, mock_config_entry) ->
         with patch.object(
             flow, "async_create_entry", return_value=created_entry_result
         ) as mock_create_entry:
-            result = await flow.async_step_mqtt_zone({"mqtt_zone": "zone.work"})
+            result = await run_step(
+                flow, flow.async_step_mqtt_zone({"mqtt_zone": "zone.work"})
+            )
 
             assert mock_deploy.called
             assert mock_create_entry.called
@@ -116,7 +121,7 @@ async def test_config_flow_mqtt_steps(hass: HomeAssistant, mock_config_entry) ->
 
 
 async def test_options_flow_mqtt_redeploy(
-    hass: HomeAssistant, mock_config_entry
+    hass: HomeAssistant, mock_config_entry, run_step
 ) -> None:
     """Test the MQTT presence re-deployment in options flow."""
     from custom_components.openwrt.config_flow import OpenWrtOptionsFlow
@@ -177,14 +182,17 @@ async def test_options_flow_mqtt_redeploy(
         assert result["step_id"] == "options_select_devices"
 
         # Submit whitelist selection -> triggers deploy and finishes
-        result = await flow.async_step_options_select_devices(
-            {"tracked_devices": ["11:22:33:44:55:66"]}
+        result = await run_step(
+            flow,
+            flow.async_step_options_select_devices(
+                {"tracked_devices": ["11:22:33:44:55:66"]}
+            ),
         )
         assert mock_deploy.called
 
 
 async def test_options_flow_consider_home_change_triggers_redeploy(
-    hass: HomeAssistant, mock_config_entry
+    hass: HomeAssistant, mock_config_entry, run_step
 ) -> None:
     """Test that changing consider_home when MQTT is enabled auto-redeploys scripts to router."""
     from custom_components.openwrt.config_flow import OpenWrtOptionsFlow
@@ -240,8 +248,11 @@ async def test_options_flow_consider_home_change_triggers_redeploy(
         result = await flow.async_step_options_packages({"track_devices": True})
         assert result["step_id"] == "options_select_devices"
 
-        result = await flow.async_step_options_select_devices(
-            {"tracked_devices": ["11:22:33:44:55:66"]}
+        result = await run_step(
+            flow,
+            flow.async_step_options_select_devices(
+                {"tracked_devices": ["11:22:33:44:55:66"]}
+            ),
         )
         assert mock_deploy.called
         # Verify consider_home parameter passed to async_deploy_mqtt_presence was 300
@@ -249,7 +260,7 @@ async def test_options_flow_consider_home_change_triggers_redeploy(
 
 
 async def test_options_flow_mqtt_removal(
-    hass: HomeAssistant, mock_config_entry
+    hass: HomeAssistant, mock_config_entry, run_step
 ) -> None:
     """Test disabling MQTT presence defers removal to finalization."""
     from custom_components.openwrt.config_flow import OpenWrtOptionsFlow
@@ -293,13 +304,15 @@ async def test_options_flow_mqtt_removal(
         assert not mock_remove.called
 
         # 3. Finalize from packages step
-        result = await flow.async_step_options_packages({"track_devices": False})
+        result = await run_step(
+            flow, flow.async_step_options_packages({"track_devices": False})
+        )
         assert result["type"] in ("create_entry", "CREATE_ENTRY")
         assert mock_remove.called
 
 
 async def test_options_flow_mqtt_disable_in_substep(
-    hass: HomeAssistant, mock_config_entry
+    hass: HomeAssistant, mock_config_entry, run_step
 ) -> None:
     """Test disabling MQTT presence in options_mqtt_presence sub-step correctly removes presence."""
     from custom_components.openwrt.config_flow import OpenWrtOptionsFlow
@@ -349,14 +362,16 @@ async def test_options_flow_mqtt_disable_in_substep(
 
         # Finalize
         result = await flow.async_step_options_permissions({"acknowledge": True})
-        result = await flow.async_step_options_packages({"track_devices": False})
+        result = await run_step(
+            flow, flow.async_step_options_packages({"track_devices": False})
+        )
         assert result["type"] in ("create_entry", "CREATE_ENTRY")
         assert result["data"][CONF_MQTT_PASSWORD] == stored
         assert mock_remove.called
 
 
 async def test_options_flow_mqtt_removal_failure(
-    hass: HomeAssistant, mock_config_entry
+    hass: HomeAssistant, mock_config_entry, run_step
 ) -> None:
     """Test that failed removal stops entry creation and shows retry form."""
     from custom_components.openwrt.config_flow import OpenWrtOptionsFlow
@@ -391,14 +406,16 @@ async def test_options_flow_mqtt_removal_failure(
     ):
         result = await flow.async_step_init({CONF_MQTT_PRESENCE: False})
         result = await flow.async_step_options_permissions({"acknowledge": True})
-        result = await flow.async_step_options_packages({"track_devices": False})
+        result = await run_step(
+            flow, flow.async_step_options_packages({"track_devices": False})
+        )
 
         assert result["step_id"] == "options_remove_failed"
         assert mock_remove.called
 
 
 async def test_options_flow_combined_redeploy_user_and_mqtt(
-    hass: HomeAssistant, mock_config_entry
+    hass: HomeAssistant, mock_config_entry, run_step
 ) -> None:
     """Test that requesting user redeploy and MQTT redeploy processes both sequentially."""
     from custom_components.openwrt.config_flow import OpenWrtOptionsFlow
@@ -428,11 +445,41 @@ async def test_options_flow_combined_redeploy_user_and_mqtt(
         assert result["step_id"] == "options_redeploy_user"
 
         # 2. Provide root credentials for user redeploy
-        result = await flow.async_step_options_redeploy_user(
-            {"username": "root", "password": "password"}
+        result = await run_step(
+            flow,
+            flow.async_step_options_redeploy_user(
+                {"username": "root", "password": "password"}
+            ),
         )
         # Should transition to options_mqtt_presence next instead of skipping MQTT!
         assert result["step_id"] == "options_mqtt_presence"
+
+
+async def test_options_flow_redeploy_user_failure(
+    hass, mock_config_entry, run_step
+) -> None:
+    """A failed user redeploy shows the error and offers the root login or the options."""
+    from custom_components.openwrt.config_flow import OpenWrtOptionsFlow
+
+    flow = OpenWrtOptionsFlow(mock_config_entry)
+    flow.hass = hass
+
+    with patch(
+        "custom_components.openwrt.config_flow.create_client",
+        return_value=AsyncMock(
+            provision_user=AsyncMock(return_value=(False, "Access denied"))
+        ),
+    ):
+        result = await run_step(
+            flow,
+            flow.async_step_options_redeploy_user(
+                {"username": "root", "password": "wrong"}
+            ),
+        )
+
+    assert result["step_id"] == "options_redeploy_user_failed"
+    assert result["menu_options"] == ["options_redeploy_user", "init"]
+    assert result["description_placeholders"] == {"error": "Access denied"}
 
 
 async def test_should_redeploy_mqtt_presence_helper() -> None:
@@ -1080,7 +1127,9 @@ async def test_presence_templates_hostapd_variants_and_mlo(tmp_path) -> None:
     assert "-t presence/aa_bb_cc_dd_ee_01 " in log_text
 
 
-async def test_setup_flow_saves_last_mqtt_presence_choice(hass: HomeAssistant) -> None:
+async def test_setup_flow_saves_last_mqtt_presence_choice(
+    hass: HomeAssistant, run_step
+) -> None:
     """Going back from a failed deploy and unticking saves MQTT presence as off.
 
     The failed deploy's scripts are removed from the router too.
@@ -1117,9 +1166,11 @@ async def test_setup_flow_saves_last_mqtt_presence_choice(hass: HomeAssistant) -
         patch.object(flow, "async_create_entry", return_value={}) as create_entry,
     ):
         await flow.async_step_mqtt_presence(on)
-        result = await flow.async_step_mqtt_zone({CONF_MQTT_ZONE: "zone.home"})
+        result = await run_step(
+            flow, flow.async_step_mqtt_zone({CONF_MQTT_ZONE: "zone.home"})
+        )
         assert result["step_id"] == "deploy_failed"
-        result = await flow.async_step_deploy_failed({"action": "back"})
+        result = await flow.async_step_mqtt_presence()
         assert result["step_id"] == "mqtt_presence"
         await flow.async_step_mqtt_presence({**on, CONF_MQTT_PRESENCE: False})
 
@@ -1201,7 +1252,7 @@ async def test_reconfigure_turning_tracking_off_removes_mqtt_presence(
 
 
 async def test_reconfigure_failed_redeploy_keeps_running_presence(
-    hass: HomeAssistant,
+    hass: HomeAssistant, run_step
 ) -> None:
     """A failed redeploy leaves a reconfigured entry's deployment alone."""
     from custom_components.openwrt.config_flow import OpenWrtConfigFlow
@@ -1231,14 +1282,14 @@ async def test_reconfigure_failed_redeploy_keeps_running_presence(
         ),
         patch.object(flow, "_get_reconfigure_entry", create=True, return_value=entry),
     ):
-        result = await flow.async_step_do_deploy_mqtt_presence()
+        result = await run_step(flow, flow.async_step_do_deploy_mqtt_presence())
 
     assert result["step_id"] == "deploy_failed"
     remove.assert_not_called()
 
 
 async def test_reconfigure_back_to_saved_values_after_a_failed_deploy_redeploys(
-    hass: HomeAssistant,
+    hass: HomeAssistant, run_step
 ) -> None:
     """A failed try rewrote the router's settings, so the saved ones go back."""
     from custom_components.openwrt.config_flow import OpenWrtConfigFlow
@@ -1271,9 +1322,9 @@ async def test_reconfigure_back_to_saved_values_after_a_failed_deploy_redeploys(
         patch.object(flow, "_get_reconfigure_entry", create=True, return_value=entry),
         patch.object(flow, "_create_entry", return_value="saved"),
     ):
-        result = await flow.async_step_do_deploy_mqtt_presence()
+        result = await run_step(flow, flow.async_step_do_deploy_mqtt_presence())
         assert result["step_id"] == "deploy_failed"
-        await flow.async_step_deploy_failed({"action": "back"})
+        # The menu's "back" option opens the MQTT presence step
         await flow.async_step_mqtt_presence(
             {
                 CONF_MQTT_PRESENCE: True,
@@ -1284,7 +1335,10 @@ async def test_reconfigure_back_to_saved_values_after_a_failed_deploy_redeploys(
             }
         )
         assert flow._data == {CONF_HOST: "192.0.2.1", **saved}
-        assert await flow.async_step_mqtt_zone({CONF_MQTT_ZONE: "zone.home"}) == "saved"
+        result = await run_step(
+            flow, flow.async_step_mqtt_zone({CONF_MQTT_ZONE: "zone.home"})
+        )
+        assert result == "saved"
 
     assert [call.args[2]["broker"] for call in deploy.call_args_list] == [
         "192.0.2.11",
@@ -1316,6 +1370,85 @@ async def test_reconfigure_keeping_mqtt_presence_leaves_the_router_alone(
 
     assert update_entry.call_args.kwargs["options"][CONF_MQTT_PRESENCE] is True
     remove.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("options_flow", "step", "failed", "retry", "back"),
+    [
+        (
+            False,
+            "do_deploy_mqtt_presence",
+            "deploy_failed",
+            "do_deploy_mqtt_presence",
+            "mqtt_presence",
+        ),
+        (
+            True,
+            "options_do_deploy_mqtt_presence",
+            "options_deploy_failed",
+            "options_do_deploy_mqtt_presence",
+            "options_mqtt_presence",
+        ),
+        (
+            True,
+            "options_do_remove_mqtt_presence",
+            "options_remove_failed",
+            "options_do_remove_mqtt_presence",
+            "init",
+        ),
+        (
+            True,
+            "options_do_redeploy_user",
+            "options_redeploy_user_failed",
+            "options_redeploy_user",
+            "init",
+        ),
+    ],
+)
+async def test_failed_router_change_offers_retry_and_back(
+    hass: HomeAssistant, run_step, options_flow, step, failed, retry, back
+) -> None:
+    """A failed router change shows the error with a Retry and a Back choice."""
+    from custom_components.openwrt.config_flow import (
+        OpenWrtConfigFlow,
+        OpenWrtOptionsFlow,
+    )
+
+    if options_flow:
+        entry = MagicMock(
+            entry_id="e",
+            title="router",
+            data={CONF_HOST: "192.0.2.1", CONF_USERNAME: "ha", CONF_PASSWORD: "pw"},
+            options={},
+        )
+        flow = OpenWrtOptionsFlow(entry)
+        flow._root_credentials = {CONF_USERNAME: "root", CONF_PASSWORD: "pw"}
+    else:
+        flow = OpenWrtConfigFlow()
+        flow.context = {"source": "user"}
+        flow._data = {CONF_HOST: "192.0.2.1"}
+    flow.hass = hass
+
+    client = AsyncMock()
+    client.provision_user.return_value = (False, "boom")
+    helpers = "custom_components.openwrt.helpers.mqtt_presence"
+    with (
+        patch(f"{helpers}.async_deploy_mqtt_presence", return_value=(False, "boom")),
+        patch(f"{helpers}.async_remove_mqtt_presence", return_value=(False, "boom")),
+        patch(
+            "custom_components.openwrt.config_flow.create_client", return_value=client
+        ),
+    ):
+        result = await run_step(flow, getattr(flow, f"async_step_{step}")())
+
+    assert result["type"] == "MENU"
+    assert result["step_id"] == failed
+    assert result["menu_options"] == [retry, back]
+    assert result["description_placeholders"] == {"error": "boom"}
+    # Home Assistant needs a step for the menu itself and for each choice,
+    # and calls the chosen one with None.
+    for step_id in (failed, *result["menu_options"]):
+        inspect.signature(getattr(flow, f"async_step_{step_id}")).bind(None)
 
 
 @pytest.mark.parametrize("source", ["user", "reconfigure"])
