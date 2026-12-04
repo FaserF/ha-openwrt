@@ -180,7 +180,7 @@
       },
       "mqtt_presence": {
         "title": "MQTT Presence Detection (Optional)",
-        "description": "Enable MQTT-based presence detection for higher reliability and lower latency.",
+        "description": "Enable MQTT-based presence detection for higher reliability and lower latency.\n\nThe broker is pre-filled with the one Home Assistant uses. With the Mosquitto broker app, leave username and password empty and Home Assistant creates and manages a login for this router; with any other broker, enter the login the router should use.",
         "data": {
           "mqtt_presence": "Enable MQTT Presence Detection",
           "mqtt_broker": "MQTT Broker (reachable from router)",
@@ -247,7 +247,7 @@
           "target_override": "Target Override (e.g. arch/subtarget)",
           "skip_random_mac": "Ignore devices with randomized MAC addresses",
           "mqtt_presence": "Enable MQTT Presence Detection",
-          "redeploy_mqtt": "Re-deploy MQTT Presence Scripts",
+          "redeploy_mqtt": "Re-deploy MQTT Presence Scripts (also renews a managed MQTT login's password)",
           "redeploy_user": "Re-deploy Home Assistant User & ACLs",
           "trust_stale_arp": "Trust ARP 'STALE' state for presence",
           "trust_bridge_fdb": "Trust Bridge FDB for presence (Wired)",
@@ -305,7 +305,7 @@
       },
       "options_mqtt_presence": {
         "title": "MQTT Presence Detection (Optional)",
-        "description": "Enable MQTT-based presence detection for higher reliability and lower latency.",
+        "description": "Enable MQTT-based presence detection for higher reliability and lower latency.\n\nThe broker is pre-filled with the one Home Assistant uses. With the Mosquitto broker app, leave username and password empty and Home Assistant creates and manages a login for this router; with any other broker, enter the login the router should use.",
         "data": {
           "mqtt_presence": "Enable MQTT Presence Detection",
           "mqtt_broker": "MQTT Broker (reachable from router)",

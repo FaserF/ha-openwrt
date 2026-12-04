@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant
 
 from custom_components.openwrt.const import (
     CONF_MQTT_BROKER,
+    CONF_MQTT_MANAGED,
     CONF_MQTT_PASSWORD,
     CONF_MQTT_PORT,
     CONF_MQTT_PRESENCE,
@@ -19,6 +20,7 @@ from custom_components.openwrt.const import (
     DOMAIN,
 )
 from custom_components.openwrt.device_tracker import async_setup_entry
+from custom_components.openwrt.flows.helpers import PASSWORD_UNCHANGED
 
 
 @pytest.fixture
@@ -302,7 +304,8 @@ async def test_options_flow_mqtt_disable_in_substep(
     """Test disabling MQTT presence in options_mqtt_presence sub-step correctly removes presence."""
     from custom_components.openwrt.config_flow import OpenWrtOptionsFlow
 
-    mock_config_entry.options = {CONF_MQTT_PRESENCE: True}
+    stored = "kept-" + mock_config_entry.entry_id
+    mock_config_entry.options = {CONF_MQTT_PRESENCE: True, CONF_MQTT_PASSWORD: stored}
     mock_config_entry.add_to_hass(hass)
 
     flow = OpenWrtOptionsFlow(mock_config_entry)
@@ -337,8 +340,9 @@ async def test_options_flow_mqtt_disable_in_substep(
         assert result["step_id"] == "options_mqtt_presence"
 
         # Disable MQTT in sub-step
+        # The form's password field still holds the placeholder.
         result = await flow.async_step_options_mqtt_presence(
-            {CONF_MQTT_PRESENCE: False}
+            {CONF_MQTT_PRESENCE: False, CONF_MQTT_PASSWORD: PASSWORD_UNCHANGED}
         )
         assert result["step_id"] == "options_permissions"
         assert not mock_remove.called
@@ -347,6 +351,7 @@ async def test_options_flow_mqtt_disable_in_substep(
         result = await flow.async_step_options_permissions({"acknowledge": True})
         result = await flow.async_step_options_packages({"track_devices": False})
         assert result["type"] in ("create_entry", "CREATE_ENTRY")
+        assert result["data"][CONF_MQTT_PASSWORD] == stored
         assert mock_remove.called
 
 
@@ -1139,8 +1144,8 @@ async def test_reconfigure_turning_mqtt_presence_off_removes_it(
     client = AsyncMock()
 
     form = await flow.async_step_mqtt_presence()
-    shown = {str(key): key.default() for key in form["data_schema"].schema}
-    assert shown[CONF_MQTT_PRESENCE] is True
+    toggle = next(k for k in form["data_schema"].schema if k == CONF_MQTT_PRESENCE)
+    assert toggle.default() is True
 
     with (
         patch(
@@ -1242,6 +1247,9 @@ async def test_reconfigure_back_to_saved_values_after_a_failed_deploy_redeploys(
         CONF_MQTT_PRESENCE: True,
         CONF_MQTT_BROKER: "192.0.2.10",
         CONF_MQTT_PORT: 1883,
+        CONF_MQTT_USERNAME: "router",
+        CONF_MQTT_PASSWORD: "stored-mqtt-password",
+        CONF_MQTT_MANAGED: False,
         CONF_MQTT_ZONE: "zone.home",
     }
     entry = MagicMock(options=saved)
@@ -1271,8 +1279,11 @@ async def test_reconfigure_back_to_saved_values_after_a_failed_deploy_redeploys(
                 CONF_MQTT_PRESENCE: True,
                 CONF_MQTT_BROKER: "192.0.2.10",
                 CONF_MQTT_PORT: 1883,
+                CONF_MQTT_USERNAME: "router",
+                CONF_MQTT_PASSWORD: PASSWORD_UNCHANGED,
             }
         )
+        assert flow._data == {CONF_HOST: "192.0.2.1", **saved}
         assert await flow.async_step_mqtt_zone({CONF_MQTT_ZONE: "zone.home"}) == "saved"
 
     assert [call.args[2]["broker"] for call in deploy.call_args_list] == [
@@ -1437,3 +1448,16 @@ async def test_reconfigure_without_presence_changes_skips_the_deploy(
     assert result["reason"] == "reconfigure_successful"
     assert update_entry.call_args.kwargs["options"][CONF_MQTT_PRESENCE] is True
     deploy.assert_not_called()
+
+
+def test_healthcheck_reads_the_password_from_mosquittos_options() -> None:
+    """presence_mqtt.conf has no password, and argv would show it in ps."""
+    from pathlib import Path
+
+    script = (
+        Path(__file__).parents[1]
+        / "custom_components/openwrt/helpers/presence_templates/scripts/healthcheck.sh"
+    ).read_text(encoding="utf-8")
+
+    assert "PASS" not in script
+    assert "export XDG_CONFIG_HOME" in script

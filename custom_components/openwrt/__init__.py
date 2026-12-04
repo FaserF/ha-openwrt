@@ -28,6 +28,10 @@ from .api.luci_rpc import LuciRpcAuthError, LuciRpcError
 from .api.ssh import SshAuthError, SshError
 from .api.ubus import UbusAuthError, UbusError
 from .const import (
+    CONF_MQTT_MANAGED,
+    CONF_MQTT_PASSWORD,
+    CONF_MQTT_PRESENCE,
+    CONF_MQTT_USERNAME,
     DATA_CLIENT,
     DATA_COORDINATOR,
     DOMAIN,
@@ -35,6 +39,11 @@ from .const import (
     SERVICE_REBOOT,
 )
 from .coordinator import OpenWrtDataCoordinator, create_client
+from .helpers.mqtt_broker import (
+    async_ensure_broker_user,
+    async_remove_broker_user,
+    broker_user_display_name,
+)
 from .services import register_services
 
 _register_services = register_services
@@ -253,8 +262,29 @@ async def _async_cleanup_disabled_features(
                 dev_reg.async_remove_device(dev.id)
 
 
+async def _async_repair_broker_user(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Recreate the managed MQTT login if it was deleted or its password changed.
+
+    The router keeps the credentials stored in the entry, so restoring them on
+    Home Assistant's side is enough; the router is not touched.
+    """
+    options = entry.options
+    if not (options.get(CONF_MQTT_PRESENCE) and options.get(CONF_MQTT_MANAGED)):
+        return
+    try:
+        await async_ensure_broker_user(
+            hass,
+            options[CONF_MQTT_USERNAME],
+            options[CONF_MQTT_PASSWORD],
+            broker_user_display_name(entry.title),
+        )
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.warning("Could not check the MQTT presence login: %s", err)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up from a config entry."""
+    await _async_repair_broker_user(hass, entry)
     client = create_client(hass, {**entry.data, **entry.options})
     coordinator = OpenWrtDataCoordinator(hass, entry, client)
 
@@ -328,6 +358,31 @@ async def async_unload_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> 
         await coordinator.async_shutdown()
 
     return unload_ok
+
+
+# Longest a removed entry waits for its router, disconnect included.
+REMOVE_ENTRY_ROUTER_TIMEOUT = 60
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Undo MQTT presence when the router is removed: its login and its scripts."""
+    if entry.options.get(CONF_MQTT_MANAGED) and entry.options.get(CONF_MQTT_USERNAME):
+        await async_remove_broker_user(hass, entry.options[CONF_MQTT_USERNAME])
+    if not entry.options.get(CONF_MQTT_PRESENCE):
+        return
+    from .helpers.mqtt_presence import async_remove_mqtt_presence
+
+    # Best effort: the router may be offline, and removal must not hang on it.
+    client = create_client(hass, dict(entry.data))
+    try:
+        async with asyncio.timeout(REMOVE_ENTRY_ROUTER_TIMEOUT):
+            try:
+                await client.connect()
+                await async_remove_mqtt_presence(client)
+            finally:
+                await client.disconnect()
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.warning("Could not remove the MQTT presence scripts: %s", err)
 
 
 async def async_remove_config_entry_device(

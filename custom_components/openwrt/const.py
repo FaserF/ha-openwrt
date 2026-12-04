@@ -32,6 +32,8 @@ CONF_MQTT_PORT: Final = "mqtt_port"
 CONF_MQTT_USERNAME: Final = "mqtt_username"
 CONF_MQTT_PASSWORD: Final = "mqtt_password"
 CONF_MQTT_ZONE: Final = "mqtt_zone"
+# True when the broker login is a Home Assistant user this integration manages.
+CONF_MQTT_MANAGED: Final = "mqtt_managed"
 CONF_REDEPLOY_MQTT: Final = "redeploy_mqtt"
 CONF_TRUST_STALE_ARP: Final = "trust_stale_arp"
 CONF_TRUST_BRIDGE_FDB: Final = "trust_bridge_fdb"

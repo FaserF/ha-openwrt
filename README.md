@@ -81,6 +81,7 @@ Supports **OpenWrt 25.12** and newer (older versions are supported via `opkg` fa
   - Integration with native presence detection scripts provided by this project.
   - High-performance, low-latency tracking via MQTT events instead of polling.
   - Automatic script deployment and configuration directly from the Home Assistant UI.
+  - With the Mosquitto broker app, a separate MQTT login for each router is created and managed for you.
 
   > [!IMPORTANT]
   > **Randomized MACs**: The "Ignore devices with randomized MAC addresses" option currently **only applies to native device tracking**. MQTT presence detection (via native scripts) will still track and create entities for randomized MAC addresses if they connect to your WiFi.

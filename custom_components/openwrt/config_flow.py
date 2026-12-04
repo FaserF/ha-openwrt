@@ -31,6 +31,7 @@ from .const import (
     CONF_ENABLE_VPN,
     CONF_MANUAL_TRACKED_DEVICES,
     CONF_MQTT_BROKER,
+    CONF_MQTT_MANAGED,
     CONF_MQTT_PASSWORD,
     CONF_MQTT_PORT,
     CONF_MQTT_PRESENCE,
@@ -60,10 +61,12 @@ from .flows.helpers import (
     _generate_permission_table,
     _resolve_tracked_device_label,
     should_redeploy_mqtt_presence,
+    should_remove_broker_user,
     should_remove_mqtt_presence,
 )
 from .flows.options import OpenWrtOptionsFlow
 from .flows.provisioning import ProvisioningFlowMixin
+from .helpers.mqtt_broker import async_remove_broker_user
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -182,6 +185,7 @@ class OpenWrtConfigFlow(
             CONF_MQTT_USERNAME,
             CONF_MQTT_PASSWORD,
             CONF_MQTT_ZONE,
+            CONF_MQTT_MANAGED,
             CONF_TRACKED_DEVICES,
             CONF_MANUAL_TRACKED_DEVICES,
             CONF_ENABLE_FIREWALL,
@@ -205,8 +209,13 @@ class OpenWrtConfigFlow(
 
         if self.source == SOURCE_RECONFIGURE:
             entry = self._get_reconfigure_entry()
+            old = entry.options
+            # Revoke a managed login the router no longer uses before anything
+            # else, as the options flow does.
+            if should_remove_broker_user(old, options):
+                await async_remove_broker_user(self.hass, old[CONF_MQTT_USERNAME])
             # Save nothing while the router still runs it, so the user can retry.
-            if should_remove_mqtt_presence(entry.options, options) and (
+            if should_remove_mqtt_presence(old, options) and (
                 error := await self._async_remove_mqtt_presence()
             ):
                 return self.async_abort(
