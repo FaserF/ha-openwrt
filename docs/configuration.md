@@ -10,7 +10,7 @@ Adding your OpenWrt router is entirely done via the UI. **No YAML configuration 
     - Select your connection method: **Ubus (HTTP/HTTPS)** is highly recommended.
     - Enter your router's IP/Hostname, Username (usually `root`), and Password.
     - For Ubus, ensure the `uhttpd-mod-ubus` package is installed on your router.
-    - **Account Provisioning**: If connecting as `root`, the integration can create a dedicated `homeassistant` user with separate credentials and configure its ACLs. The provisioned account can execute shell commands as root; it is not a restricted or read-only account.
+    - **Account Provisioning**: If connecting as `root`, the integration can create a dedicated `homeassistant` user with separate credentials and configure its ACLs. The provisioned account can execute shell commands as root; it is not a restricted or read-only account. Its password is shown once; if it is lost, see [Lost the password of the `homeassistant` account](troubleshooting.md#lost-the-password-of-the-homeassistant-account).
     - **Connection Diagnostics**: If setup fails, a detailed diagnostic report will be displayed to help you identify the cause (e.g. firewall blocking, missing packages, or incorrect ACLs).
 
 ## Supported Connection Methods

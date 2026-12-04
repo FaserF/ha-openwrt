@@ -4,17 +4,22 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import re
 import socket
+from functools import partial
 from typing import Any
 
 import aiohttp
 import voluptuous as vol
 from homeassistant.config_entries import (
+    SOURCE_RECONFIGURE,
     ConfigFlowResult,
 )
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.redact import async_redact_data
 
+from ..api.base import DiagnosticResult
 from ..api.luci_rpc import (
     LuciRpcAuthError,
     LuciRpcConnectionError,
@@ -60,6 +65,7 @@ from ..const import (
     SECRET_KEYS,
 )
 from .helpers import _generate_diagnostic_report, selector, translation
+from .progress import NextStep
 
 
 def async_get_clientsession(*args: Any, **kwargs: Any) -> Any:
@@ -76,11 +82,17 @@ def create_client(*args: Any, **kwargs: Any) -> Any:
 
 _LOGGER = logging.getLogger(__name__)
 
+# Seconds the diagnostics after a failed connection test may take.
+DIAGNOSTICS_TIMEOUT = 15
+
 CONNECTION_TYPE_MAP = {
     CONNECTION_TYPE_UBUS: "ubus (HTTP/HTTPS)",
     CONNECTION_TYPE_LUCI_RPC: "LuCI RPC",
     CONNECTION_TYPE_SSH: "SSH (not recommended)",
 }
+
+# A unique ID in the form dr.format_mac() returns
+_MAC_UNIQUE_ID = re.compile(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}")
 
 
 class AuthFlowMixin:
@@ -89,12 +101,11 @@ class AuthFlowMixin:
     async def async_step_credentials(
         self,
         user_input: dict[str, Any] | None = None,
+        errors: dict[str, str] | None = None,
     ) -> ConfigFlowResult:
         """Handle credentials step for ubus/LuCI RPC."""
-        errors: dict[str, str] = {}
-
         if user_input is not None:
-            self._data.update(user_input)
+            self._data.update(self._keep_stored_secrets(user_input))
 
             if not user_input.get(CONF_PORT):
                 if self._data.get(CONF_USE_SSL, False):
@@ -102,16 +113,8 @@ class AuthFlowMixin:
                 else:
                     self._data[CONF_PORT] = DEFAULT_PORT_UBUS
 
-            error = await self._test_connection(self._data)
-            if error:
-                if self._diagnostic_report:
-                    return await self.async_step_diagnostics()
-                errors["base"] = error
-            else:
-                await self._async_set_unique_id_and_check()
-                if self._data.get(CONF_USERNAME) == "root":
-                    return await self.async_step_provision_user()
-                return await self.async_step_permissions()
+            self._connection_form = self.async_step_credentials
+            return await self.async_step_test_connection()
 
         host = self._data.get(CONF_HOST, "")
         connection_type = self._data.get(CONF_CONNECTION_TYPE, CONNECTION_TYPE_UBUS)
@@ -125,7 +128,7 @@ class AuthFlowMixin:
         return self.async_show_form(
             step_id="credentials",
             data_schema=self._async_credentials_schema(),
-            errors=errors,
+            errors=errors or {},
             description_placeholders={
                 "host": host,
                 "connection_type": CONNECTION_TYPE_MAP.get(
@@ -146,10 +149,7 @@ class AuthFlowMixin:
                 CONF_USERNAME,
                 default=self._data.get(CONF_USERNAME, DEFAULT_USERNAME),
             ): str,
-            vol.Required(
-                CONF_PASSWORD,
-                default=self._data.get(CONF_PASSWORD, ""),
-            ): str,
+            self._secret_field(vol.Required, CONF_PASSWORD): str,
             vol.Required(
                 CONF_USE_SSL,
                 default=self._data.get(CONF_USE_SSL, DEFAULT_USE_SSL),
@@ -188,31 +188,22 @@ class AuthFlowMixin:
     async def async_step_ssh(
         self,
         user_input: dict[str, Any] | None = None,
+        errors: dict[str, str] | None = None,
     ) -> ConfigFlowResult:
         """Handle SSH connection step."""
-        errors: dict[str, str] = {}
-
         if user_input is not None:
-            self._data.update(user_input)
+            self._data.update(self._keep_stored_secrets(user_input))
 
             if not user_input.get(CONF_PORT):
                 self._data[CONF_PORT] = DEFAULT_PORT_SSH
 
-            error = await self._test_connection(self._data)
-            if error:
-                if self._diagnostic_report:
-                    return await self.async_step_diagnostics()
-                errors["base"] = error
-            else:
-                await self._async_set_unique_id_and_check()
-                if self._data.get(CONF_USERNAME) == "root":
-                    return await self.async_step_provision_user()
-                return await self.async_step_permissions()
+            self._connection_form = self.async_step_ssh
+            return await self.async_step_test_connection()
 
         return self.async_show_form(
             step_id="ssh",
             data_schema=self._async_ssh_schema(),
-            errors=errors,
+            errors=errors or {},
             description_placeholders={
                 "host": self._data.get(CONF_HOST, ""),
                 "security_link": "https://github.com/FaserF/ha-openwrt/blob/main/SECURITY.md",
@@ -227,14 +218,8 @@ class AuthFlowMixin:
                     CONF_USERNAME,
                     default=self._data.get(CONF_USERNAME, DEFAULT_USERNAME),
                 ): str,
-                vol.Optional(
-                    CONF_PASSWORD,
-                    default=self._data.get(CONF_PASSWORD, ""),
-                ): str,
-                vol.Optional(
-                    CONF_SSH_KEY,
-                    default=self._data.get(CONF_SSH_KEY, ""),
-                ): str,
+                self._secret_field(vol.Optional, CONF_PASSWORD): str,
+                self._secret_field(vol.Optional, CONF_SSH_KEY): str,
                 vol.Optional(
                     CONF_DHCP_SOFTWARE,
                     default=self._data.get(CONF_DHCP_SOFTWARE, "auto"),
@@ -246,36 +231,127 @@ class AuthFlowMixin:
             },
         )
 
+    async def async_step_test_connection(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Test the login from the credentials or SSH form while showing progress."""
+        return await self._async_progress("test_connection", self._async_check_login)
+
+    async def _async_check_login(self) -> NextStep:
+        """Test the connection and pick the step that follows."""
+        error = await self._test_connection(self._data)
+        if not error:
+            return self._async_connected
+        if self._diagnostic_report:
+            return self.async_step_diagnostics
+        return partial(self._connection_form, errors={"base": error})
+
+    async def _async_connected(self) -> ConfigFlowResult:
+        """Go on after a successful connection test."""
+        await self._async_set_unique_id_and_check()
+        if self._data.get(CONF_USERNAME) == "root":
+            return await self.async_step_provision_user()
+        return await self.async_step_permissions()
+
+    def _secret_field(
+        self, marker: type[vol.Required | vol.Optional], key: str
+    ) -> vol.Marker:
+        """Return the schema key of a password or SSH key field.
+
+        Reconfigure leaves it empty: the stored value must not reach the
+        browser, where an admin could reveal it. Empty keeps the stored value
+        (see _keep_stored_secrets).
+        """
+        if self.source == SOURCE_RECONFIGURE:
+            return vol.Optional(key)
+        return marker(key, default=self._data.get(key, ""))
+
+    def _keep_stored_secrets(self, user_input: dict[str, Any]) -> dict[str, Any]:
+        """In reconfigure, fill the secret fields left empty from the entry."""
+        if self.source != SOURCE_RECONFIGURE:
+            return user_input
+        stored = self._get_reconfigure_entry().data
+        if (
+            user_input.get(CONF_PASSWORD)
+            and not user_input.get(CONF_SSH_KEY)
+            and stored.get(CONF_SSH_KEY)
+        ):
+            # The SSH client logs in with a stored key and ignores the
+            # password, so a new password alone replaces the key
+            return {**user_input, CONF_SSH_KEY: ""}
+        return {
+            **user_input,
+            **{
+                key: stored[key]
+                for key in (CONF_PASSWORD, CONF_SSH_KEY)
+                if not user_input.get(key) and key in stored
+            },
+        }
+
     async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
         """Handle re-authentication."""
         self._data = dict(entry_data)
-        return await self.async_step_reauth_confirm()
+        return await self.async_step_reauth_method()
+
+    async def async_step_reauth_method(
+        self,
+        user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        """Ask whether the user knows the new password or wants a reset."""
+        return self.async_show_menu(
+            step_id="reauth_method",
+            menu_options=["reauth_confirm", "reauth_reset"],
+            description_placeholders={"host": self._data.get(CONF_HOST, "")},
+        )
+
+    async def async_step_reauth_reset(
+        self,
+        user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        """Reset the homeassistant account with root credentials.
+
+        For when the stored password no longer works and nobody knows it. It
+        runs the same provisioning as the initial setup, shows the new password
+        once and saves it in the config entry.
+        """
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            root_data = self._reauth_data(user_input)
+            error = await self._test_connection(root_data)
+            if not error:
+                await self._async_abort_if_other_router()
+                self._data = root_data
+                return await self.async_step_do_provision()
+            errors["base"] = error
+
+        return self.async_show_form(
+            step_id="reauth_reset",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_USERNAME, default="root"): str,
+                    vol.Required(CONF_PASSWORD): str,
+                }
+            ),
+            errors=errors,
+            description_placeholders={"host": self._data.get(CONF_HOST, "")},
+        )
 
     async def async_step_reauth_confirm(
         self,
         user_input: dict[str, Any] | None = None,
     ) -> ConfigFlowResult:
-        """Handle re-authentication confirmation."""
+        """Log in with the new password and save it in the config entry."""
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            self._data.update(user_input)
+            self._data = self._reauth_data(user_input)
             error = await self._test_connection(self._data)
-            if error:
-                if self._diagnostic_report:
-                    return await self.async_step_diagnostics()
-                errors["base"] = error
-            else:
-                entry = self.hass.config_entries.async_get_entry(
-                    self.context["entry_id"],
+            if not error:
+                await self._async_abort_if_other_router()
+                return self.async_update_reload_and_abort(
+                    self._get_reauth_entry(), data=self._data
                 )
-                if entry:
-                    self.hass.config_entries.async_update_entry(
-                        entry,
-                        data={**entry.data, **user_input},
-                    )
-                    await self.hass.config_entries.async_reload(entry.entry_id)
-                    return self.async_abort(reason="reauth_successful")
+            errors["base"] = error
 
         schema = vol.Schema(
             {
@@ -291,6 +367,35 @@ class AuthFlowMixin:
             data_schema=schema,
             errors=errors,
         )
+
+    def _reauth_data(self, user_input: dict[str, Any]) -> dict[str, Any]:
+        """Return the entry data with the submitted login and no SSH key.
+
+        The SSH client logs in with the key whenever there is one and ignores
+        the password. Reauthentication starts because the stored login, key
+        included, stopped working, so the password the user typed must count.
+        """
+        data = {**self._get_reauth_entry().data, **user_input}
+        data.pop(CONF_SSH_KEY, None)
+        return data
+
+    async def _async_abort_if_other_router(self) -> None:
+        """Abort a reauth or reconfigure if another router answers at the host.
+
+        The unique ID is the MAC address the connection test reads. Entries set
+        up when no MAC could be read have the host as unique ID until the
+        coordinator reads one, and some routers report no MAC: those cannot be
+        compared, so they pass instead of being locked out.
+        """
+        if self.source == SOURCE_RECONFIGURE:
+            entry, reason = self._get_reconfigure_entry(), "wrong_router"
+        else:
+            # Its message points to Reconfigure to change the address
+            entry, reason = self._get_reauth_entry(), "unique_id_mismatch"
+        mac = self._device_info.get("mac_address")
+        if mac and _MAC_UNIQUE_ID.fullmatch(entry.unique_id or ""):
+            await self.async_set_unique_id(dr.format_mac(mac))
+            self._abort_if_unique_id_mismatch(reason=reason)
 
     async def _test_connection(self, data: dict[str, Any]) -> str | None:
         """Test connection to the device. Returns error key or None on success."""
@@ -314,7 +419,28 @@ class AuthFlowMixin:
             ):
                 with contextlib.suppress(Exception):
                     if client:
-                        results = await client.perform_diagnostics()
+                        results: list[DiagnosticResult] = []
+                        try:
+                            # A router that stops answering after the login
+                            # would hold each check for minutes.
+                            async with asyncio.timeout(DIAGNOSTICS_TIMEOUT):
+                                results = await client.perform_diagnostics(results)
+                        except TimeoutError:
+                            # Passed checks alone tell no more than the error,
+                            # and would offer a repair nothing asked for.
+                            if all(r.status == "PASS" for r in results):
+                                results = []
+                            else:
+                                results.append(
+                                    DiagnosticResult(
+                                        name="Diagnostics",
+                                        status="WARN",
+                                        message=(
+                                            "The router stopped answering, so the"
+                                            " remaining checks were skipped."
+                                        ),
+                                    )
+                                )
                         if results:
                             # Get translations for report
                             translations = await translation.async_get_translations(
