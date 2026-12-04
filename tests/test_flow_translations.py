@@ -35,6 +35,8 @@ DYNAMIC_OPTIONS = {
         CONNECTION_TYPE_SSH,
         "manual",
     },
+    # Discovered routers keep their own labels (async_step_select_device)
+    "device": {"manual"},
 }
 
 
