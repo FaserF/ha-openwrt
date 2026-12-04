@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Mapping
 from typing import Any
 
 import voluptuous as vol
 from homeassistant.config_entries import (
+    SOURCE_RECONFIGURE,
     ConfigFlowResult,
 )
 from homeassistant.const import CONF_HOST, CONF_USERNAME
@@ -23,6 +25,7 @@ from ..const import (
     CONF_ENABLE_VPN,
     CONF_MANUAL_TRACKED_DEVICES,
     CONF_MQTT_BROKER,
+    CONF_MQTT_MANAGED,
     CONF_MQTT_PASSWORD,
     CONF_MQTT_PORT,
     CONF_MQTT_PRESENCE,
@@ -33,14 +36,25 @@ from ..const import (
     CONNECTION_TYPE_LUCI_RPC,
     CONNECTION_TYPE_SSH,
     CONNECTION_TYPE_UBUS,
+    DEFAULT_TRACK_DEVICES,
     DOMAIN,
 )
+from ..helpers.mqtt_broker import (
+    async_ensure_broker_user,
+    async_get_broker_defaults,
+    async_release_broker_user,
+    broker_user_display_name,
+)
 from .helpers import (
+    MQTT_LOGIN_KEYS,
     _build_mqtt_deploy_args,
     _generate_package_table,
     _generate_permission_table,
     _resolve_tracked_device_label,
+    mqtt_presence_options,
+    mqtt_presence_schema,
     selector,
+    should_redeploy_mqtt_presence,
     translation,
 )
 
@@ -62,6 +76,8 @@ CONNECTION_TYPE_MAP = {
 
 class FeaturesFlowMixin:
     """Permissions, package check, selective tracking, and MQTT setup steps."""
+
+    _mqtt_deploy_tried = False
 
     async def async_step_permissions(
         self,
@@ -137,7 +153,7 @@ class FeaturesFlowMixin:
             self._data.update(user_input)
             if user_input.get(CONF_TRACK_DEVICES):
                 return await self.async_step_selective_tracking()
-            return await self.async_step_mqtt_presence()
+            return await self._create_entry()
 
         if getattr(self, "_packages", None) is None:
             return await self.async_step_mqtt_presence()
@@ -312,14 +328,33 @@ class FeaturesFlowMixin:
             errors=errors,
         )
 
+    def _router_name(self) -> str:
+        return str(self._device_info.get("hostname") or self._data[CONF_HOST])
+
     async def async_step_mqtt_presence(
         self,
         user_input: dict[str, Any] | None = None,
     ) -> ConfigFlowResult:
         """Handle MQTT presence step."""
+        # MQTT presence only feeds device trackers, so it has nothing to do.
+        # Also reached without the packages step, when they can't be read.
+        if not self._data.get(CONF_TRACK_DEVICES, DEFAULT_TRACK_DEVICES):
+            return await self._create_entry()
+
         errors: dict[str, str] = {}
+        defaults = await async_get_broker_defaults(self.hass, self._data[CONF_HOST])
         if user_input is not None:
-            if not user_input.get(CONF_MQTT_PRESENCE):
+            # Saved right away: an earlier "on" (from a failed deploy, or the
+            # entry being reconfigured) must not outlive this answer.
+            self._data[CONF_MQTT_PRESENCE] = bool(user_input.get(CONF_MQTT_PRESENCE))
+            if not self._data[CONF_MQTT_PRESENCE]:
+                # Keep the saved login, not one whose deploy just failed.
+                saved = self._reconfigure_options()
+                for key in MQTT_LOGIN_KEYS:
+                    if key in saved:
+                        self._data[key] = saved[key]
+                    else:
+                        self._data.pop(key, None)
                 return await self._create_entry()
 
             # Inline validation
@@ -339,31 +374,19 @@ class FeaturesFlowMixin:
                 if self._permissions and not self._permissions.write_mqtt:
                     errors["base"] = "mqtt_permission_missing"
                 else:
-                    self._data.update(user_input)
+                    self._data.update(
+                        mqtt_presence_options(
+                            user_input, self._data, defaults, self._router_name()
+                        )
+                    )
                     return await self.async_step_mqtt_zone()
 
         return self.async_show_form(
             step_id="mqtt_presence",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_MQTT_PRESENCE, default=False): bool,
-                    vol.Optional(
-                        CONF_MQTT_BROKER,
-                        default=self._data.get(CONF_MQTT_BROKER, ""),
-                    ): str,
-                    vol.Optional(
-                        CONF_MQTT_PORT,
-                        default=self._data.get(CONF_MQTT_PORT, 1883),
-                    ): int,
-                    vol.Optional(
-                        CONF_MQTT_USERNAME,
-                        default=self._data.get(CONF_MQTT_USERNAME, ""),
-                    ): str,
-                    vol.Optional(
-                        CONF_MQTT_PASSWORD,
-                        default=self._data.get(CONF_MQTT_PASSWORD, ""),
-                    ): str,
-                }
+            data_schema=mqtt_presence_schema(
+                self._data,
+                defaults,
+                enabled=self._data.get(CONF_MQTT_PRESENCE, False),
             ),
             errors=errors,
         )
@@ -391,12 +414,55 @@ class FeaturesFlowMixin:
             ),
         )
 
-    async def async_step_do_deploy_mqtt_presence(self) -> ConfigFlowResult:
-        """Perform the actual deployment."""
-        from ..helpers.mqtt_presence import async_deploy_mqtt_presence
+    def _reconfigure_options(self) -> Mapping[str, Any]:
+        """The saved options of the entry being reconfigured, or none."""
+        if self.source != SOURCE_RECONFIGURE:
+            return {}
+        return self._get_reconfigure_entry().options
+
+    async def _async_remove_mqtt_presence(self) -> str | None:
+        """Remove MQTT presence from the router, returning the error if it fails."""
+        from ..helpers.mqtt_presence import async_remove_mqtt_presence
 
         client = create_client(self.hass, self._data)
         try:
+            await client.connect()
+            success, error = await async_remove_mqtt_presence(client)
+        except Exception as err:  # noqa: BLE001
+            success, error = False, str(err)
+        finally:
+            await client.disconnect()
+        return None if success else error or "Unknown error"
+
+    async def async_step_do_deploy_mqtt_presence(self) -> ConfigFlowResult:
+        """Perform the actual deployment."""
+        from ..helpers.mqtt_presence import (
+            async_deploy_mqtt_presence,
+            async_remove_mqtt_presence,
+        )
+
+        # As in the options, leave a running deployment alone when nothing it
+        # uses changed. A failed try in this flow may have rewritten it, though.
+        saved = self._reconfigure_options()
+        if (
+            not self._mqtt_deploy_tried
+            and saved.get(CONF_MQTT_PRESENCE)
+            and not should_redeploy_mqtt_presence(saved, self._data)
+        ):
+            return await self._create_entry()
+        self._mqtt_deploy_tried = True
+
+        managed = self._data.get(CONF_MQTT_MANAGED, False)
+        client = create_client(self.hass, self._data)
+        error: str | None
+        try:
+            if managed:
+                await async_ensure_broker_user(
+                    self.hass,
+                    self._data[CONF_MQTT_USERNAME],
+                    self._data[CONF_MQTT_PASSWORD],
+                    broker_user_display_name(self._router_name()),
+                )
             await client.connect()
 
             mqtt_config, tracked_devices, consider_home = _build_mqtt_deploy_args(
@@ -408,19 +474,24 @@ class FeaturesFlowMixin:
             )
             if success:
                 return await self._create_entry()
-
-            return self.async_show_form(
-                step_id="deploy_failed",
-                description_placeholders={"error": error or "Unknown error"},
-            )
+            # Leave nothing behind in case the user gives up or turns it off.
+            # A reconfigured entry keeps its deployment: the old service may
+            # still run, though the failed deploy has rewritten its settings.
+            if not self._reconfigure_options().get(CONF_MQTT_PRESENCE):
+                await async_remove_mqtt_presence(client)
         except Exception as err:
             _LOGGER.exception("Deployment failed")
-            return self.async_show_form(
-                step_id="deploy_failed",
-                description_placeholders={"error": str(err)},
-            )
+            error = str(err)
         finally:
             await client.disconnect()
+
+        # A retry creates the login again, so release it in case the user gives up.
+        if managed:
+            await async_release_broker_user(self.hass, self._data[CONF_MQTT_USERNAME])
+        return self.async_show_form(
+            step_id="deploy_failed",
+            description_placeholders={"error": error or "Unknown error"},
+        )
 
     async def async_step_deploy_failed(
         self, user_input: dict[str, Any] | None = None

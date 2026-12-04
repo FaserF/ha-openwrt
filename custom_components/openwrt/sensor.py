@@ -313,6 +313,16 @@ async def async_setup_entry(
                 ent_reg.async_remove(ent.entity_id)
                 continue
 
+            # Cleanup the temperature sensor on boards that report none
+            if (
+                unique_id == f"{entry.entry_id}_temperature"
+                and coordinator.data
+                and coordinator.data.system_resources.temperature is None
+            ):
+                ent_reg.async_remove(ent.entity_id)
+                tracked_keys.discard("temperature")
+                continue
+
             # Cleanup Batman neighbors
             if "batman_neighbor_" in unique_id:
                 current_keys = {

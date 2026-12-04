@@ -10,6 +10,7 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     OptionsFlow,
 )
+from homeassistant.helpers.redact import async_redact_data
 
 from ..const import (
     CONF_ASU_URL,
@@ -30,6 +31,7 @@ from ..const import (
     CONF_REVERSE_DNS,
     CONF_SKIP_RANDOM_MAC,
     CONF_TARGET_OVERRIDE,
+    CONF_TRACK_DEVICES,
     CONF_TRACK_WIRED,
     CONF_TRACKED_DEVICES,
     CONF_TRUST_BRIDGE_FDB,
@@ -48,12 +50,14 @@ from ..const import (
     DEFAULT_GPS_POLL_INTERVAL,
     DEFAULT_REVERSE_DNS,
     DEFAULT_SKIP_RANDOM_MAC,
+    DEFAULT_TRACK_DEVICES,
     DEFAULT_TRACK_WIRED,
     DEFAULT_TRUST_BRIDGE_FDB,
     DEFAULT_TRUST_STALE_ARP,
     DEFAULT_UPDATE_INTERVAL,
     DEFAULT_USE_HOSTNAME_AS_NAME,
     DOMAIN,
+    SECRET_KEYS,
 )
 from .helpers import (
     _resolve_tracked_device_label,
@@ -92,7 +96,9 @@ class OpenWrtOptionsFlow(OptionsPackagesFlowMixin, OptionsMqttFlowMixin, Options
     ) -> ConfigFlowResult:
         """Manage the options."""
         if user_input is not None:
-            _LOGGER.debug("Options init submitted: %s", user_input)
+            _LOGGER.debug(
+                "Options init submitted: %s", async_redact_data(user_input, SECRET_KEYS)
+            )
             self._options = {**self._config_entry.options, **user_input}
             if user_input.get(CONF_REDEPLOY_USER):
                 return await self.async_step_options_redeploy_user()
@@ -158,11 +164,19 @@ class OpenWrtOptionsFlow(OptionsPackagesFlowMixin, OptionsMqttFlowMixin, Options
                 CONF_SKIP_RANDOM_MAC,
                 default=current.get(CONF_SKIP_RANDOM_MAC, DEFAULT_SKIP_RANDOM_MAC),
             ): bool,
-            vol.Optional(
-                CONF_MQTT_PRESENCE,
-                default=current.get(CONF_MQTT_PRESENCE, False),
-            ): bool,
         }
+
+        # MQTT presence only feeds device trackers, so it needs Device Tracking.
+        # Still shown while on, so it can be turned off.
+        if current.get(CONF_MQTT_PRESENCE, False) or current.get(
+            CONF_TRACK_DEVICES, DEFAULT_TRACK_DEVICES
+        ):
+            schema_dict[
+                vol.Optional(
+                    CONF_MQTT_PRESENCE,
+                    default=current.get(CONF_MQTT_PRESENCE, False),
+                )
+            ] = bool
 
         if current.get(CONF_MQTT_PRESENCE, False):
             schema_dict[
@@ -230,6 +244,13 @@ class OpenWrtOptionsFlow(OptionsPackagesFlowMixin, OptionsMqttFlowMixin, Options
 
     async def _async_finalize_options(self) -> ConfigFlowResult:
         """Finalize options flow: deploy/remove MQTT if needed or create entry."""
+        # MQTT presence only feeds device trackers: turn it off too, so its
+        # scripts are removed from the router. Also reached without the
+        # packages step, when they can't be read.
+        if not {**self._config_entry.options, **self._options}.get(
+            CONF_TRACK_DEVICES, DEFAULT_TRACK_DEVICES
+        ):
+            self._options[CONF_MQTT_PRESENCE] = False
         if should_remove_mqtt_presence(self._config_entry.options, self._options):
             return await self.async_step_options_do_remove_mqtt_presence()
         if should_redeploy_mqtt_presence(self._config_entry.options, self._options):

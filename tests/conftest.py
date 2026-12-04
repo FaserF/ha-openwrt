@@ -186,6 +186,8 @@ class MockConfigFlow:
     """Mock ConfigFlow."""
 
     VERSION = 1
+    # Like Home Assistant's FlowHandler, for flows whose __init__ skips this one
+    context = types.MappingProxyType({})
 
     def __init__(self, *args, **kwargs):
         self.hass = None
@@ -194,6 +196,10 @@ class MockConfigFlow:
 
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__()
+
+    @property
+    def source(self) -> str | None:
+        return self.context.get("source")
 
     async def async_set_unique_id(self, unique_id, *, raise_on_progress=True):
         self.unique_id = unique_id
@@ -232,6 +238,7 @@ sys.modules["homeassistant.config_entries"] = MagicMock()
 sys.modules["homeassistant.config_entries"].ConfigFlow = MockConfigFlow
 sys.modules["homeassistant.config_entries"].OptionsFlow = MockOptionsFlow
 sys.modules["homeassistant.config_entries"].ConfigEntry = MagicMock()
+sys.modules["homeassistant.config_entries"].SOURCE_RECONFIGURE = "reconfigure"
 
 const_mock = sys.modules["homeassistant.const"]
 const_mock.CONF_HOST = "host"
@@ -274,6 +281,8 @@ def _mock_format_mac(mac: str) -> str:
     return mac.lower()
 
 
+dr_mock.DeviceInfo = dict
+dr_mock.ChildDeviceInfo = dict
 dr_mock.format_mac.side_effect = _mock_format_mac
 sys.modules["homeassistant.helpers.device_registry"] = dr_mock
 if "homeassistant.helpers" in sys.modules:

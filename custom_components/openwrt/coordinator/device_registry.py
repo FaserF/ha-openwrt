@@ -284,34 +284,21 @@ class DeviceRegistryMixin(_Base):
             )
             radio_info.setdefault(wifi.radio, band)
 
-        radio_devices: dict[str, dr.DeviceEntry] = {}
         for radio, band in radio_info.items():
             label = format_subdevice_name(
                 format_radio_name(radio, band), self.config_entry, new_name
             )
-            manufacturer = device_info.release_distribution or ATTR_MANUFACTURER
-            radio_device = device_registry.async_get_or_create(
+            radio_device = device_registry.async_get_or_create_child(
                 config_entry_id=self.config_entry.entry_id,
+                parent_device_id=router_entry.id,
                 identifiers={(DOMAIN, format_radio_device_id(self.router_id, radio))},
                 name=label,
-                manufacturer=manufacturer,
-                model="Wireless Radio",
-                via_device_id=router_entry.id,  # type: ignore[call-arg]
             )
-            radio_devices[radio] = radio_device
-            # async_get_or_create() preserves an existing device name. Explicitly
-            # migrate names created by earlier integration versions while leaving a
-            # user's name_by_user override untouched.
-            if (
-                radio_device.name != label
-                or radio_device.manufacturer != manufacturer
-                or radio_device.model != "Wireless Radio"
-            ):
+            # Preserve user-defined name_by_user while updating generated name.
+            if radio_device.name != label:
                 device_registry.async_update_device(
                     radio_device.id,
                     name=label,
-                    manufacturer=manufacturer,
-                    model="Wireless Radio",
                 )
 
         # Ensure stable_id is based on SSID and Band to prevent duplicates
@@ -345,24 +332,17 @@ class DeviceRegistryMixin(_Base):
                 self.interface_to_stable_id[wifi.ifname] = stable_id
             ap_info[stable_id] = (label, wifi.radio)
 
-        for stable_id, (label, radio) in ap_info.items():
-            ssid_device = device_registry.async_get_or_create(
+        for stable_id, (label, _radio) in ap_info.items():
+            ssid_device = device_registry.async_get_or_create_child(
                 config_entry_id=self.config_entry.entry_id,
+                parent_device_id=router_entry.id,
                 identifiers={(DOMAIN, format_ap_device_id(self.router_id, stable_id))},
                 name=label,
-                manufacturer=device_info.release_distribution or ATTR_MANUFACTURER,
-                model="Wireless SSID",
-                via_device_id=radio_devices[radio].id  # type: ignore[call-arg]
-                if radio and radio in radio_devices
-                else router_entry.id,
             )
-            if radio and radio in radio_devices:
+            if ssid_device.name != label:
                 device_registry.async_update_device(
                     ssid_device.id,
                     name=label,
-                    manufacturer=device_info.release_distribution or ATTR_MANUFACTURER,
-                    model="Wireless SSID",
-                    via_device_id=radio_devices[radio].id,
                 )
 
         self._async_reparent_connected_devices(data, device_registry)
@@ -376,9 +356,10 @@ class DeviceRegistryMixin(_Base):
         for dev in dr.async_entries_for_config_entry(
             device_registry, self.config_entry.entry_id
         ):
-            # Skip the root router device itself and merged/auxiliary entries
+            # Skip the root router device, child devices, and merged/auxiliary entries
             if (
                 dev.via_device_id is None
+                or getattr(dev, "parent_device_id", None) is not None
                 or dev.disabled_by is not None
                 or dev.entry_type is not None
             ):

@@ -1,8 +1,15 @@
 {
   "domain": "openwrt",
   "name": "OpenWrt",
+  "categories": [
+    "computers_network.routers_network",
+    "presence_location.network_presence"
+  ],
   "codeowners": [
     "@FaserF"
+  ],
+  "after_dependencies": [
+    "mqtt"
   ],
   "config_flow": true,
   "dependencies": [

@@ -35,8 +35,6 @@ DYNAMIC_OPTIONS = {
         CONNECTION_TYPE_SSH,
         "manual",
     },
-    # Discovered routers keep their own labels (async_step_select_device)
-    "device": {"manual"},
 }
 
 
@@ -110,23 +108,52 @@ def _offered_options() -> dict[str, set[str]]:
 OFFERED = _offered_options()
 
 
-def _field_keys(func: ast.AST, funcs: dict[str, ast.AST], module: object) -> set[str]:
-    """Keys of every vol.Required/Optional in func and the self._helpers it calls."""
+def _field_keys(
+    func: ast.AST,
+    funcs: dict[str, ast.AST],
+    module: object,
+    seen: set[int] | None = None,
+) -> set[str]:
+    """Keys of every vol.Required/Optional in func and the helpers it calls."""
+    import inspect
+
+    if seen is None:
+        seen = set()
+    if id(func) in seen:
+        return set()
+    seen.add(id(func))
+
     keys = set()
     for node in ast.walk(func):
-        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
-            continue
-        owner = getattr(node.func.value, "id", None)
-        if owner == "vol" and node.func.attr in ("Required", "Optional"):
-            arg = node.args[0]
-            keys.add(
-                arg.value
-                if isinstance(arg, ast.Constant)
-                else getattr(module, ast.unparse(arg))
-            )
-        elif owner == "self" and not node.func.attr.startswith("async_step"):
-            if helper := funcs.get(node.func.attr):
-                keys |= _field_keys(helper, funcs, module)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            owner = getattr(node.func.value, "id", None)
+            if owner == "vol" and node.func.attr in ("Required", "Optional"):
+                arg = node.args[0]
+                keys.add(
+                    arg.value
+                    if isinstance(arg, ast.Constant)
+                    else getattr(module, ast.unparse(arg))
+                )
+            elif owner == "self" and not node.func.attr.startswith("async_step"):
+                if helper := funcs.get(node.func.attr):
+                    keys |= _field_keys(helper, funcs, module, seen)
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            fn_name = node.func.id
+            if helper := funcs.get(fn_name):
+                keys |= _field_keys(helper, funcs, module, seen)
+            elif (fn_obj := getattr(module, fn_name, None)) is not None and callable(
+                fn_obj
+            ):
+                fn_mod = inspect.getmodule(fn_obj)
+                if fn_mod is not None and getattr(fn_mod, "__name__", "").startswith(
+                    "custom_components.openwrt"
+                ):
+                    try:
+                        src = inspect.getsource(fn_obj)
+                        fn_tree = ast.parse(src)
+                        keys |= _field_keys(fn_tree, funcs, fn_mod, seen)
+                    except (OSError, TypeError):
+                        continue
     return keys
 
 
@@ -188,7 +215,6 @@ def test_flows_offer_translated_selectors() -> None:
         "connection_type",
         "provision_mode",
         "dhcp_software",
-        "device",
     } <= OFFERED.keys()
 
 

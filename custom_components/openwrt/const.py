@@ -32,6 +32,8 @@ CONF_MQTT_PORT: Final = "mqtt_port"
 CONF_MQTT_USERNAME: Final = "mqtt_username"
 CONF_MQTT_PASSWORD: Final = "mqtt_password"
 CONF_MQTT_ZONE: Final = "mqtt_zone"
+# True when the broker login is a Home Assistant user this integration manages.
+CONF_MQTT_MANAGED: Final = "mqtt_managed"
 CONF_REDEPLOY_MQTT: Final = "redeploy_mqtt"
 CONF_TRUST_STALE_ARP: Final = "trust_stale_arp"
 CONF_TRUST_BRIDGE_FDB: Final = "trust_bridge_fdb"
@@ -39,6 +41,9 @@ CONF_FORCE_WIRELESS_MACS: Final = "force_wireless_macs"
 CONF_REDEPLOY_USER: Final = "redeploy_user"
 CONF_REVERSE_DNS: Final = "reverse_dns"
 CONF_USE_HOSTNAME_AS_NAME: Final = "use_hostname_as_name"
+
+# Entry data and options keys whose values must never reach logs or diagnostics.
+SECRET_KEYS: Final = frozenset({CONF_PASSWORD, CONF_SSH_KEY, CONF_MQTT_PASSWORD})
 
 CONF_GPS_MODEM_ENABLED: Final = "gps_modem_enabled"
 CONF_GPS_MODEM_PORT: Final = "gps_modem_port"
