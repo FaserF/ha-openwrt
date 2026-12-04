@@ -110,35 +110,83 @@ def _offered_options() -> dict[str, set[str]]:
 OFFERED = _offered_options()
 
 
+def _loop_keys(func: ast.AST, name: str, module: object) -> set[str]:
+    """Keys a loop variable takes in `for name, ... in mapping.items()`.
+
+    The mapping must be a dict literal assigned in func, as the packages step
+    builds its toggles.
+    """
+    dicts = {
+        target.id: node.value
+        for node in ast.walk(func)
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict)
+        for target in node.targets
+        if isinstance(target, ast.Name)
+    }
+    for node in ast.walk(func):
+        for gen in getattr(node, "generators", []):
+            target = (
+                gen.target.elts[0] if isinstance(gen.target, ast.Tuple) else gen.target
+            )
+            source = gen.iter
+            if isinstance(source, ast.Call) and isinstance(source.func, ast.Attribute):
+                source = source.func.value
+            if (
+                getattr(target, "id", None) == name
+                and getattr(source, "id", None) in dicts
+            ):
+                return {
+                    getattr(module, ast.unparse(key)) for key in dicts[source.id].keys
+                }
+    raise AssertionError(f"cannot resolve the form field key {name}")
+
+
 def _field_keys(
     func: ast.AST,
     funcs: dict[str, ast.AST],
     module: object,
-    seen: set[int] | None = None,
+    seen: set[tuple[int, str]] | None = None,
+    bindings: dict[str, ast.expr] | None = None,
 ) -> set[str]:
-    """Keys of every vol.Required/Optional in func and the helpers it calls."""
+    """Keys of every vol.Required/Optional in func and the helpers it calls.
+
+    bindings maps a helper's parameters to the arguments of the call being
+    followed, e.g. the key passed to _secret_field.
+    """
     import inspect
 
     if seen is None:
         seen = set()
-    if id(func) in seen:
+    visit = (
+        id(func),
+        repr(sorted((k, ast.dump(v)) for k, v in (bindings or {}).items())),
+    )
+    if visit in seen:
         return set()
-    seen.add(id(func))
+    seen.add(visit)
 
     keys = set()
     for node in ast.walk(func):
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
             owner = getattr(node.func.value, "id", None)
             if owner == "vol" and node.func.attr in ("Required", "Optional"):
-                arg = node.args[0]
-                keys.add(
-                    arg.value
-                    if isinstance(arg, ast.Constant)
-                    else getattr(module, ast.unparse(arg))
-                )
+                arg = (bindings or {}).get(ast.unparse(node.args[0]), node.args[0])
+                if isinstance(arg, ast.Constant):
+                    keys.add(arg.value)
+                elif isinstance(arg, ast.Name) and not hasattr(module, arg.id):
+                    keys |= _loop_keys(func, arg.id, module)
+                else:
+                    keys.add(getattr(module, ast.unparse(arg)))
             elif owner == "self" and not node.func.attr.startswith("async_step"):
                 if helper := funcs.get(node.func.attr):
-                    keys |= _field_keys(helper, funcs, module, seen)
+                    params = [a.arg for a in helper.args.args[1:]]
+                    keys |= _field_keys(
+                        helper,
+                        funcs,
+                        module,
+                        seen,
+                        dict(zip(params, node.args, strict=False)),
+                    )
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
             fn_name = node.func.id
             if helper := funcs.get(fn_name):

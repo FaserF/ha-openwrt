@@ -43,6 +43,9 @@
           "ubus_path": "Ubus Pfad (z.B. /ubus)",
           "dhcp_software": "DHCP Software",
           "skip_random_mac": "Geräte mit zufälligen MAC-Adressen ignorieren"
+        },
+        "data_description": {
+          "password": "Beim Neukonfigurieren leer lassen, um das aktuelle Passwort zu behalten."
         }
       },
       "ssh": {
@@ -55,6 +58,18 @@
           "port": "Port",
           "dhcp_software": "DHCP Software",
           "skip_random_mac": "Geräte mit zufälligen MAC-Adressen ignorieren"
+        },
+        "data_description": {
+          "password": "Beim Neukonfigurieren leer lassen, um das aktuelle Passwort zu behalten.",
+          "ssh_key": "Beim Neukonfigurieren leer lassen, um den aktuellen Schlüssel zu behalten. Ein neues Passwort ohne Schlüssel entfernt den Schlüssel."
+        }
+      },
+      "reauth_method": {
+        "title": "Erneute Authentifizierung",
+        "description": "Home Assistant kann sich mit den gespeicherten Zugangsdaten nicht mehr am Router {host} anmelden.\n\nWenn du das neue Passwort kennst, gib es ein. Wenn niemand das Passwort des Kontos **homeassistant** kennt (zum Beispiel, weil es auf dem Router geändert oder nie notiert wurde), setze das Konto mit den root-Zugangsdaten des Routers zurück: Home Assistant erzeugt ein neues Passwort, zeigt es einmal an und verwendet es weiter.",
+        "menu_options": {
+          "reauth_confirm": "Neues Passwort eingeben",
+          "reauth_reset": "Konto homeassistant mit root-Zugangsdaten zurücksetzen"
         }
       },
       "reauth_confirm": {
@@ -63,6 +78,14 @@
         "data": {
           "username": "Benutzername",
           "password": "Passwort"
+        }
+      },
+      "reauth_reset": {
+        "title": "Konto homeassistant zurücksetzen",
+        "description": "Gib die Zugangsdaten eines Benutzers mit root-Rechten auf dem Router {host} ein (meist **root**).\n\nHome Assistant legt das Konto **homeassistant** mit einem neuen Passwort und neuen Berechtigungen an, so wie bei der Ersteinrichtung. Das alte Passwort funktioniert danach nicht mehr; alles andere, das sich als **homeassistant** anmeldet, braucht das neue. Das root-Passwort wird nur einmal verwendet und nicht gespeichert.",
+        "data": {
+          "username": "Root-Benutzername",
+          "password": "Root-Passwort"
         }
       },
       "confirm_discovery": {
@@ -127,7 +150,7 @@
       },
       "display_new_user": {
         "title": "Benutzer erfolgreich erstellt",
-        "description": "Ein neuer Benutzer wurde auf deinem OpenWrt-Router erstellt:\n\n**Benutzername:** {username}\n**Passwort:** {password}\n\n**WICHTIG:** Bitte notiere dir dieses Passwort, da du es erneut benötigen wirst, falls du die Integration neu einrichten musst. Wenn du dich entscheidest, diesen Benutzer zu verwenden, wird Home Assistant jetzt auf diese Zugangsdaten umstellen.",
+        "description": "Ein neuer Benutzer wurde auf deinem OpenWrt-Router erstellt:\n\n**Benutzername:** {username}\n**Passwort:** {password}\n\n**WICHTIG:** Notiere dir dieses Passwort jetzt. Wenn du es verlierst, kannst du das Konto mit den root-Zugangsdaten erneut zurücksetzen.",
         "data": {
           "use_new_user": "Jetzt zum neuen Benutzer wechseln"
         }
@@ -225,9 +248,11 @@
       "already_in_progress": "Ein Einrichtungs-Vorgang für diesen Router läuft bereits.",
       "reauth_successful": "Die erneute Authentifizierung war erfolgreich.",
       "reconfigure_successful": "Die Neukonfiguration war erfolgreich.",
+      "unique_id_mismatch": "Der Router unter dieser Adresse ist nicht der, mit dem dieser Eintrag eingerichtet wurde. Wenn der Router eine neue Adresse hat, ändere sie über **Neu konfigurieren**.",
       "mqtt_remove_failed": "Die MQTT-Präsenzerkennung konnte nicht vom Router entfernt werden, daher wurde nichts geändert. Prüfe die Verbindung zum Router und versuche es erneut.\n\n**Fehler:** {error}",
       "no_host": "Das entdeckte Gerät hat keine gültige Host-Adresse.",
-      "not_openwrt": "Das entdeckte Gerät scheint kein OpenWrt-Router zu sein."
+      "not_openwrt": "Das entdeckte Gerät scheint kein OpenWrt-Router zu sein.",
+      "wrong_router": "Der Router unter dieser Adresse ist nicht der, mit dem dieser Eintrag eingerichtet wurde. Um diesen Router hinzuzufügen, richte ihn als neuen Eintrag ein."
     }
   },
   "options": {
@@ -373,7 +398,7 @@
     "provision_mode": {
       "options": {
         "create": "Neuen 'homeassistant' Benutzer erstellen",
-        "reset": "Bestehenden Benutzer zurücksetzen (neues Passwort & Berechtigungen)",
+        "reset": "Bestehenden Benutzer zurücksetzen (neues Passwort & Berechtigungen, auch bei verlorenem Passwort)",
         "reuse": "Bestehenden 'homeassistant' Benutzer verwenden",
         "skip": "Weiterhin root verwenden (nicht empfohlen)"
       }
@@ -929,10 +954,6 @@
     }
   },
   "issues": {
-    "auth_failed": {
-      "title": "Authentifizierung für {host} fehlgeschlagen",
-      "description": "Die OpenWrt-Integration konnte sich nicht bei {host} authentifizieren. Die Zugangsdaten wurden möglicherweise geändert.\n\nBitte aktualisiere die Zugangsdaten, um die Verbindung wiederherzustellen."
-    },
     "wan_down": {
       "title": "WAN-Verbindung auf {host} ist unterbrochen",
       "description": "Der OpenWrt-Router {host} meldet, dass die Haupt-WAN-Schnittstelle aktuell unterbrochen ist. Die Internetverbindung könnte beeinträchtigt sein."

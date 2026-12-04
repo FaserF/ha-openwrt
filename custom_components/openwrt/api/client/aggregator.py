@@ -114,6 +114,13 @@ class OpenWrtAggregatorMixin:
             *[core_dynamic_tasks[k] for k in core_dyn_keys],
             return_exceptions=True,
         )
+        # A rejected login fails every fetch: raise it, so the coordinator
+        # starts reauthentication instead of keeping the old data
+        from .. import AUTH_ERRORS  # noqa: PLC0415 (the clients import this module)
+
+        for result in core_results:
+            if isinstance(result, AUTH_ERRORS):
+                raise result
 
         data.system_resources = get_val(
             core_results[0], data.system_resources, "system_resources"
