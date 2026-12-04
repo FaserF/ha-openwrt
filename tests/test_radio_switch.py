@@ -134,7 +134,7 @@ async def test_radio_switches_are_deduplicated_and_control_radio() -> None:
         "openwrt",
         "router_id_radio_radio0",
     )
-    assert radios[0]._attr_device_info["via_device_id"] == "router_dev_id"
+    assert radios[0]._attr_device_info["parent_device_id"] == "router_dev_id"
     ssid_entities = [
         entity
         for entity in radio0_entities
@@ -146,9 +146,9 @@ async def test_radio_switches_are_deduplicated_and_control_radio() -> None:
         ("openwrt", "router_id_ap_phy0-ap0"),
         ("openwrt", "router_id_ap_phy0-ap1"),
     }
-    assert {entity._attr_device_info["via_device_id"] for entity in ssid_entities} == {
-        "radio0_dev_id"
-    }
+    assert {
+        entity._attr_device_info["parent_device_id"] for entity in ssid_entities
+    } == {"router_dev_id"}
 
     await radios[1].async_turn_on()
 

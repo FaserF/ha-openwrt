@@ -311,6 +311,8 @@ def _mock_format_mac(mac: str) -> str:
     return mac.lower()
 
 
+dr_mock.DeviceInfo = dict
+dr_mock.ChildDeviceInfo = dict
 dr_mock.format_mac.side_effect = _mock_format_mac
 sys.modules["homeassistant.helpers.device_registry"] = dr_mock
 if "homeassistant.helpers" in sys.modules:

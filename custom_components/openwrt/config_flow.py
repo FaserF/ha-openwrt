@@ -216,7 +216,7 @@ class OpenWrtConfigFlow(
         if self.source == SOURCE_RECONFIGURE:
             entry = self._get_reconfigure_entry()
             old = entry.options
-            # Steps the user skipped keep their saved options
+            # These steps do not ask about every option: keep the rest
             new = {**old, **options}
             # Revoke a managed login the router no longer uses before anything
             # else, as the options flow does.
@@ -230,8 +230,7 @@ class OpenWrtConfigFlow(
                     reason="mqtt_remove_failed",
                     description_placeholders={"error": error},
                 )
-            # self._data holds the options too: keep them out of the data, and
-            # keep the options these steps do not ask about
+            # self._data holds the options too: keep them out of the data
             return self.async_update_reload_and_abort(
                 entry,
                 data_updates={k: v for k, v in data.items() if k not in old},

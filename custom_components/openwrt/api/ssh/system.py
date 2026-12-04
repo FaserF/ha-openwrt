@@ -357,6 +357,9 @@ class SshSystemMixin(SshSystemDiagnosticsMixin):
                 )
                 if hwmon_temp and hwmon_temp.strip().isdigit():
                     val = int(hwmon_temp.strip()) / 1000.0
+                    # Some Wi-Fi chips without a sensor always read 0
+                    if not 0 < val < 150:
+                        return
                     resources.temperature = val
                     resources.temperatures["hwmon0"] = val
         except Exception:
@@ -441,7 +444,16 @@ class SshSystemMixin(SshSystemDiagnosticsMixin):
         try:
             pid_idx = header.index("PID")
             user_idx = header.index("USER")
-            vsz_idx = header.index("VSZ")
+            vsz_idx = next(
+                (
+                    i
+                    for col in ("VSZ", "RSS", "VSS")
+                    if col in header and (i := header.index(col)) >= 0
+                ),
+                None,
+            )
+            if vsz_idx is None:
+                return
             cpu_idx = header.index("%CPU")
             cmd_idx = header.index("COMMAND")
         except ValueError:
