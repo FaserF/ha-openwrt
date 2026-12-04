@@ -74,7 +74,8 @@
           "use_ssl": "Use SSL (HTTPS)",
           "port": "Port (Optional)",
           "dhcp_software": "DHCP Software",
-          "skip_random_mac": "Ignore devices with randomized MAC addresses"
+          "skip_random_mac": "Ignore devices with randomized MAC addresses",
+          "connection_type": "Connection Type"
         }
       },
       "permissions": {
@@ -198,7 +199,10 @@
       },
       "deploy_failed": {
         "title": "Deployment Failed",
-        "description": "The deployment of the MQTT presence scripts failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection and free space."
+        "description": "The deployment of the MQTT presence scripts failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection and free space.",
+        "data": {
+          "action": "Next Step"
+        }
       }
     },
     "error": {
@@ -309,11 +313,17 @@
       },
       "options_deploy_failed": {
         "title": "Deployment Failed",
-        "description": "The deployment of the MQTT presence scripts failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection and free space."
+        "description": "The deployment of the MQTT presence scripts failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection and free space.",
+        "data": {
+          "action": "Next Step"
+        }
       },
       "options_remove_failed": {
         "title": "Removal Failed",
-        "description": "The removal of the MQTT presence scripts from the router failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection."
+        "description": "The removal of the MQTT presence scripts from the router failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection.",
+        "data": {
+          "action": "Next Step"
+        }
       },
       "options_redeploy_user": {
         "title": "Redeploy Home Assistant User",
@@ -368,7 +378,7 @@
     },
     "flow_type": {
       "options": {
-        "detect": "Automatic Discovery",
+        "discovery": "Automatic Discovery",
         "manual": "Manual Configuration"
       }
     }
