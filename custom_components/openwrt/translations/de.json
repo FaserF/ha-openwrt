@@ -222,9 +222,6 @@
           "mqtt_port": "MQTT Port",
           "mqtt_username": "MQTT Benutzername",
           "mqtt_password": "MQTT Passwort"
-        },
-        "data_description": {
-          "mqtt_password": "Beim Neukonfigurieren leer lassen, um das aktuelle Passwort zu behalten."
         }
       },
       "mqtt_zone": {
