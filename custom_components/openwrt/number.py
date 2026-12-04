@@ -15,7 +15,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.device_registry import ChildDeviceInfo, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -99,26 +99,28 @@ async def async_setup_entry(
         if new_entities:
             async_add_entities(new_entities)
 
+        # Remove legacy or invalid TX-power sliders. A zero reading means OpenWrt did
+        # not provide a usable value; keeping the old registry entry would display a
+        # fabricated 0 dBm control after upgrades.
+        valid_txpower_ids = {
+            f"{entry.entry_id}_txpower_{wifi.radio}"
+            for wifi in coordinator.data.wireless_interfaces
+            if wifi.radio and wifi.txpower > 0
+        }
+        entity_registry = er.async_get(hass)
+        for entity in er.async_entries_for_config_entry(
+            entity_registry, entry.entry_id
+        ):
+            if (
+                entity.domain == "number"
+                and "_txpower_" in entity.unique_id
+                and entity.unique_id not in valid_txpower_ids
+            ):
+                entity_registry.async_remove(entity.entity_id)
+
     # Register listener and run initial discovery
     entry.async_on_unload(coordinator.async_add_listener(_async_add_new_entities))
     _async_add_new_entities()
-
-    # Remove legacy or invalid TX-power sliders. A zero reading means OpenWrt did
-    # not provide a usable value; keeping the old registry entry would display a
-    # fabricated 0 dBm control after upgrades.
-    valid_txpower_ids = {
-        f"{entry.entry_id}_txpower_{wifi.radio}"
-        for wifi in coordinator.data.wireless_interfaces
-        if wifi.radio and wifi.txpower > 0
-    }
-    entity_registry = er.async_get(hass)
-    for entity in er.async_entries_for_config_entry(entity_registry, entry.entry_id):
-        if (
-            entity.domain == "number"
-            and "_txpower_" in entity.unique_id
-            and entity.unique_id not in valid_txpower_ids
-        ):
-            entity_registry.async_remove(entity.entity_id)
 
 
 class OpenWrtTxPowerNumber(CoordinatorEntity[OpenWrtDataCoordinator], NumberEntity):
@@ -152,14 +154,21 @@ class OpenWrtTxPowerNumber(CoordinatorEntity[OpenWrtDataCoordinator], NumberEnti
         )
         self._attr_name = "Transmit power"
         self._attr_unique_id = f"{entry.entry_id}_txpower_{radio}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={
-                (DOMAIN, format_radio_device_id(coordinator.router_id, radio))
-            },
-            name=label,
-            manufacturer="OpenWrt",
-            model="Wireless Radio",
-            via_device_id=_get_router_device_id(coordinator.hass, coordinator, entry),
+        parent_id = _get_router_device_id(coordinator.hass, coordinator, entry)
+        radio_identifiers = {
+            (DOMAIN, format_radio_device_id(coordinator.router_id, radio))
+        }
+        self._attr_device_info = (
+            ChildDeviceInfo(
+                identifiers=radio_identifiers,
+                name=label,
+                parent_device_id=parent_id,
+            )
+            if parent_id is not None
+            else DeviceInfo(
+                identifiers=radio_identifiers,
+                name=label,
+            )
         )
 
     @property

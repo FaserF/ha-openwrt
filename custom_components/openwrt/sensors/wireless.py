@@ -11,21 +11,19 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfDataRate
-from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.device_registry import ChildDeviceInfo, DeviceInfo
 
 from ..const import DOMAIN
 from ..coordinator import OpenWrtDataCoordinator
 from ..helpers import (
     _get_router_device_id,
-    _lookup_device,
     format_ap_device_id,
     format_ap_name,
-    format_radio_device_id,
     format_subdevice_name,
     resolve_router_name,
 )
-from .base import OpenWrtSensorDescription, OpenWrtSensorEntity, _get_device_info
+from .base import OpenWrtSensorDescription, OpenWrtSensorEntity
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -56,33 +54,21 @@ class OpenWrtWifiSensorEntity(OpenWrtSensorEntity):
         # Ensure sensors are grouped under the correct AP device
         stable_id = coordinator.interface_to_stable_id.get(iface_name, iface_name)
 
-        wifi = next(
-            (
-                item
-                for item in coordinator.data.wireless_interfaces
-                if item.name == iface_name
-            ),
-            None,
-        )
-        via_device_id: str | None = None
-        if wifi and wifi.radio:
-            dev_reg = dr.async_get(coordinator.hass)
-            radio_dev = _lookup_device(
-                dev_reg,
-                (DOMAIN, format_radio_device_id(coordinator.router_id, wifi.radio)),
-                entry.entry_id,
+        parent_id = _get_router_device_id(coordinator.hass, coordinator, entry)
+        ap_identifiers = {
+            (DOMAIN, format_ap_device_id(coordinator.router_id, stable_id))
+        }
+        self._attr_device_info = (
+            ChildDeviceInfo(
+                identifiers=ap_identifiers,
+                name=name_label,
+                parent_device_id=parent_id,
             )
-            via_device_id = radio_dev.id if radio_dev else None
-        if via_device_id is None:
-            via_device_id = _get_router_device_id(coordinator.hass, coordinator, entry)
-        self._attr_device_info = _get_device_info(
-            identifiers={
-                (DOMAIN, format_ap_device_id(coordinator.router_id, stable_id))
-            },
-            name=name_label,
-            manufacturer="OpenWrt",
-            model="Wireless SSID",
-            via_device_id=via_device_id,
+            if parent_id is not None
+            else DeviceInfo(
+                identifiers=ap_identifiers,
+                name=name_label,
+            )
         )
         self._attr_translation_placeholders = {"iface": iface_name}
 

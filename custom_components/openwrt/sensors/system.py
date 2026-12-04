@@ -445,6 +445,13 @@ def _async_setup_system_sensors(
     for description in _get_system_sensors():
         if not enable_load and "load_" in description.key:
             continue
+        # Boards without a thermal sensor never report a temperature. Discovery
+        # reruns on every update, so the sensor appears once one is read.
+        if description.key == "temperature" and (
+            not coordinator.data
+            or coordinator.data.system_resources.temperature is None
+        ):
+            continue
         if description.key not in tracked_keys:
             _LOGGER.debug("Adding system sensor: %s", description.key)
             tracked_keys.add(description.key)
