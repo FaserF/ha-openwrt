@@ -21,6 +21,7 @@ A secure, production-ready Home Assistant integration for OpenWrt devices. Monit
 | [❓ FAQ](#-troubleshooting--faq) | [🧑‍💻 Development](#-development) | [💖 Credits](#-credits--acknowledgements) | [📄 License](#-license) |
 
 ### Why use this integration?
+
 While you can monitor routers via SNMP or ping trackers, this integration uses native OpenWrt APIs (Ubus/RPC) to provide deep, reliable integration without the overhead of polling generic network protocols. This means instant device tracking via modern ARP/NDP tables, full control over firewall rules and radios, and even the ability to compile firmware directly from your dashboard.
 
 Supports **OpenWrt 25.12** and newer (older versions are supported via `opkg` fallback). This integration natively supports both `apk` and `opkg` package managers, ensuring future compatibility with the latest OpenWrt releases.
@@ -101,7 +102,6 @@ Supports **OpenWrt 25.12** and newer (older versions are supported via `opkg` fa
   - **Full Localization**: English and German translations included.
   - **HA Repairs**: Integrated check for auth failures, missing packages, and permission issues.
 
-
 ## ❤️ Support This Project
 
 > I maintain this integration in my **free time alongside my regular job** — bug hunting, new features, testing on real devices. Test hardware costs money, and every donation helps me stay independent and dedicate more time to open-source work.
@@ -125,8 +125,6 @@ Supports **OpenWrt 25.12** and newer (older versions are supported via `opkg` fa
 | :--- | :--- | :--- |
 | **OpenWrt-compatible Wi-Fi 6/7 Routers & Gateways** | Native Ubus/RPC, WireGuard, SQM & presence detection in Home Assistant | [Official Device Page →](https://fabiseitz.de/go/ha-router) |
 | **Home Assistant Green / Yellow Hub** | Dedicated, power-efficient 24/7 smart home appliance | [Official Device Page →](https://fabiseitz.de/go/ha-hardware) |
-
-
 
 <!-- ha-marketplace:exclude-start -->
 ## 📦 Installation
@@ -180,6 +178,7 @@ Adding your OpenWrt router is entirely done via the UI. **No YAML configuration 
 | **Backups/Update** | ✅ Full | ✅ Full | ❌ Limited |
 
 #### 🔑 Which method should I choose?
+
 1.  **Ubus (HTTP/HTTPS)**: The gold standard. If your router supports it and permissions are set up correctly, use this. It's the most stable and efficient.
 2.  **LuCI RPC**: The perfect fallback. If Ubus is giving you "Access Denied" errors (common on newer OpenWrt SNAPSHOTs or restricted firmware), **switch to LuCI RPC**. It often has more permissive default access to system sensors like temperature and client lists.
 3.  **SSH**: Use only if HTTP/HTTPS is not possible or if you need to bypass all RPC restrictions entirely. Note that SSH causes higher CPU load on the router during polling.
@@ -248,6 +247,7 @@ Some features require additional OpenWrt packages to be installed on your router
 After configuration, click **Configure** on the integration page to adjust performance and tracking behavior.
 
 #### 📡 Device Tracking Settings Explained
+
 You can control how the integration handles network clients (PCs, phones, IoT devices). These settings help you balance detail vs. dashboard clutter.
 
 | Option | Effect when **ON** | Effect when **OFF** |
@@ -259,10 +259,13 @@ You can control how the integration handles network clients (PCs, phones, IoT de
 > [!CAUTION]
 > **Random MAC Limitation**: The "Ignore devices with randomized MAC addresses" option only works for the native device tracking platform. If you enable **MQTT Presence Detection**, the native scripts on the router will continue to report all clients, including those with randomized MACs.
 
+<!-- -->
+
 > [!TIP]
 > **Summary Sensors stay active!** Even if you disable "Track network clients", the **Connected Clients** and **Wireless Clients** sensors will always show the correct total count of active devices on your network.
 
 #### Other Options
+
 - **Selective Device Tracking**: Pick specifically which discovered devices to track from an alphabetically sorted dropdown with friendly names, or enter custom MAC addresses manually.
 - **Update Interval**: How frequently to poll data (default 30s). Adjust based on your router's performance.
 - **Consider Home**: Set the grace period (in seconds) for device presence detection (prevents devices from switching to "Away" during brief sleep cycles). Default is 180s.
@@ -284,32 +287,45 @@ You can control how the integration handles network clients (PCs, phones, IoT de
 The integration provides several powerful services for advanced control.
 
 ### `openwrt.reboot`
+
 Reboots the OpenWrt router.
+
 - **`entry_id`**: (Optional) The config entry ID of the router to reboot.
 
 ### `openwrt.manage_service`
+
 Manage system services (init.d) on the router.
+
 - **`service_name`**: The name of the service (e.g., `dnsmasq`).
 - **`action`**: One of `start`, `stop`, `restart`, `enable`, `disable`.
 
 ### `openwrt.execute_command`
+
 Execute arbitrary shell commands on your router.
+
 - **`command`**: The command to run (e.g., `/etc/init.d/uhttpd restart`).
 
 ### `openwrt.uci_get`
+
 Read a value from the UCI configuration. Returns the value as a service response.
+
 - **`config`**, **`section`**, **`option`**: The UCI path components.
 
 ### `openwrt.uci_set`
+
 Modify any UCI setting and commit the change immediately.
+
 - **`config`**, **`section`**, **`option`**, **`value`**: The target setting.
 
 ### `openwrt.wake_on_lan`
+
 Send a Magic Packet through the router to wake up a device.
+
 - **`mac`**: Target MAC address.
 - **`interface`**: (Optional) The interface to use (e.g., `br-lan`).
 
 ### `openwrt.create_backup`
+
 Triggers a configuration backup and returns the path to the backup file.
 
 ## 📖 Automation Examples
@@ -332,6 +348,7 @@ action:
     entity_id: button.openwrt_reboot_router
     type: press
 ```
+
 </details>
 
 <details>
@@ -351,6 +368,7 @@ action:
       title: "🚨 Internet Connection Lost"
       message: "The main WAN interface on the OpenWrt router went down."
 ```
+
 </details>
 
 <details>
@@ -370,6 +388,7 @@ action:
         A new firmware update ({{ state_attr('update.openwrt_firmware', 'latest_version') }})
         is available for your router!
 ```
+
 </details>
 
 <details>
@@ -385,6 +404,7 @@ action:
     target:
       entity_id: switch.openwrt_wireless_guest
 ```
+
 </details>
 
 <details>
@@ -402,6 +422,7 @@ action:
     target:
       device_id: <YOUR_OPENWRT_DEVICE_ID>
 ```
+
 </details>
 
 <details>
@@ -436,6 +457,7 @@ action:
         - light.openwrt_led_wan
         - light.openwrt_led_wireless
 ```
+
 </details>
 
 <details>
@@ -455,6 +477,7 @@ action:
         - switch.openwrt_port_forward_ssh_external
         - switch.openwrt_port_forward_vpn_server
 ```
+
 </details>
 
 <details>
@@ -474,6 +497,7 @@ action:
         - switch.openwrt_internet_access_ipad_kids
         - switch.openwrt_internet_access_gaming_pc
 ```
+
 </details>
 
 <details>
@@ -495,6 +519,7 @@ action:
       title: "🏎️ Sustained High Download Rate"
       message: "WAN interface has been saturating over 100Mbps for 10 minutes."
 ```
+
 </details>
 
 <details>
@@ -519,6 +544,7 @@ action:
         (↓ {{ state_attr('sensor.openwrt_top_bandwidth_hosts', 'top_hosts')[0].download }}
         ↑ {{ state_attr('sensor.openwrt_top_bandwidth_hosts', 'top_hosts')[0].upload }}).
 ```
+
 </details>
 
 <details>
@@ -536,6 +562,7 @@ action:
     target:
       entity_id: button.openwrt_reconnect_wan
 ```
+
 </details>
 
 <details>
@@ -554,6 +581,7 @@ action:
       title: "🌐 Router IP Updated"
       message: "The new public IP address is {{ trigger.to_state.state }}"
 ```
+
 </details>
 
 <details>
@@ -572,6 +600,7 @@ action:
         More than 100 RX errors detected on WAN.
         This may indicate cable or hardware issues.
 ```
+
 </details>
 
 <details>
@@ -591,6 +620,7 @@ action:
       mac: "AA:BB:CC:DD:EE:FF"
       interface: "br-lan"
 ```
+
 </details>
 
 <details>
@@ -619,6 +649,7 @@ action:
         The OpenWrt router is experiencing sustained high resource usage!
         Trigger: {{ trigger.entity_id }} is currently at {{ trigger.to_state.state }}.
 ```
+
 </details>
 
 <details>
@@ -639,6 +670,7 @@ action:
     target:
       entity_id: switch.openwrt_wireless_guest
 ```
+
 </details>
 
 <details>
@@ -656,6 +688,7 @@ action:
     target:
       entity_id: button.openwrt_reboot_router
 ```
+
 </details>
 
 <details>
@@ -677,6 +710,7 @@ action:
       title: "🔐 VPN Outage"
       message: "VPN Interface wg0 has disconnected!"
 ```
+
 </details>
 
 <details>
@@ -695,6 +729,7 @@ action:
       title: "📡 New Device Found"
       message: "A new device with MAC {{ trigger.event.data.mac }} connected to {{ trigger.event.data.host }}."
 ```
+
 </details>
 
 <details>
@@ -713,6 +748,7 @@ action:
     data:
       entry_id: <YOUR_OPENWRT_ENTRY_ID>
 ```
+
 </details>
 
 <details>
@@ -734,6 +770,7 @@ action:
       title: "📉 Network Latency Spike"
       message: "Current WAN latency is {{ states('sensor.openwrt_wan_latency') }}ms."
 ```
+
 </details>
 
 <details>
@@ -776,6 +813,7 @@ action:
     data:
       value: 50
 ```
+
 </details>
 
 <details>
@@ -797,6 +835,7 @@ action:
       command: "wifi down && wifi up"
       entry_id: <YOUR_OPENWRT_ENTRY_ID>
 ```
+
 </details>
 
 <details>
@@ -815,6 +854,7 @@ action:
       title: "🌍 Modem Switched Network"
       message: "The router is now connected via {{ states('sensor.openwrt_qmodem_isp') }}."
 ```
+
 </details>
 
 ## Firmware Updates
@@ -854,6 +894,7 @@ For maximum safety, the integration can automatically trigger a router configura
 ### Snapshot Logic
 
 The integration automatically detects if your router is running a `SNAPSHOT` build.
+
 - If **SNAPSHOT** is installed: It will search for newer snapshot builds periodically.
 - If **Stable** is installed: It will only search for newer stable releases.
 
@@ -879,9 +920,12 @@ If left empty, the integration auto-generates a pattern based on your router's `
 
 > [!NOTE]
 > Custom firmware repositories use the **GitHub Releases API** (not ASU). This means:
+>
 > - **No custom ASU server is required** — the integration downloads directly from the GitHub release assets.
 > - The repository must publish firmware as **GitHub Release assets** (`.bin` files attached to tagged releases).
 > - The GitHub API has rate limits (60 requests/hour for unauthenticated requests). Firmware checks happen periodically (every 6 hours by default), so this should not be an issue.
+
+<!-- -->
 
 > [!WARNING]
 > When a custom repo is configured, the integration will **only** check that repository for updates. Official OpenWrt release checks and ASU are disabled in this mode.
@@ -891,7 +935,9 @@ If left empty, the integration auto-generates a pattern based on your router's `
 ## ❓ Troubleshooting & FAQ
 
 ### "Access Denied" or Permission Errors
+
 OpenWrt's `rpcd` has very strict ACLs. Even `root` is sometimes restricted via the Ubus API.
+
 - **Solution 1**: Switch the connection method to **LuCI RPC** in the integration settings. It uses the same session as the web UI and often has more permissive defaults.
 - **Solution 2**: Check `/etc/config/rpcd` on your router and ensure your user has the required scopes.
 - **Solution 3**: If you recently upgraded OpenWrt, your ACL files might have been lost. See the entry below.
@@ -901,22 +947,28 @@ OpenWrt's `rpcd` has very strict ACLs. Even `root` is sometimes restricted via t
 If only the router, radios and SSIDs appear, first check **Enable Device Tracking** and the client filters. A denied client-discovery request can leave the client list empty while Wi-Fi counts still update. See [client-discovery troubleshooting](docs/troubleshooting.md#router-visible-but-no-client-devices) and the [ubus permissions guide](docs/permissions.md).
 
 ### Why did my sensors stop working after an OpenWrt upgrade?
+
 If you recently upgraded OpenWrt and noticed that system sensors like CPU, memory, load, or temperature are suddenly showing `0`, `unknown` or `unavailable`, or the temperature sensor is gone, it is almost certainly because your **RPC ACL rules were reset** during the upgrade.
 
 By default, OpenWrt does not preserve the custom ACL file `/usr/share/rpcd/acl.d/homeassistant.json` during a sysupgrade unless you have manually added it to `/etc/sysupgrade.conf`.
 
 **How to fix this:**
+
 1.  **Check Repairs**: Look at **Settings > System > Repairs** in Home Assistant. The integration automatically detects missing permissions and offers a **"Refresh Permissions"** fix. Follow the steps and provide your router's root credentials to redeploy the ACLs.
 2.  **Options Flow**: Alternatively, go to the integration in Home Assistant, click **Configure**, and check the **"Re-deploy Home Assistant User & ACLs"** option. This will recreate the user and ACL file on your router.
 3.  **Manual Check**: If you set up ACLs manually, ensure the file `/usr/share/rpcd/acl.d/homeassistant.json` still exists on your router and contains the correct permissions.
 4.  **Persistent Fix**: To prevent this from happening in the next upgrade, the ACL path should be added to your sysupgrade configuration. **The integration now attempts to do this automatically during user deployment**, but you can also do it manually:
+
     ```bash
     echo "/usr/share/rpcd/acl.d/homeassistant.json" >> /etc/sysupgrade.conf
     ```
 
 ### Restricted ubus user & wired ARP tracking
+
 If you configure a custom restricted OpenWrt rpcd user without `file.exec` privileges:
+
 - **Wired tracking fallback**: When `ip neigh show` is unavailable without `file.exec`, the integration falls back to reading `/proc/net/arp` via rpcd `file.read`. Because `/proc/net/arp` resolves via symlink to `/proc/<pid>/net/arp` in modern OpenWrt releases, ensure your custom rpcd ACL includes both paths:
+
   ```json
   "file": {
     "/proc/net/arp": ["read"],
@@ -925,32 +977,40 @@ If you configure a custom restricted OpenWrt rpcd user without `file.exec` privi
   ```
 
 ### Sensors show "Unavailable"
+
 - Check **Settings > System > Repairs** in Home Assistant. The integration will create a repair issue if there's a specific API or package error.
 - Ensure the required packages (like `iwinfo` or `uhttpd-mod-ubus`) are installed.
 
 ### How do I use the "Internet Access" switches?
+
 The "Internet Access" switches in Home Assistant act as a toggle for the firewall. When turned off, the router creates a temporary firewall rule to drop all traffic from that specific device's MAC address. This provides simple, reliable parental control without complex VLANs.
 
 ### Why are some Signal sensors hidden?
+
 The integration automatically hides "STA-style" sensors (Signal, Quality, Bitrate) if the WiFi interface is in **Master/AP mode**. These values only make sense when the router itself is acting as a client (Station) or Mesh node.
 
 ### Does this work with devices behind other Access Points (e.g. Unifi, TP-Link)?
+
 **Yes, absolutely!** A common setup is an OpenWrt router (acting as the main gateway) connected to separate Access Points via LAN cable.
 
 Even if the WiFi on your OpenWrt router is disabled, the integration can still track mobile devices (phones, tablets) connected to those external APs. It does this by monitoring two low-level system sources:
+
 - **ARP/Neighbor Table (`ip neigh`)**: Every device that communicates with the internet or the router itself must appear in the ARP table. The integration identifies these devices and marks them as "Home" as long as they are in an active state (`REACHABLE` or `STALE`).
 - **Bridge Forwarding Database (FDB)**: The router's internal bridge/switch learns which MAC address is active on which physical LAN port. This allows the integration to "see" devices even if they haven't sent a packet to the router's IP recently.
 
 From OpenWrt's perspective, these devices will appear as **"wired"** clients, but they will be correctly tracked as individual `device_tracker` entities in Home Assistant.
 
 ### Why does it take 10 minutes for my device to show as "Away"?
+
 If your devices are connected via a separate Access Point or Switch, the OpenWrt router doesn't "see" them disconnect. It has to wait for the internal system tables to age out:
+
 1. **Bridge FDB aging**: Usually takes 5 minutes (300s).
 2. **ARP aging**: Usually takes another 1-2 minutes to transition to `STALE` and then `FAILED`.
 3. **HA Consider Home**: Home Assistant adds another 3 minutes (default) of grace period to prevent flickering.
 
 **How to speed this up:**
 In the integration **Options**, you can enable higher precision for presence detection:
+
 - **Trust ARP 'STALE' state**: If disabled, devices that the router hasn't verified recently will be marked as "Away" immediately. This can save several minutes but might cause "flickering" if a device is idle.
 - **Trust Bridge FDB**: If disabled, the integration will only rely on active ARP communication. This is the most responsive method but might miss devices that are only talking to other local devices.
 - **Consider Home**: Lower this value in the options flow (e.g. to 60 seconds).
@@ -959,14 +1019,15 @@ In the integration **Options**, you can enable higher precision for presence det
 
 To set up and use the MQTT presence detection feature, the OpenWrt user configured in Home Assistant requires the following permissions:
 
-*   **RPC Object `file` / Method `exec`**: Required to deploy the shell scripts, create directories, and manage services.
-*   **RPC Object `hostapd.*` / Method `get_clients`**: Required by the script on the router to poll connected clients.
+-   **RPC Object `file` / Method `exec`**: Required to deploy the shell scripts, create directories, and manage services.
+-   **RPC Object `hostapd.*` / Method `get_clients`**: Required by the script on the router to poll connected clients.
 
 If you are using the `homeassistant` user created by this integration's provisioning script, all necessary permissions (including `file.exec` and access to `/etc/presence`) are automatically granted. If you use a custom user, ensure it has these ACLs configured in `/usr/share/rpcd/acl.d/`.
 
 ## 🧑‍💻 Development
 
 This project uses modern Python development tools:
+
 - `ruff` for linting and formatting
 - `mypy` for static typing
 - `pytest` for unit testing
@@ -982,6 +1043,7 @@ make install
 ### Pre-commit
 
 Before committing, run tests and linters:
+
 ```bash
 make check
 ```
@@ -999,7 +1061,3 @@ make check
 ## 📄 License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-
-
-
