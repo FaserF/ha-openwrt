@@ -15,9 +15,38 @@
       "enabled": true
     },
     {
-      "matchUpdateTypes": ["minor", "patch"],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
       "matchCurrentVersion": "!/^0/",
       "automerge": true
+    },
+    {
+      "description": "Never pin digests for FaserF/repo-template; keep on floating v1",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchPackageNames": [
+        "/^FaserF\\/repo-template/"
+      ],
+      "pinDigests": false
+    },
+    {
+      "description": "Only allow major updates for FaserF/repo-template (stay on v1)",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchPackageNames": [
+        "/^FaserF\\/repo-template/"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "pin",
+        "digest"
+      ],
+      "enabled": false
     }
   ],
   "github-actions": {
@@ -29,7 +58,9 @@
       "managerFilePatterns": [
         "//custom_components/openwrt/helpers/mqtt_presence.py//"
       ],
-      "matchStrings": ["# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+REPO_URL = \"https://raw.githubusercontent.com/[^/]+/[^/]+/(?<currentDigest>[a-f0-9]+)\""],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+REPO_URL = \"https://raw.githubusercontent.com/[^/]+/[^/]+/(?<currentDigest>[a-f0-9]+)\""
+      ],
       "currentValueTemplate": "main"
     }
   ]
