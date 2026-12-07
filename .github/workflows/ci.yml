@@ -3,17 +3,12 @@ name: CI
 on:
   push:
     branches: [main, master]
-    paths-ignore:
-      - "docs/**"
-      - "*.md"
-      - ".github/ISSUE_TEMPLATE/**"
   pull_request:
     branches: [main, master]
-    paths-ignore:
-      - "docs/**"
-      - "*.md"
-      - ".github/ISSUE_TEMPLATE/**"
-  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: write
@@ -21,7 +16,7 @@ permissions:
 
 jobs:
   ci:
-    uses: FaserF/repo-template/.github/workflows/reusable-ci.yml@v1.3.0
+    uses: FaserF/repo-template/.github/workflows/reusable-ci.yml@v1.3.5
     with:
       project_type: "ha-integration"
     secrets: inherit
