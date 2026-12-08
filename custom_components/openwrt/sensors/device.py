@@ -16,7 +16,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.typing import UNDEFINED, StateType
+from homeassistant.helpers.typing import StateType, Undefined
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from ..const import DOMAIN
@@ -49,7 +49,7 @@ class OpenWrtDeviceSensor(CoordinatorEntity[OpenWrtDataCoordinator], SensorEntit
         self._available_fn = available_fn
         self._attr_unique_id = f"{entry.entry_id}_{self._mac}_{description.key}"
         self._attr_name = (
-            cast(str, description.name) if description.name is not UNDEFINED else None
+            cast(str, description.name) if description.name is not Undefined else None
         )
         self._entry = entry
         self._initial_name = device_name or mac
