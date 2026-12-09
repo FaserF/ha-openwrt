@@ -13,6 +13,8 @@ You can control how the integration handles network clients (PCs, phones, IoT de
 > [!CAUTION]
 > **Random MAC Limitation**: The "Ignore devices with randomized MAC addresses" option only works for the native device tracking platform. If you enable **MQTT Presence Detection**, the third-party scripts on the router will continue to report all clients, including those with randomized MACs.
 
+<!-- -->
+
 > [!TIP]
 > **Summary Sensors stay active!** Even if you disable "Track network clients", the **Connected Clients** and **Wireless Clients** sensors will always show the correct total count of active devices on your network.
 
