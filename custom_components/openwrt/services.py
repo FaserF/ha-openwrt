@@ -43,6 +43,30 @@ from .coordinator import OpenWrtDataCoordinator
 _LOGGER = logging.getLogger(__name__)
 
 
+def _cleanup_old_backups(local_dir: str, retention_days: int) -> None:
+    """Remove local backup files older than retention_days."""
+    now = time.time()
+    retention_seconds = retention_days * 86400
+    for f in os.listdir(local_dir):
+        if f.startswith("backup-ha-") and f.endswith(".tar.gz"):
+            f_path = os.path.join(local_dir, f)
+            try:
+                mtime = os.path.getmtime(f_path)
+                if now - mtime > retention_seconds:
+                    os.remove(f_path)
+                    _LOGGER.info(
+                        "Removed old backup file %s due to retention policy (%s days)",
+                        f_path,
+                        retention_days,
+                    )
+            except Exception as file_err:
+                _LOGGER.warning(
+                    "Could not check/remove old backup file %s: %s",
+                    f_path,
+                    file_err,
+                )
+
+
 def register_services(hass: HomeAssistant) -> None:
     """Register all OpenWrt services."""
 
@@ -298,7 +322,9 @@ def register_services(hass: HomeAssistant) -> None:
             else:
                 local_dir = hass.config.path("openwrt_backups")
 
-            os.makedirs(local_dir, exist_ok=True)
+            await hass.async_add_executor_job(
+                lambda: os.makedirs(local_dir, exist_ok=True)
+            )
             local_path = os.path.join(local_dir, filename)
 
             # Download the backup file from the router
@@ -326,27 +352,9 @@ def register_services(hass: HomeAssistant) -> None:
                         CONF_BACKUP_RETENTION_DAYS, DEFAULT_BACKUP_RETENTION_DAYS
                     )
 
-                now = time.time()
-                retention_seconds = retention_days * 86400
-
-                for f in os.listdir(local_dir):
-                    if f.startswith("backup-ha-") and f.endswith(".tar.gz"):
-                        f_path = os.path.join(local_dir, f)
-                        try:
-                            mtime = os.path.getmtime(f_path)
-                            if now - mtime > retention_seconds:
-                                os.remove(f_path)
-                                _LOGGER.info(
-                                    "Removed old backup file %s due to retention policy (%s days)",
-                                    f_path,
-                                    retention_days,
-                                )
-                        except Exception as file_err:
-                            _LOGGER.warning(
-                                "Could not check/remove old backup file %s: %s",
-                                f_path,
-                                file_err,
-                            )
+                await hass.async_add_executor_job(
+                    _cleanup_old_backups, local_dir, retention_days
+                )
             except Exception as cleanup_err:
                 _LOGGER.warning(
                     "Error performing backup retention cleanup: %s", cleanup_err

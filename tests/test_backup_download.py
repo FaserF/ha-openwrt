@@ -30,6 +30,7 @@ async def test_backup_download_service(hass: MagicMock) -> None:
     )
 
     hass.services.async_register = MagicMock()
+    hass.async_add_executor_job = AsyncMock(side_effect=lambda fn, *args: fn(*args))
 
     with patch("os.makedirs") as mock_makedirs:
         _register_services(hass)
@@ -99,6 +100,7 @@ async def test_backup_retention_policy(hass: MagicMock) -> None:
     )
 
     hass.services.async_register = MagicMock()
+    hass.async_add_executor_job = AsyncMock(side_effect=lambda fn, *args: fn(*args))
 
     with (
         patch("os.makedirs"),

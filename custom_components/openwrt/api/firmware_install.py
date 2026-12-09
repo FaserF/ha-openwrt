@@ -70,13 +70,9 @@ def build_sysupgrade_command(
     path = FIRMWARE_TMP_PATH
     safe_url = shlex.quote(url)
     download = (
-        f"if command -v uclient-fetch >/dev/null 2>&1; then "
-        f"uclient-fetch -O {path} {safe_url}; "
-        f"elif command -v curl >/dev/null 2>&1; then "
-        f"curl -fL -o {path} {safe_url}; "
-        f"else "
-        f"wget -O {path} {safe_url}; "
-        f"fi"
+        f"{{ command -v curl >/dev/null 2>&1 && curl -fL -o {path} {safe_url}; }} "
+        f"|| {{ command -v uclient-fetch >/dev/null 2>&1 && uclient-fetch -O {path} {safe_url}; }} "
+        f"|| {{ command -v wget >/dev/null 2>&1 && wget -O {path} {safe_url}; }}"
     )
     steps = [
         f"rm -f {path}",

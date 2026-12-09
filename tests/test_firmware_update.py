@@ -305,6 +305,7 @@ def test_sysupgrade_command_verifies_checksum_and_tls() -> None:
     assert "--no-check-certificate" not in cmd
     assert "curl -k" not in cmd
     assert "sysupgrade -F" not in cmd
+    assert cmd.index("curl -fL") < cmd.index("uclient-fetch") < cmd.index("wget")
     assert f'= "{SHA}" ]' in cmd
     assert cmd.index("sha256sum") < cmd.index("sysupgrade /tmp/firmware.bin")
     assert FIRMWARE_CHECKSUM_MISMATCH in cmd

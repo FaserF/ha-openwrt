@@ -171,6 +171,7 @@ async def test_backup_action_removes_the_quoted_path(hass: MagicMock, tmp_path) 
     )
     hass.data = {DOMAIN: {"e": {DATA_CLIENT: client}}}
     hass.config.path = MagicMock(side_effect=lambda *a: os.path.join(tmp_path, *a))
+    hass.async_add_executor_job = AsyncMock(side_effect=lambda fn, *args: fn(*args))
     await handler(hass, "create_backup")(
         SimpleNamespace(data={"entry_id": "e", "download_path": str(tmp_path)})
     )
@@ -188,6 +189,7 @@ async def test_update_backup_and_package_install(tmp_path) -> None:
     coordinator = MagicMock(client=client, async_request_refresh=AsyncMock())
     hass = MagicMock()
     hass.config.path = MagicMock(side_effect=lambda *a: os.path.join(tmp_path, *a))
+    hass.async_add_executor_job = AsyncMock(side_effect=lambda fn, *args: fn(*args))
 
     await OpenWrtUpdateEntity._async_perform_backup(
         SimpleNamespace(coordinator=coordinator, hass=hass)
