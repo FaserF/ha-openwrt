@@ -1,0 +1,2 @@
+# TODO: remove once https://fabiseitz.de/go/ha-router redirects to a page that exists. It points at https://www.home-assistant.io/integrations/openwrt/, which returns 404.
+^https://fabiseitz\.de/go/ha-router$
