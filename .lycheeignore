@@ -1,2 +1,2 @@
-# TODO: remove once https://github.com/FaserF/fabiseitz.de/pull/3 is merged and deployed. Until then the link redirects to a page that returns 404.
+# TODO: remove once the ha-router redirect is fixed (https://github.com/FaserF/fabiseitz.de/pull/3, plus the KV entry that serves it). Until then it lands on a page that returns 404.
 ^https://fabiseitz\.de/go/ha-router$
