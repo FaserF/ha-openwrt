@@ -65,6 +65,7 @@ By default, OpenWrt does not preserve the custom ACL file `/usr/share/rpcd/acl.d
 2. **Options Flow**: Alternatively, go to the integration in Home Assistant, click **Configure**, and check the **"Re-deploy Home Assistant User & ACLs"** option. This will recreate the user and ACL file on your router.
 3. **Manual Check**: If you set up ACLs manually, ensure the file `/usr/share/rpcd/acl.d/homeassistant.json` still exists on your router and contains the correct permissions.
 4. **Persistent Fix**: To prevent this from happening in the next upgrade, the ACL path should be added to your sysupgrade configuration. The integration attempts to do this automatically during user deployment, but you can also do it manually:
+
     ```bash
     echo "/usr/share/rpcd/acl.d/homeassistant.json" >> /etc/sysupgrade.conf
     ```
@@ -113,7 +114,7 @@ In the integration **Options**, you can enable higher precision for presence det
 
 To set up and use the MQTT presence detection feature, the OpenWrt user configured in Home Assistant requires the following permissions:
 
-* **RPC Object `file` / Method `exec`**: Required to deploy the shell scripts, create directories, and manage services.
-* **RPC Object `hostapd.*` / Method `get_clients`**: Required by the script on the router to poll connected clients.
+- **RPC Object `file` / Method `exec`**: Required to deploy the shell scripts, create directories, and manage services.
+- **RPC Object `hostapd.*` / Method `get_clients`**: Required by the script on the router to poll connected clients.
 
 The provisioned `homeassistant` account includes broad command permissions. A custom account needs both the `file.exec` method and an executable-path grant for `/bin/sh`; see the [permissions guide](permissions.md). This permits root-equivalent shell execution on stock OpenWrt, including commands used to deploy presence scripts.
