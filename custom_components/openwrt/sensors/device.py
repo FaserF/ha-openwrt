@@ -16,8 +16,15 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.typing import StateType, Undefined
+from homeassistant.helpers.typing import StateType
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+
+try:
+    # HA >= 2026.12: sentinel renamed from UNDEFINED to Undefined
+    # (UNDEFINED is a deprecated alias removed in 2027.12).
+    from homeassistant.helpers.typing import Undefined
+except ImportError:  # HA < 2026.12 (incl. pinned 2026.10 / min 2026.11)
+    from homeassistant.helpers.typing import UNDEFINED as Undefined  # type: ignore[attr-defined]
 
 from ..const import DOMAIN
 from ..coordinator import OpenWrtData, OpenWrtDataCoordinator
