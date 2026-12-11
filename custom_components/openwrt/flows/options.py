@@ -8,7 +8,7 @@ import voluptuous as vol
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlowResult,
-    OptionsFlow,
+    OptionsFlowWithReload,
 )
 from homeassistant.helpers.redact import async_redact_data
 
@@ -67,6 +67,7 @@ from .helpers import (
 )
 from .options_mqtt import OptionsMqttFlowMixin
 from .options_packages import OptionsPackagesFlowMixin
+from .progress import ProgressFlowMixin
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -77,7 +78,12 @@ CONNECTION_TYPE_MAP = {
 }
 
 
-class OpenWrtOptionsFlow(OptionsPackagesFlowMixin, OptionsMqttFlowMixin, OptionsFlow):
+class OpenWrtOptionsFlow(
+    ProgressFlowMixin,
+    OptionsPackagesFlowMixin,
+    OptionsMqttFlowMixin,
+    OptionsFlowWithReload,
+):
     """Handle options flow for OpenWrt."""
 
     def __init__(self, config_entry: ConfigEntry) -> None:

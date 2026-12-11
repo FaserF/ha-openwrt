@@ -1,5 +1,6 @@
 """Pytest configuration and fixtures for the OpenWrt integration tests."""
 
+import asyncio
 import sys
 import types
 from collections.abc import Generator
@@ -229,6 +230,28 @@ class MockConfigFlow:
     def async_abort(self, *args, **kwargs):
         return {"type": "ABORT", "reason": kwargs.get("reason")}
 
+    def async_show_menu(self, *args, **kwargs):
+        return {"type": "MENU", **kwargs}
+
+    def async_show_progress(self, *args, **kwargs):
+        return {"type": "SHOW_PROGRESS", **kwargs}
+
+    def async_show_progress_done(self, *, next_step_id):
+        return {"type": "SHOW_PROGRESS_DONE", "step_id": next_step_id}
+
+    def async_update_reload_and_abort(
+        self, entry, *, data=None, data_updates=None, options=None, **kwargs
+    ):
+        # As in Home Assistant: update the entry, schedule a reload, abort
+        if data is None:
+            data = {**entry.data, **(data_updates or {})}
+        changes = {"data": data}
+        if options is not None:
+            changes["options"] = options
+        self.hass.config_entries.async_update_entry(entry=entry, **changes)
+        self.hass.config_entries.async_schedule_reload(entry.entry_id)
+        return self.async_abort(reason=f"{self.source}_successful")
+
 
 class MockOptionsFlow(MockConfigFlow):
     """Mock OptionsFlow."""
@@ -237,8 +260,10 @@ class MockOptionsFlow(MockConfigFlow):
 sys.modules["homeassistant.config_entries"] = MagicMock()
 sys.modules["homeassistant.config_entries"].ConfigFlow = MockConfigFlow
 sys.modules["homeassistant.config_entries"].OptionsFlow = MockOptionsFlow
+sys.modules["homeassistant.config_entries"].OptionsFlowWithReload = MockOptionsFlow
 sys.modules["homeassistant.config_entries"].ConfigEntry = MagicMock()
 sys.modules["homeassistant.config_entries"].SOURCE_RECONFIGURE = "reconfigure"
+sys.modules["homeassistant.config_entries"].SOURCE_REAUTH = "reauth"
 
 const_mock = sys.modules["homeassistant.const"]
 const_mock.CONF_HOST = "host"
@@ -298,7 +323,12 @@ class UpdateFailed(MockException):
     pass
 
 
-sys.modules["homeassistant.exceptions"].ConfigEntryAuthFailed = MockException
+# Separate from UpdateFailed, as in Home Assistant: the coordinator lets it through
+class ConfigEntryAuthFailed(MockException):
+    pass
+
+
+sys.modules["homeassistant.exceptions"].ConfigEntryAuthFailed = ConfigEntryAuthFailed
 sys.modules["homeassistant.exceptions"].ConfigEntryNotReady = MockException
 sys.modules["homeassistant.exceptions"].HomeAssistantError = MockException
 sys.modules["homeassistant.exceptions"].ServiceValidationError = type(
@@ -330,6 +360,13 @@ sys.modules["homeassistant.components.update"].UpdateDeviceClass = MockEnum(
 sys.modules["homeassistant.components.update"].UpdateEntityFeature = MockEnum(
     "UpdateEntityFeature",
 )
+
+
+@pytest.fixture(autouse=True)
+def no_ssh_socket() -> Generator[MagicMock]:
+    """Tests mock paramiko, so the SSH client gets no real TCP connection."""
+    with patch("socket.create_connection") as create_connection:
+        yield create_connection
 
 
 @pytest.fixture
@@ -368,6 +405,30 @@ def hass() -> MagicMock:
     mock_hass.services.has_service = MagicMock(return_value=False)
     mock_hass.services.async_register = MagicMock()
     return mock_hass
+
+
+async def _run_step(flow: Any, step: Any) -> Any:
+    """Await a flow step and, like Home Assistant, follow it through progress."""
+
+    def create_task(coro: Any, *args: Any, **kwargs: Any) -> asyncio.Task:
+        return asyncio.get_running_loop().create_task(coro)
+
+    with patch.object(flow.hass, "async_create_task", side_effect=create_task):
+        result = await step
+        while isinstance(result, dict) and result["type"] in (
+            "SHOW_PROGRESS",
+            "SHOW_PROGRESS_DONE",
+        ):
+            if result["type"] == "SHOW_PROGRESS":
+                await asyncio.wait({result["progress_task"]})
+            result = await getattr(flow, f"async_step_{result['step_id']}")()
+    return result
+
+
+@pytest.fixture
+def run_step() -> Any:
+    """Return a helper that awaits a flow step through any progress it shows."""
+    return _run_step
 
 
 if sys.platform == "win32":

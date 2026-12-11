@@ -8,7 +8,7 @@ from typing import Any
 
 import aiohttp
 
-from ..base import OpenWrtClient
+from ..base import LOGIN_TIMEOUT, OpenWrtClient
 from ..provisioning import build_provision_script
 from .devices import LuciRpcDevicesMixin
 from .exceptions import (
@@ -395,6 +395,7 @@ class LuciRpcClient(
                 json=payload,
                 headers={"Content-Type": "application/json"},
                 ssl=self.verify_ssl if self.use_ssl else False,
+                timeout=LOGIN_TIMEOUT,
             ) as response:
                 if response.status == 404:
                     msg = (
@@ -437,12 +438,15 @@ class LuciRpcClient(
             msg = f"Cannot connect: {err}"
             raise LuciRpcError(msg) from err
 
+        # LuCI answers a wrong login with no token and no error. While rpcd is
+        # stopped, the login crashes and answers with an error instead, which is
+        # no reason to ask for a new password.
+        if data.get("error") is not None:
+            msg = f"Login to LuCI on {self.host} failed: {data['error']}"
+            raise LuciRpcError(msg)
+
         result = data.get("result")
-        if (
-            result is None
-            or result == "null"
-            or (isinstance(result, str) and not result)
-        ):
+        if not result or result == "null":
             _LOGGER.error("LuCI RPC auth returned no token: %s", data)
             msg = f"Authentication failed for {self.username}@{self.host}. Check credentials."
             raise LuciRpcAuthError(

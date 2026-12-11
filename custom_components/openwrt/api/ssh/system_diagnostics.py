@@ -58,9 +58,11 @@ class SshSystemDiagnosticsMixin:
             _LOGGER.exception("Failed to reboot: %s", err)
             return False
 
-    async def perform_diagnostics(self) -> list[DiagnosticResult]:
+    async def perform_diagnostics(
+        self, results: list[DiagnosticResult] | None = None
+    ) -> list[DiagnosticResult]:
         """Perform SSH-specific diagnostic checks."""
-        results: list[DiagnosticResult] = []
+        results = [] if results is None else results
 
         # Check connection error
         if self._last_connect_error:
@@ -96,6 +98,11 @@ class SshSystemDiagnosticsMixin:
                         ),
                     )
                 )
+
+        # The checks below need a working login. Without one, each of them
+        # would only wait for the unreachable router again.
+        if not self._connected:
+            return results
 
         # 1. Check Shell Access
         try:
