@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Mapping
+from functools import partial
 from typing import Any
 
 import voluptuous as vol
@@ -57,6 +58,7 @@ from .helpers import (
     should_redeploy_mqtt_presence,
     translation,
 )
+from .progress import NextStep
 
 
 def create_client(*args: Any, **kwargs: Any) -> Any:
@@ -178,44 +180,33 @@ class FeaturesFlowMixin:
             translations=feature_translations,
         )
 
-        # Build dynamic schema for feature toggles
-        schema_dict = {
-            vol.Optional(CONF_TRACK_DEVICES, default=True): bool,
-            vol.Optional(CONF_ENABLE_LOAD, default=True): bool,
-            vol.Optional(CONF_ENABLE_SERVICES, default=True): bool,
-            vol.Optional(CONF_ENABLE_FIREWALL, default=True): bool,
-            vol.Optional(CONF_ENABLE_LED, default=True): bool,
+        # Reconfigure starts from the saved toggles, setup from what is
+        # installed. A feature whose package is gone starts off.
+        packages = self._packages
+        installed = {
+            CONF_TRACK_DEVICES: True,
+            CONF_ENABLE_LOAD: True,
+            CONF_ENABLE_SERVICES: True,
+            CONF_ENABLE_FIREWALL: True,
+            CONF_ENABLE_LED: True,
+            CONF_ENABLE_SQM: bool(packages.sqm_scripts),
+            CONF_ENABLE_VPN: bool(
+                packages.wireguard or packages.openvpn or packages.tailscale
+            ),
+            CONF_ENABLE_NLBWMON_SENSORS: bool(packages.nlbwmon),
+            CONF_ENABLE_SNORT_SENSORS: bool(packages.snort),
         }
-
-        schema_dict[
-            vol.Optional(CONF_ENABLE_SQM, default=bool(self._packages.sqm_scripts))
-        ] = bool
-        schema_dict[
-            vol.Optional(
-                CONF_ENABLE_VPN,
-                default=bool(
-                    self._packages.wireguard
-                    or self._packages.openvpn
-                    or self._packages.tailscale
-                ),
-            )
-        ] = bool
-        schema_dict[
-            vol.Optional(
-                CONF_ENABLE_NLBWMON_SENSORS,
-                default=bool(self._packages.nlbwmon),
-            )
-        ] = bool
-        schema_dict[
-            vol.Optional(
-                CONF_ENABLE_SNORT_SENSORS,
-                default=bool(self._packages.snort),
-            )
-        ] = bool
 
         return self.async_show_form(
             step_id="packages",
-            data_schema=vol.Schema(schema_dict),
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(
+                        key, default=ok and bool(self._data.get(key, True))
+                    ): bool
+                    for key, ok in installed.items()
+                }
+            ),
             description_placeholders={"packages_table": table},
         )
 
@@ -434,13 +425,10 @@ class FeaturesFlowMixin:
             await client.disconnect()
         return None if success else error or "Unknown error"
 
-    async def async_step_do_deploy_mqtt_presence(self) -> ConfigFlowResult:
-        """Perform the actual deployment."""
-        from ..helpers.mqtt_presence import (
-            async_deploy_mqtt_presence,
-            async_remove_mqtt_presence,
-        )
-
+    async def async_step_do_deploy_mqtt_presence(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Deploy MQTT presence to the router while showing progress."""
         # As in the options, leave a running deployment alone when nothing it
         # uses changed. A failed try in this flow may have rewritten it, though.
         saved = self._reconfigure_options()
@@ -450,7 +438,17 @@ class FeaturesFlowMixin:
             and not should_redeploy_mqtt_presence(saved, self._data)
         ):
             return await self._create_entry()
+        return await self._async_progress(
+            "do_deploy_mqtt_presence", self._async_deploy_mqtt_presence, shield=True
+        )
+
+    async def _async_deploy_mqtt_presence(self) -> NextStep:
+        """Perform the actual deployment."""
         self._mqtt_deploy_tried = True
+        from ..helpers.mqtt_presence import (
+            async_deploy_mqtt_presence,
+            async_remove_mqtt_presence,
+        )
 
         managed = self._data.get(CONF_MQTT_MANAGED, False)
         client = create_client(self.hass, self._data)
@@ -473,7 +471,7 @@ class FeaturesFlowMixin:
                 self.hass, client, mqtt_config, tracked_devices, consider_home
             )
             if success:
-                return await self._create_entry()
+                return self._create_entry
             # Leave nothing behind in case the user gives up or turns it off.
             # A reconfigured entry keeps its deployment: the old service may
             # still run, though the failed deploy has rewritten its settings.
@@ -488,26 +486,14 @@ class FeaturesFlowMixin:
         # A retry creates the login again, so release it in case the user gives up.
         if managed:
             await async_release_broker_user(self.hass, self._data[CONF_MQTT_USERNAME])
-        return self.async_show_form(
-            step_id="deploy_failed",
-            description_placeholders={"error": error or "Unknown error"},
-        )
+        return partial(self.async_step_deploy_failed, error=error)
 
     async def async_step_deploy_failed(
-        self, user_input: dict[str, Any] | None = None
+        self, user_input: dict[str, Any] | None = None, error: str | None = None
     ) -> ConfigFlowResult:
-        """Handle deployment failure."""
-        if user_input is not None:
-            # Re-try the deployment or go back to settings
-            if user_input.get("action") == "retry":
-                return await self.async_step_do_deploy_mqtt_presence()
-            return await self.async_step_mqtt_presence()
-
-        return self.async_show_form(
+        """Show why the deployment failed, with Retry and Back."""
+        return self.async_show_menu(
             step_id="deploy_failed",
-            data_schema=vol.Schema(
-                {
-                    vol.Required("action", default="retry"): vol.In(["retry", "back"]),
-                }
-            ),
+            menu_options=["do_deploy_mqtt_presence", "mqtt_presence"],
+            description_placeholders={"error": error or "Unknown error"},
         )

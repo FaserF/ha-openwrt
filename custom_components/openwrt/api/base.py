@@ -69,6 +69,13 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
+# A reachable router accepts a TCP connection within milliseconds and finishes a
+# TLS handshake well within a second, however slow it is to answer, so a login
+# stops waiting for an unreachable one after this.
+CONNECT_TIMEOUT = 5
+# aiohttp's default (5 minutes in total, 30 s to connect) with that connect time.
+LOGIN_TIMEOUT = aiohttp.ClientTimeout(total=5 * 60, sock_connect=CONNECT_TIMEOUT)
+
 __all__ = [
     "AccessControl",
     "AdBlockStatus",
@@ -574,8 +581,14 @@ class OpenWrtClient(
         raise NotImplementedError
 
     @abc.abstractmethod
-    async def perform_diagnostics(self) -> list[DiagnosticResult]:
-        """Perform a suite of diagnostic checks to identify configuration issues."""
+    async def perform_diagnostics(
+        self, results: list[DiagnosticResult] | None = None
+    ) -> list[DiagnosticResult]:
+        """Perform a suite of diagnostic checks to identify configuration issues.
+
+        Each finished check is appended to ``results``, so a caller that stops
+        waiting keeps the checks done so far.
+        """
         raise NotImplementedError
 
     async def get_adblock_status(self) -> AdBlockStatus:

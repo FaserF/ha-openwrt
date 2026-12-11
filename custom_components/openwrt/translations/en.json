@@ -43,7 +43,13 @@
           "ubus_path": "Ubus Path (e.g. /ubus)",
           "dhcp_software": "DHCP Software",
           "skip_random_mac": "Ignore devices with randomized MAC addresses"
+        },
+        "data_description": {
+          "password": "When reconfiguring, leave empty to keep the current password."
         }
+      },
+      "test_connection": {
+        "title": "Connecting to the Router"
       },
       "ssh": {
         "title": "SSH Authentication",
@@ -55,6 +61,18 @@
           "port": "Port",
           "dhcp_software": "DHCP Software",
           "skip_random_mac": "Ignore devices with randomized MAC addresses"
+        },
+        "data_description": {
+          "password": "When reconfiguring, leave empty to keep the current password.",
+          "ssh_key": "When reconfiguring, leave empty to keep the current key. A new password without a key removes the key."
+        }
+      },
+      "reauth_method": {
+        "title": "Re-authenticate",
+        "description": "Home Assistant can no longer log in to the router at {host} with the stored credentials.\n\nIf you know the new password, enter it. If nobody knows the password of the **homeassistant** account (for example, it was changed on the router or never written down), reset the account with the router's root credentials: Home Assistant generates a new password, shows it once and keeps using it.",
+        "menu_options": {
+          "reauth_confirm": "Enter the new password",
+          "reauth_reset": "Reset the homeassistant account with root credentials"
         }
       },
       "reauth_confirm": {
@@ -63,6 +81,14 @@
         "data": {
           "username": "Username",
           "password": "Password"
+        }
+      },
+      "reauth_reset": {
+        "title": "Reset the homeassistant account",
+        "description": "Enter the credentials of a user with root access on the router at {host} (usually **root**).\n\nHome Assistant recreates the **homeassistant** account with a new password and fresh permissions, the same way the initial setup does. The old password stops working, so anything else that logs in as **homeassistant** needs the new one. The root password is used once and not stored.",
+        "data": {
+          "username": "Root username",
+          "password": "Root password"
         }
       },
       "confirm_discovery": {
@@ -118,6 +144,9 @@
           "mode": "How would you like to proceed?"
         }
       },
+      "do_provision": {
+        "title": "Creating the User"
+      },
       "reuse_user": {
         "title": "Existing User Credentials",
         "description": "Please enter the password for the existing **homeassistant** user on your router.",
@@ -127,10 +156,13 @@
       },
       "display_new_user": {
         "title": "User Created Successfully",
-        "description": "A new user has been created on your OpenWrt router:\n\n**Username:** {username}\n**Password:** {password}\n\n**IMPORTANT:** Please document/write down this password, as you will need it again if you set up the integration from scratch. If you choose to use this user, Home Assistant will switch to these credentials now.",
+        "description": "A new user has been created on your OpenWrt router:\n\n**Username:** {username}\n**Password:** {password}\n\n**IMPORTANT:** Write this password down now. If you lose it, you can reset the account again with the root credentials.",
         "data": {
           "use_new_user": "Switch to new user now"
         }
+      },
+      "wait_new_user": {
+        "title": "Checking the New Login"
       },
       "provision_failed": {
         "title": "Provisioning Failed",
@@ -151,6 +183,9 @@
           "password": "Password (Optional if using SSH key or blank)",
           "port": "SSH Port"
         }
+      },
+      "run_repair": {
+        "title": "Repairing the Router"
       },
       "repair_failed": {
         "title": "Automatic Repair Failed",
@@ -200,11 +235,15 @@
         "title": "Deploying Scripts",
         "description": "Deploying the presence detection scripts to your router. This may take a moment..."
       },
+      "do_deploy_mqtt_presence": {
+        "title": "Deploying Scripts"
+      },
       "deploy_failed": {
         "title": "Deployment Failed",
         "description": "The deployment of the MQTT presence scripts failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection and free space.",
-        "data": {
-          "action": "Next Step"
+        "menu_options": {
+          "do_deploy_mqtt_presence": "Retry",
+          "mqtt_presence": "Back to MQTT presence settings"
         }
       }
     },
@@ -225,9 +264,19 @@
       "already_in_progress": "Configuration flow is already in progress for this router.",
       "reauth_successful": "Re-authentication was successful.",
       "reconfigure_successful": "Reconfiguration was successful.",
+      "unique_id_mismatch": "The router at this address is not the one this entry was set up with. If the router got a new address, change it with **Reconfigure**.",
       "mqtt_remove_failed": "Could not remove MQTT presence from the router, so nothing was changed. Check the router's connection and try again.\n\n**Error:** {error}",
       "no_host": "Discovered device has no valid host address.",
-      "not_openwrt": "Discovered device does not appear to be an OpenWrt router."
+      "not_openwrt": "Discovered device does not appear to be an OpenWrt router.",
+      "wrong_router": "The router at this address is not the one this entry was set up with. To add that router, set it up as a new entry."
+    },
+    "progress": {
+      "discovery": "Looking for OpenWrt routers on your network. This takes a few seconds.",
+      "test_connection": "Logging in to the router and reading its details. If the router does not answer, a diagnostics run follows and this can take a few minutes.",
+      "do_provision": "Creating the homeassistant user on the router. This can take up to a minute.",
+      "wait_new_user": "Waiting for the router to accept the new login. The router restarts some services first, so this can take up to two minutes.",
+      "run_repair": "Repairing the router over SSH. Installing a package can take a few minutes.",
+      "do_deploy_mqtt_presence": "Deploying the presence detection scripts to your router. This may take a moment."
     }
   },
   "options": {
@@ -314,6 +363,9 @@
           "mqtt_password": "MQTT Password"
         }
       },
+      "options_do_deploy_mqtt_presence": {
+        "title": "Deploying Scripts"
+      },
       "options_mqtt_zone": {
         "title": "MQTT Presence Location Zone",
         "description": "Select the Home Assistant Zone entity that corresponds to the location of this router. The presence status reported by this router will be associated with this zone.",
@@ -324,15 +376,17 @@
       "options_deploy_failed": {
         "title": "Deployment Failed",
         "description": "The deployment of the MQTT presence scripts failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection and free space.",
-        "data": {
-          "action": "Next Step"
+        "menu_options": {
+          "options_do_deploy_mqtt_presence": "Retry",
+          "options_mqtt_presence": "Back to MQTT presence settings"
         }
       },
       "options_remove_failed": {
         "title": "Removal Failed",
         "description": "The removal of the MQTT presence scripts from the router failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection.",
-        "data": {
-          "action": "Next Step"
+        "menu_options": {
+          "options_do_remove_mqtt_presence": "Retry",
+          "init": "Back to the options"
         }
       },
       "options_redeploy_user": {
@@ -343,11 +397,15 @@
           "password": "Root Password"
         }
       },
+      "options_do_redeploy_user": {
+        "title": "Recreating the User"
+      },
       "options_redeploy_user_failed": {
         "title": "Redeployment Failed",
         "description": "The redeployment of the Home Assistant user failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check the credentials and ensure the router is reachable.",
-        "data": {
-          "action": "Next Step"
+        "menu_options": {
+          "options_redeploy_user": "Retry",
+          "init": "Back to the options"
         }
       },
       "options_select_devices": {
@@ -359,6 +417,10 @@
           "force_wireless_macs": "Force Wireless MACs (One per line)"
         }
       }
+    },
+    "progress": {
+      "options_do_deploy_mqtt_presence": "Deploying the presence detection scripts to your router. This may take a moment.",
+      "options_do_redeploy_user": "Recreating the Home Assistant user and its permissions on the router."
     }
   },
   "selector": {
@@ -373,7 +435,7 @@
     "provision_mode": {
       "options": {
         "create": "Create new 'homeassistant' user",
-        "reset": "Reset existing user (new password & permissions)",
+        "reset": "Reset existing user (new password & permissions, also if you lost the password)",
         "reuse": "Use existing 'homeassistant' user",
         "skip": "Keep using root (not recommended)"
       }
@@ -929,10 +991,6 @@
     }
   },
   "issues": {
-    "auth_failed": {
-      "title": "Authentication failed for {host}",
-      "description": "The OpenWrt integration could not authenticate with {host}. The credentials might have been changed.\n\nPlease update the credentials to restore the connection."
-    },
     "wan_down": {
       "title": "WAN connection is down on {host}",
       "description": "The OpenWrt router {host} reports that the main WAN interface is currently down. Internet connectivity might be affected."

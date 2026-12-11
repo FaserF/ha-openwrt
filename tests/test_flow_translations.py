@@ -7,6 +7,7 @@ Without one, the frontend shows the raw key or value (e.g. "connection_type" or
 import ast
 import importlib
 import json
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -110,64 +111,100 @@ def _offered_options() -> dict[str, set[str]]:
 OFFERED = _offered_options()
 
 
+def _loop_keys(func: ast.AST, name: str, module: object) -> set[str]:
+    """Keys a loop variable takes in `for name, ... in mapping.items()`.
+
+    The mapping must be a dict literal assigned in func, as the packages step
+    builds its toggles.
+    """
+    dicts = {
+        target.id: node.value
+        for node in ast.walk(func)
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict)
+        for target in node.targets
+        if isinstance(target, ast.Name)
+    }
+    for node in ast.walk(func):
+        for gen in getattr(node, "generators", []):
+            target = (
+                gen.target.elts[0] if isinstance(gen.target, ast.Tuple) else gen.target
+            )
+            source = gen.iter
+            if isinstance(source, ast.Call) and isinstance(source.func, ast.Attribute):
+                source = source.func.value
+            if (
+                getattr(target, "id", None) == name
+                and getattr(source, "id", None) in dicts
+            ):
+                return {
+                    getattr(module, ast.unparse(key)) for key in dicts[source.id].keys
+                }
+    raise AssertionError(f"cannot resolve the form field key {name}")
+
+
 def _field_keys(
     func: ast.AST,
     funcs: dict[str, ast.AST],
     module: object,
-    seen: set[int] | None = None,
+    bindings: dict[str, ast.expr] | None = None,
 ) -> set[str]:
-    """Keys of every vol.Required/Optional in func and the helpers it calls."""
-    import inspect
+    """Keys of every vol.Required/Optional in func and the self._helpers it calls.
 
-    if seen is None:
-        seen = set()
-    if id(func) in seen:
-        return set()
-    seen.add(id(func))
-
+    bindings maps a helper's parameters to the arguments of the call being
+    followed, so a key passed in by the caller resolves to the caller's constant.
+    """
     keys = set()
     for node in ast.walk(func):
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-            owner = getattr(node.func.value, "id", None)
-            if owner == "vol" and node.func.attr in ("Required", "Optional"):
-                arg = node.args[0]
-                keys.add(
-                    arg.value
-                    if isinstance(arg, ast.Constant)
-                    else getattr(module, ast.unparse(arg))
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            # A schema built by a module-level helper, e.g. mqtt_presence_schema
+            if found := _module_functions().get(node.func.id):
+                helper, helper_module = found
+                keys |= _field_keys(helper, {}, helper_module)
+            continue
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
+            continue
+        owner = getattr(node.func.value, "id", None)
+        if owner == "vol" and node.func.attr in ("Required", "Optional"):
+            arg = node.args[0]
+            arg = (bindings or {}).get(ast.unparse(arg), arg)
+            if isinstance(arg, ast.Constant):
+                keys.add(arg.value)
+            elif isinstance(arg, ast.Name) and not hasattr(module, arg.id):
+                keys |= _loop_keys(func, arg.id, module)
+            else:
+                keys.add(getattr(module, ast.unparse(arg)))
+        elif owner == "self" and not node.func.attr.startswith("async_step"):
+            if helper := funcs.get(node.func.attr):
+                params = [a.arg for a in helper.args.args[1:]]
+                keys |= _field_keys(
+                    helper, funcs, module, dict(zip(params, node.args, strict=False))
                 )
-            elif owner == "self" and not node.func.attr.startswith("async_step"):
-                if helper := funcs.get(node.func.attr):
-                    keys |= _field_keys(helper, funcs, module, seen)
-        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
-            fn_name = node.func.id
-            if helper := funcs.get(fn_name):
-                keys |= _field_keys(helper, funcs, module, seen)
-            elif (fn_obj := getattr(module, fn_name, None)) is not None and callable(
-                fn_obj
-            ):
-                fn_mod = inspect.getmodule(fn_obj)
-                if fn_mod is not None and getattr(fn_mod, "__name__", "").startswith(
-                    "custom_components.openwrt"
-                ):
-                    try:
-                        src = inspect.getsource(fn_obj)
-                        fn_tree = ast.parse(src)
-                        keys |= _field_keys(fn_tree, funcs, fn_mod, seen)
-                    except (OSError, TypeError):
-                        continue
     return keys
+
+
+def _import(path: Path) -> object:
+    """Import a flow file as a module of the integration."""
+    return importlib.import_module(
+        ".".join(path.relative_to(INTEGRATION_DIR.parent.parent).with_suffix("").parts)
+    )
+
+
+@cache
+def _module_functions() -> dict[str, tuple[ast.AST, object]]:
+    """Map each module-level function of the flow files to its node and module."""
+    return {
+        node.name: (node, _import(path))
+        for path in FLOW_FILES
+        for node in ast.parse(path.read_text(encoding="utf-8")).body
+        if isinstance(node, ast.FunctionDef)
+    }
 
 
 def _form_fields() -> dict[tuple[str, str], set[str]]:
     """Map (section, step_id) to the field keys the step's form shows."""
     fields: dict[tuple[str, str], set[str]] = {}
     for path in FLOW_FILES:
-        module = importlib.import_module(
-            ".".join(
-                path.relative_to(INTEGRATION_DIR.parent.parent).with_suffix("").parts
-            )
-        )
+        module = _import(path)
         section = "options" if path.name.startswith("options") else "config"
         tree = ast.parse(path.read_text(encoding="utf-8"))
         funcs: dict[str, ast.AST] = {
@@ -224,6 +261,7 @@ def test_flows_show_forms_with_fields() -> None:
     """Guard against the AST scan silently finding nothing."""
     assert FIELDS[("config", "confirm_discovery")] == {"connection_type"}
     assert {"username", "password"} <= FIELDS[("config", "credentials")]
+    assert {"track_devices", "enable_sqm"} <= FIELDS[("config", "packages")]
     assert "mqtt_broker" in FIELDS[("options", "options_mqtt_presence")]
     # Step IDs picked at runtime from a variable
     for key in (

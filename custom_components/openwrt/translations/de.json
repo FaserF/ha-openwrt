@@ -43,7 +43,13 @@
           "ubus_path": "Ubus Pfad (z.B. /ubus)",
           "dhcp_software": "DHCP Software",
           "skip_random_mac": "Geräte mit zufälligen MAC-Adressen ignorieren"
+        },
+        "data_description": {
+          "password": "Beim Neukonfigurieren leer lassen, um das aktuelle Passwort zu behalten."
         }
+      },
+      "test_connection": {
+        "title": "Verbindung wird hergestellt"
       },
       "ssh": {
         "title": "SSH Authentifizierung",
@@ -55,6 +61,18 @@
           "port": "Port",
           "dhcp_software": "DHCP Software",
           "skip_random_mac": "Geräte mit zufälligen MAC-Adressen ignorieren"
+        },
+        "data_description": {
+          "password": "Beim Neukonfigurieren leer lassen, um das aktuelle Passwort zu behalten.",
+          "ssh_key": "Beim Neukonfigurieren leer lassen, um den aktuellen Schlüssel zu behalten. Ein neues Passwort ohne Schlüssel entfernt den Schlüssel."
+        }
+      },
+      "reauth_method": {
+        "title": "Erneute Authentifizierung",
+        "description": "Home Assistant kann sich mit den gespeicherten Zugangsdaten nicht mehr am Router {host} anmelden.\n\nWenn du das neue Passwort kennst, gib es ein. Wenn niemand das Passwort des Kontos **homeassistant** kennt (zum Beispiel, weil es auf dem Router geändert oder nie notiert wurde), setze das Konto mit den root-Zugangsdaten des Routers zurück: Home Assistant erzeugt ein neues Passwort, zeigt es einmal an und verwendet es weiter.",
+        "menu_options": {
+          "reauth_confirm": "Neues Passwort eingeben",
+          "reauth_reset": "Konto homeassistant mit root-Zugangsdaten zurücksetzen"
         }
       },
       "reauth_confirm": {
@@ -63,6 +81,14 @@
         "data": {
           "username": "Benutzername",
           "password": "Passwort"
+        }
+      },
+      "reauth_reset": {
+        "title": "Konto homeassistant zurücksetzen",
+        "description": "Gib die Zugangsdaten eines Benutzers mit root-Rechten auf dem Router {host} ein (meist **root**).\n\nHome Assistant legt das Konto **homeassistant** mit einem neuen Passwort und neuen Berechtigungen an, so wie bei der Ersteinrichtung. Das alte Passwort funktioniert danach nicht mehr; alles andere, das sich als **homeassistant** anmeldet, braucht das neue. Das root-Passwort wird nur einmal verwendet und nicht gespeichert.",
+        "data": {
+          "username": "Root-Benutzername",
+          "password": "Root-Passwort"
         }
       },
       "confirm_discovery": {
@@ -118,6 +144,9 @@
           "mode": "Wie möchtest du fortfahren?"
         }
       },
+      "do_provision": {
+        "title": "Benutzer wird erstellt"
+      },
       "reuse_user": {
         "title": "Bestehende Zugangsdaten",
         "description": "Bitte gib das Passwort für den existierenden **homeassistant** Benutzer auf deinem Router ein.",
@@ -127,10 +156,13 @@
       },
       "display_new_user": {
         "title": "Benutzer erfolgreich erstellt",
-        "description": "Ein neuer Benutzer wurde auf deinem OpenWrt-Router erstellt:\n\n**Benutzername:** {username}\n**Passwort:** {password}\n\n**WICHTIG:** Bitte notiere dir dieses Passwort, da du es erneut benötigen wirst, falls du die Integration neu einrichten musst. Wenn du dich entscheidest, diesen Benutzer zu verwenden, wird Home Assistant jetzt auf diese Zugangsdaten umstellen.",
+        "description": "Ein neuer Benutzer wurde auf deinem OpenWrt-Router erstellt:\n\n**Benutzername:** {username}\n**Passwort:** {password}\n\n**WICHTIG:** Notiere dir dieses Passwort jetzt. Wenn du es verlierst, kannst du das Konto mit den root-Zugangsdaten erneut zurücksetzen.",
         "data": {
           "use_new_user": "Jetzt zum neuen Benutzer wechseln"
         }
+      },
+      "wait_new_user": {
+        "title": "Neuer Login wird geprüft"
       },
       "provision_failed": {
         "title": "Benutzer-Erstellung fehlgeschlagen",
@@ -151,6 +183,9 @@
           "password": "Passwort (optional bei SSH-Key oder leer)",
           "port": "SSH-Port"
         }
+      },
+      "run_repair": {
+        "title": "Router wird repariert"
       },
       "repair_failed": {
         "title": "Automatische Reparatur fehlgeschlagen",
@@ -200,11 +235,15 @@
         "title": "Skripte werden übertragen",
         "description": "Übertrage die Präsenzerkennungs-Skripte auf deinen Router. Dies kann einen Moment dauern..."
       },
+      "do_deploy_mqtt_presence": {
+        "title": "Skripte werden übertragen"
+      },
       "deploy_failed": {
         "title": "Übertragung fehlgeschlagen",
         "description": "Die Übertragung der MQTT-Präsenz-Skripte ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung und den freien Speicherplatz deines Routers.",
-        "data": {
-          "action": "Nächster Schritt"
+        "menu_options": {
+          "do_deploy_mqtt_presence": "Erneut versuchen",
+          "mqtt_presence": "Zurück zu den MQTT-Präsenz-Einstellungen"
         }
       }
     },
@@ -225,9 +264,19 @@
       "already_in_progress": "Ein Einrichtungs-Vorgang für diesen Router läuft bereits.",
       "reauth_successful": "Die erneute Authentifizierung war erfolgreich.",
       "reconfigure_successful": "Die Neukonfiguration war erfolgreich.",
+      "unique_id_mismatch": "Der Router unter dieser Adresse ist nicht der, mit dem dieser Eintrag eingerichtet wurde. Wenn der Router eine neue Adresse hat, ändere sie über **Neu konfigurieren**.",
       "mqtt_remove_failed": "Die MQTT-Präsenzerkennung konnte nicht vom Router entfernt werden, daher wurde nichts geändert. Prüfe die Verbindung zum Router und versuche es erneut.\n\n**Fehler:** {error}",
       "no_host": "Das entdeckte Gerät hat keine gültige Host-Adresse.",
-      "not_openwrt": "Das entdeckte Gerät scheint kein OpenWrt-Router zu sein."
+      "not_openwrt": "Das entdeckte Gerät scheint kein OpenWrt-Router zu sein.",
+      "wrong_router": "Der Router unter dieser Adresse ist nicht der, mit dem dieser Eintrag eingerichtet wurde. Um diesen Router hinzuzufügen, richte ihn als neuen Eintrag ein."
+    },
+    "progress": {
+      "discovery": "Suche nach OpenWrt-Routern im Netzwerk. Das dauert einige Sekunden.",
+      "test_connection": "Anmeldung am Router und Abruf der Geräteinformationen. Antwortet der Router nicht, folgt eine Diagnose, die einige Minuten dauern kann.",
+      "do_provision": "Der Benutzer homeassistant wird auf dem Router angelegt. Das kann bis zu einer Minute dauern.",
+      "wait_new_user": "Warte, bis der Router die neue Anmeldung annimmt. Der Router startet zuerst einige Dienste neu, das kann bis zu zwei Minuten dauern.",
+      "run_repair": "Der Router wird per SSH repariert. Die Installation eines Pakets kann einige Minuten dauern.",
+      "do_deploy_mqtt_presence": "Die Skripte zur Präsenzerkennung werden auf den Router übertragen. Das kann einen Moment dauern."
     }
   },
   "options": {
@@ -314,6 +363,9 @@
           "mqtt_password": "MQTT Passwort"
         }
       },
+      "options_do_deploy_mqtt_presence": {
+        "title": "Skripte werden übertragen"
+      },
       "options_mqtt_zone": {
         "title": "MQTT Präsenz Standort-Zone",
         "description": "Wähle die Home Assistant Zone-Entität aus, die dem Standort dieses Routers entspricht. Der von diesem Router gemeldete Präsenzstatus wird dieser Zone zugeordnet.",
@@ -324,15 +376,17 @@
       "options_deploy_failed": {
         "title": "Übertragung fehlgeschlagen",
         "description": "Die Übertragung der MQTT-Präsenz-Skripte ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung und den freien Speicherplatz deines Routers.",
-        "data": {
-          "action": "Nächster Schritt"
+        "menu_options": {
+          "options_do_deploy_mqtt_presence": "Erneut versuchen",
+          "options_mqtt_presence": "Zurück zu den MQTT-Präsenz-Einstellungen"
         }
       },
       "options_remove_failed": {
         "title": "Entfernung fehlgeschlagen",
         "description": "Das Entfernen der MQTT-Präsenz-Skripte vom Router ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung deines Routers.",
-        "data": {
-          "action": "Nächster Schritt"
+        "menu_options": {
+          "options_do_remove_mqtt_presence": "Erneut versuchen",
+          "init": "Zurück zu den Optionen"
         }
       },
       "options_redeploy_user": {
@@ -343,11 +397,15 @@
           "password": "Root Passwort"
         }
       },
+      "options_do_redeploy_user": {
+        "title": "Benutzer wird neu erstellt"
+      },
       "options_redeploy_user_failed": {
         "title": "Neuübertragung fehlgeschlagen",
         "description": "Die Neuübertragung des Home Assistant Benutzers ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Zugangsdaten und stelle sicher, dass der Router erreichbar ist.",
-        "data": {
-          "action": "Nächster Schritt"
+        "menu_options": {
+          "options_redeploy_user": "Erneut versuchen",
+          "init": "Zurück zu den Optionen"
         }
       },
       "options_select_devices": {
@@ -359,6 +417,10 @@
           "force_wireless_macs": "Drahtlose MACs erzwingen (Eine pro Zeile)"
         }
       }
+    },
+    "progress": {
+      "options_do_deploy_mqtt_presence": "Die Skripte zur Präsenzerkennung werden auf den Router übertragen. Das kann einen Moment dauern.",
+      "options_do_redeploy_user": "Der Home Assistant Benutzer und seine Berechtigungen werden auf dem Router neu angelegt."
     }
   },
   "selector": {
@@ -373,7 +435,7 @@
     "provision_mode": {
       "options": {
         "create": "Neuen 'homeassistant' Benutzer erstellen",
-        "reset": "Bestehenden Benutzer zurücksetzen (neues Passwort & Berechtigungen)",
+        "reset": "Bestehenden Benutzer zurücksetzen (neues Passwort & Berechtigungen, auch bei verlorenem Passwort)",
         "reuse": "Bestehenden 'homeassistant' Benutzer verwenden",
         "skip": "Weiterhin root verwenden (nicht empfohlen)"
       }
@@ -929,10 +991,6 @@
     }
   },
   "issues": {
-    "auth_failed": {
-      "title": "Authentifizierung für {host} fehlgeschlagen",
-      "description": "Die OpenWrt-Integration konnte sich nicht bei {host} authentifizieren. Die Zugangsdaten wurden möglicherweise geändert.\n\nBitte aktualisiere die Zugangsdaten, um die Verbindung wiederherzustellen."
-    },
     "wan_down": {
       "title": "WAN-Verbindung auf {host} ist unterbrochen",
       "description": "Der OpenWrt-Router {host} meldet, dass die Haupt-WAN-Schnittstelle aktuell unterbrochen ist. Die Internetverbindung könnte beeinträchtigt sein."

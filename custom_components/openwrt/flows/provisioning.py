@@ -4,10 +4,13 @@ from __future__ import annotations
 import asyncio
 import logging
 import secrets
+from functools import partial
 from typing import Any
 
 import voluptuous as vol
 from homeassistant.config_entries import (
+    SOURCE_REAUTH,
+    SOURCE_RECONFIGURE,
     ConfigFlowResult,
 )
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
@@ -24,6 +27,7 @@ from ..const import (
     DOMAIN,
 )
 from .helpers import selector, translation
+from .progress import NextStep
 
 
 def create_client(*args: Any, **kwargs: Any) -> Any:
@@ -74,6 +78,9 @@ class ProvisioningFlowMixin:
             options = ["reuse", "reset", "skip"]
             default_mode = "reuse"
             user_exists_info = "An existing **homeassistant** user was detected on your router. You can either reuse it or reset it with a new password and freshly generated permissions."
+        if self.source == SOURCE_RECONFIGURE:
+            # The entry already logs in with the account just entered
+            default_mode = "skip"
 
         return self.async_show_form(
             step_id="provision_user",
@@ -138,7 +145,15 @@ class ProvisioningFlowMixin:
 
         return "An unexpected error occurred during execution. See the logs below for details."
 
-    async def async_step_do_provision(self) -> ConfigFlowResult:
+    async def async_step_do_provision(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Create the homeassistant user on the router while showing progress."""
+        return await self._async_progress(
+            "do_provision", self._async_provision, shield=True
+        )
+
+    async def _async_provision(self) -> NextStep:
         """Perform the actual provisioning."""
         self._generated_password = secrets.token_hex(16)
         client = create_client(self.hass, self._data)
@@ -241,9 +256,9 @@ class ProvisioningFlowMixin:
             # We already changed the script to background restart with sleep,
             # but we wait here too for a good first attempt in the next step
             await asyncio.sleep(5)
-            return await self.async_step_display_new_user()
+            return self.async_step_display_new_user
 
-        return await self.async_step_provision_failed()
+        return self.async_step_provision_failed
 
     async def async_step_provision_failed(
         self,
@@ -251,6 +266,8 @@ class ProvisioningFlowMixin:
     ) -> ConfigFlowResult:
         """Handle provisioning failure step."""
         if user_input is not None:
+            if self.source == SOURCE_REAUTH:
+                return await self.async_step_reauth_reset()
             return await self.async_step_permissions()
 
         tip = self._analyze_provision_error(self._provision_error or "")
@@ -337,7 +354,13 @@ class ProvisioningFlowMixin:
             errors=errors,
         )
 
-    async def async_step_run_repair(self) -> ConfigFlowResult:
+    async def async_step_run_repair(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Repair the router over SSH while showing progress."""
+        return await self._async_progress("run_repair", self._async_repair, shield=True)
+
+    async def _async_repair(self) -> NextStep:
         """Connect via SSH and perform the repair."""
         host = self._data.get(CONF_HOST) or ""
         conn_type = self._data.get(CONF_CONNECTION_TYPE, CONNECTION_TYPE_UBUS)
@@ -424,9 +447,13 @@ class ProvisioningFlowMixin:
             _LOGGER.exception("Automatic repair failed: %s", err)
             self._diagnostic_report = report
             self._repair_error = str(err)
-            return await self.async_step_repair_failed()
+            return self.async_step_repair_failed
 
-        # Outside the try, so an abort (e.g. already configured) reaches the user
+        return self._async_repaired
+
+    async def _async_repaired(self) -> ConfigFlowResult:
+        """Go on after a successful repair."""
+        # Back in the flow, so an abort (e.g. already configured) reaches the user
         await self._async_set_unique_id_and_check()
         return await self.async_step_repair_success()
 
@@ -454,20 +481,7 @@ class ProvisioningFlowMixin:
         if user_input is not None:
             if self._data.get(CONF_USERNAME) == "root":
                 return await self.async_step_provision_user()
-            if self._permissions:
-                if self._data.get(CONF_CONNECTION_TYPE) == CONNECTION_TYPE_UBUS:
-                    return await self.async_step_permissions_ubus()
-                return await self.async_step_permissions()
-            if self._packages:
-                return await self.async_step_packages()
-            return self.async_create_entry(
-                title=str(
-                    self._device_info.get("hostname")
-                    or self._data.get(CONF_HOST)
-                    or "OpenWrt"
-                ),
-                data=self._data,
-            )
+            return await self.async_step_permissions()
 
         return self.async_show_form(
             step_id="repair_success",
@@ -477,64 +491,94 @@ class ProvisioningFlowMixin:
     async def async_step_display_new_user(
         self,
         user_input: dict[str, Any] | None = None,
+        errors: dict[str, str] | None = None,
     ) -> ConfigFlowResult:
-        """Display the new user credentials and ask to use them."""
+        """Display the new user credentials and ask to use them.
+
+        In a reauthentication the old password no longer works, so the flow
+        always switches to the new one and saves it in the config entry.
+        """
+        reauth = self.source == SOURCE_REAUTH
         if user_input is not None:
-            if user_input.get("use_new_user"):
-                self._data[CONF_USERNAME] = "homeassistant"
-                self._data[CONF_PASSWORD] = self._generated_password
+            if not (reauth or user_input.get("use_new_user")):
+                return await self.async_step_permissions()
 
-                # Wait for services to fully restart after provisioning
-                # Slower devices need more time for rpcd to come back up
-                # We wait 10s now initially as it's a critical phase
-                _LOGGER.info(
-                    "Provisioning finished. Waiting 10s for router services to restart...",
-                )
-                await asyncio.sleep(10)
-
-                # Re-check permissions with new user with retries
-                new_user_success = False
-                for attempt in range(10):
-                    _LOGGER.info(
-                        "Testing connection with new user 'homeassistant' (attempt %s/10)",
-                        attempt + 1,
-                    )
-                    # Use a fresh connection test to avoid session leakage
-                    error = await self._test_connection(self._data)
-                    if not error:
-                        _LOGGER.info(
-                            "Connection with new user successful on attempt %s",
-                            attempt + 1,
-                        )
-                        new_user_success = True
-                        break
-
-                    _LOGGER.warning(
-                        "Auth attempt %s failed for %s: %s. Router might still be restarting services. Waiting 5s...",
-                        attempt + 1,
-                        self._data.get(CONF_HOST),
-                        error,
-                    )
-                    await asyncio.sleep(5)
-
-                if not new_user_success:
-                    _LOGGER.error(
-                        "Failed to connect with new user 'homeassistant' after 10 attempts at %s. "
-                        "Config might have applied but services didn't pick it up or user creation failed. "
-                        "Check your router logs for 'ha-openwrt' tags. Last error: %s",
-                        self._data.get(CONF_HOST),
-                        error,
-                    )
-                    return await self.async_step_provision_user(
-                        errors={"base": error or "invalid_auth"},
-                    )
-            return await self.async_step_permissions()
+            self._data[CONF_USERNAME] = "homeassistant"
+            self._data[CONF_PASSWORD] = self._generated_password
+            return await self.async_step_wait_new_user()
 
         return self.async_show_form(
             step_id="display_new_user",
-            data_schema=vol.Schema({vol.Required("use_new_user", default=True): bool}),
+            data_schema=vol.Schema(
+                {} if reauth else {vol.Required("use_new_user", default=True): bool}
+            ),
+            errors=errors or {},
             description_placeholders={
                 "username": "homeassistant",
                 "password": self._generated_password or "",
             },
         )
+
+    async def async_step_wait_new_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Wait for the router to accept the new login while showing progress."""
+        return await self._async_progress("wait_new_user", self._async_check_new_user)
+
+    async def _async_check_new_user(self) -> NextStep:
+        """Log in as the new user and pick the step that follows."""
+        reauth = self.source == SOURCE_REAUTH
+        error = await self._async_wait_for_new_user()
+        if error is None:
+            if reauth:
+                # The entry data with the new login and without the SSH key
+                # (see _reauth_data)
+                return lambda: self.async_update_reload_and_abort(
+                    self._get_reauth_entry(), data=self._data
+                )
+            return self.async_step_permissions
+        if not reauth:
+            return partial(self.async_step_provision_user, errors={"base": error})
+        # Keep the new password on screen so the user can retry the check
+        return partial(self.async_step_display_new_user, errors={"base": error})
+
+    async def _async_wait_for_new_user(self) -> str | None:
+        """Log in as the new user until rpcd is back; return the last error."""
+        # Wait for services to fully restart after provisioning
+        # Slower devices need more time for rpcd to come back up
+        _LOGGER.info(
+            "Provisioning finished. Waiting 10s for router services to restart...",
+        )
+        await asyncio.sleep(10)
+
+        error: str | None = None
+        for attempt in range(10):
+            _LOGGER.info(
+                "Testing connection with new user 'homeassistant' (attempt %s/10)",
+                attempt + 1,
+            )
+            # Use a fresh connection test to avoid session leakage
+            error = await self._test_connection(self._data)
+            if not error:
+                _LOGGER.info(
+                    "Connection with new user successful on attempt %s",
+                    attempt + 1,
+                )
+                return None
+
+            _LOGGER.warning(
+                "Auth attempt %s failed for %s: %s. Router might still be restarting services. Waiting 5s...",
+                attempt + 1,
+                self._data.get(CONF_HOST),
+                error,
+            )
+            await asyncio.sleep(5)
+
+        _LOGGER.error(
+            "Failed to connect with new user 'homeassistant' after 10 attempts at %s. "
+            "Config might have applied but services didn't pick it up or user creation failed. "
+            "Check your router logs for 'ha-openwrt' tags. Last error: %s",
+            self._data.get(CONF_HOST),
+            error,
+        )
+        return error or "invalid_auth"
