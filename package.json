@@ -10,6 +10,6 @@
     "test": "node --check www/router-flyout-card.js && node --test tests/router-flyout-card.test.cjs"
   },
   "devDependencies": {
-    "jsdom": "31.0.1"
+    "jsdom": "31.2.0"
   }
 }
