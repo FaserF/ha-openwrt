@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "engines": {
-    "node": "26.14.0"
+    "node": "26.15.0"
   },
   "scripts": {
     "test": "node --check www/router-flyout-card.js && node --test tests/router-flyout-card.test.cjs"
