@@ -21,7 +21,10 @@ from homeassistant.helpers.typing import StateType
 try:
     from homeassistant.helpers.typing import Undefined
 except ImportError:
-    from homeassistant.helpers.typing import UNDEFINED as Undefined  # type: ignore[attr-defined,no-redef]
+    try:
+        from homeassistant.helpers.typing import UNDEFINED as Undefined  # type: ignore[attr-defined,no-redef]
+    except ImportError:
+        from homeassistant.helpers.empty import EMPTY as Undefined  # type: ignore[attr-defined,no-redef]
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from ..const import DOMAIN
