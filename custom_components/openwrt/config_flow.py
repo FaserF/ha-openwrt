@@ -26,7 +26,9 @@ from .const import (
     CONF_ENABLE_FIREWALL,
     CONF_ENABLE_LED,
     CONF_ENABLE_LOAD,
+    CONF_ENABLE_NLBWMON_SENSORS,
     CONF_ENABLE_SERVICES,
+    CONF_ENABLE_SNORT_SENSORS,
     CONF_ENABLE_SQM,
     CONF_ENABLE_VPN,
     CONF_MANUAL_TRACKED_DEVICES,
@@ -126,6 +128,9 @@ class OpenWrtConfigFlow(
 
     async def _async_set_unique_id_and_check(self) -> None:
         """Set unique ID and check for existing config flow or entry."""
+        if self.source == SOURCE_RECONFIGURE:
+            await self._async_abort_if_other_router()
+            return
         mac = self._device_info.get("mac_address")
         host = self._data[CONF_HOST]
         unique_id = dr.format_mac(mac) if mac else host
@@ -156,8 +161,7 @@ class OpenWrtConfigFlow(
 
         # Set unique ID and abort if already configured
         await self.async_set_unique_id(unique_id)
-        if self.source != SOURCE_RECONFIGURE:
-            self._abort_if_unique_id_configured()
+        self._abort_if_unique_id_configured()
 
     async def _create_entry(self) -> ConfigFlowResult:
         """Create the config entry."""
@@ -194,6 +198,8 @@ class OpenWrtConfigFlow(
             CONF_ENABLE_LED,
             CONF_ENABLE_SQM,
             CONF_ENABLE_LOAD,
+            CONF_ENABLE_NLBWMON_SENSORS,
+            CONF_ENABLE_SNORT_SENSORS,
         ]:
             if key in data:
                 options[key] = data.pop(key)
@@ -205,29 +211,31 @@ class OpenWrtConfigFlow(
         if not options.get(CONF_TRACK_DEVICES, DEFAULT_TRACK_DEVICES):
             options[CONF_MQTT_PRESENCE] = False
 
-        title = hostname if hostname else host
-
         if self.source == SOURCE_RECONFIGURE:
             entry = self._get_reconfigure_entry()
             old = entry.options
+            # These steps do not ask about every option: keep the rest
+            new = {**old, **options}
             # Revoke a managed login the router no longer uses before anything
             # else, as the options flow does.
-            if should_remove_broker_user(old, options):
+            if should_remove_broker_user(old, new):
                 await async_remove_broker_user(self.hass, old[CONF_MQTT_USERNAME])
             # Save nothing while the router still runs it, so the user can retry.
-            if should_remove_mqtt_presence(old, options) and (
+            if should_remove_mqtt_presence(old, new) and (
                 error := await self._async_remove_mqtt_presence()
             ):
                 return self.async_abort(
                     reason="mqtt_remove_failed",
                     description_placeholders={"error": error},
                 )
-            self.hass.config_entries.async_update_entry(
-                entry, title=title, data=data, options=options
+            # self._data holds the options too: keep them out of the data
+            return self.async_update_reload_and_abort(
+                entry,
+                data_updates={k: v for k, v in data.items() if k not in old},
+                options=new,
             )
-            await self.hass.config_entries.async_reload(entry.entry_id)
-            return self.async_abort(reason="reconfigure_successful")
 
+        title = hostname if hostname else host
         return self.async_create_entry(title=title, data=data, options=options)
 
 

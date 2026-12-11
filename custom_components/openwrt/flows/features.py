@@ -178,44 +178,33 @@ class FeaturesFlowMixin:
             translations=feature_translations,
         )
 
-        # Build dynamic schema for feature toggles
-        schema_dict = {
-            vol.Optional(CONF_TRACK_DEVICES, default=True): bool,
-            vol.Optional(CONF_ENABLE_LOAD, default=True): bool,
-            vol.Optional(CONF_ENABLE_SERVICES, default=True): bool,
-            vol.Optional(CONF_ENABLE_FIREWALL, default=True): bool,
-            vol.Optional(CONF_ENABLE_LED, default=True): bool,
+        # Reconfigure starts from the saved toggles, setup from what is
+        # installed. A feature whose package is gone starts off.
+        packages = self._packages
+        installed = {
+            CONF_TRACK_DEVICES: True,
+            CONF_ENABLE_LOAD: True,
+            CONF_ENABLE_SERVICES: True,
+            CONF_ENABLE_FIREWALL: True,
+            CONF_ENABLE_LED: True,
+            CONF_ENABLE_SQM: bool(packages.sqm_scripts),
+            CONF_ENABLE_VPN: bool(
+                packages.wireguard or packages.openvpn or packages.tailscale
+            ),
+            CONF_ENABLE_NLBWMON_SENSORS: bool(packages.nlbwmon),
+            CONF_ENABLE_SNORT_SENSORS: bool(packages.snort),
         }
-
-        schema_dict[
-            vol.Optional(CONF_ENABLE_SQM, default=bool(self._packages.sqm_scripts))
-        ] = bool
-        schema_dict[
-            vol.Optional(
-                CONF_ENABLE_VPN,
-                default=bool(
-                    self._packages.wireguard
-                    or self._packages.openvpn
-                    or self._packages.tailscale
-                ),
-            )
-        ] = bool
-        schema_dict[
-            vol.Optional(
-                CONF_ENABLE_NLBWMON_SENSORS,
-                default=bool(self._packages.nlbwmon),
-            )
-        ] = bool
-        schema_dict[
-            vol.Optional(
-                CONF_ENABLE_SNORT_SENSORS,
-                default=bool(self._packages.snort),
-            )
-        ] = bool
 
         return self.async_show_form(
             step_id="packages",
-            data_schema=vol.Schema(schema_dict),
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(
+                        key, default=ok and bool(self._data.get(key, True))
+                    ): bool
+                    for key, ok in installed.items()
+                }
+            ),
             description_placeholders={"packages_table": table},
         )
 

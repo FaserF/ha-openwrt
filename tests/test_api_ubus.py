@@ -69,13 +69,36 @@ async def test_ubus_connect_auth_error(ubus_client: UbusClient):
     ubus_client.session.post = mock_post
     mock_post.return_value = MockResponse(
         200,
-        {"jsonrpc": "2.0", "id": 1, "result": [5, {"message": "Access denied"}]},
+        # What rpcd answers to a wrong password
+        {"jsonrpc": "2.0", "id": 1, "result": [6]},
     )
 
     from custom_components.openwrt.api.ubus import UbusAuthError
 
     with pytest.raises(UbusAuthError):
         await ubus_client.connect()
+
+
+@pytest.mark.asyncio
+async def test_ubus_connect_rpcd_down_is_not_auth_error(ubus_client: UbusClient):
+    """While rpcd restarts, the login fails without the password being wrong."""
+    ubus_client.session.get = MagicMock(return_value=MockResponse(200, {}))
+    ubus_client.session.post = MagicMock(
+        return_value=MockResponse(
+            200,
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "error": {"code": -32000, "message": "Object not found"},
+            },
+        )
+    )
+
+    from custom_components.openwrt.api.ubus import UbusAuthError, UbusError
+
+    with pytest.raises(UbusError) as err:
+        await ubus_client.connect()
+    assert not isinstance(err.value, UbusAuthError)
 
 
 @pytest.mark.asyncio

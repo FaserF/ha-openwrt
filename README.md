@@ -100,7 +100,7 @@ Supports **OpenWrt 25.12** and newer (older versions are supported via `opkg` fa
   - Parallel API calls and background platform loading prevent Home Assistant blocking warnings and ensure smooth startup even with 100+ devices.
 - **Native Experience**:
   - **Full Localization**: English and German translations included.
-  - **HA Repairs**: Integrated check for auth failures, missing packages, and permission issues.
+  - **HA Repairs**: Integrated check for missing packages and permission issues. A failed login starts Home Assistant's re-authentication.
 
 ## ❤️ Support This Project
 

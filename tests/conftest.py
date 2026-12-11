@@ -229,6 +229,19 @@ class MockConfigFlow:
     def async_abort(self, *args, **kwargs):
         return {"type": "ABORT", "reason": kwargs.get("reason")}
 
+    def async_update_reload_and_abort(
+        self, entry, *, data=None, data_updates=None, options=None, **kwargs
+    ):
+        # As in Home Assistant: update the entry, schedule a reload, abort
+        if data is None:
+            data = {**entry.data, **(data_updates or {})}
+        changes = {"data": data}
+        if options is not None:
+            changes["options"] = options
+        self.hass.config_entries.async_update_entry(entry=entry, **changes)
+        self.hass.config_entries.async_schedule_reload(entry.entry_id)
+        return self.async_abort(reason=f"{self.source}_successful")
+
 
 class MockOptionsFlow(MockConfigFlow):
     """Mock OptionsFlow."""
@@ -237,8 +250,10 @@ class MockOptionsFlow(MockConfigFlow):
 sys.modules["homeassistant.config_entries"] = MagicMock()
 sys.modules["homeassistant.config_entries"].ConfigFlow = MockConfigFlow
 sys.modules["homeassistant.config_entries"].OptionsFlow = MockOptionsFlow
+sys.modules["homeassistant.config_entries"].OptionsFlowWithReload = MockOptionsFlow
 sys.modules["homeassistant.config_entries"].ConfigEntry = MagicMock()
 sys.modules["homeassistant.config_entries"].SOURCE_RECONFIGURE = "reconfigure"
+sys.modules["homeassistant.config_entries"].SOURCE_REAUTH = "reauth"
 
 const_mock = sys.modules["homeassistant.const"]
 const_mock.CONF_HOST = "host"
@@ -298,7 +313,12 @@ class UpdateFailed(MockException):
     pass
 
 
-sys.modules["homeassistant.exceptions"].ConfigEntryAuthFailed = MockException
+# Separate from UpdateFailed, as in Home Assistant: the coordinator lets it through
+class ConfigEntryAuthFailed(MockException):
+    pass
+
+
+sys.modules["homeassistant.exceptions"].ConfigEntryAuthFailed = ConfigEntryAuthFailed
 sys.modules["homeassistant.exceptions"].ConfigEntryNotReady = MockException
 sys.modules["homeassistant.exceptions"].HomeAssistantError = MockException
 sys.modules["homeassistant.exceptions"].ServiceValidationError = type(
