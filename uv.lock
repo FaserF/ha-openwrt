@@ -1,6 +1,6 @@
 version = 1
 revision = 5
-requires-python = "==3.15.2"
+requires-python = "==3.15.3"
 
 [[package]]
 name = "acme"
@@ -818,7 +818,7 @@ wheels = [
 
 [[package]]
 name = "ha-openwrt"
-version = "2.5.6.dev0"
+version = "2.5.7.dev0"
 source = { virtual = "." }
 
 [package.optional-dependencies]
