@@ -155,7 +155,6 @@ class LuciRpcFeaturesMixin(LuciRpcFeaturesServicesMixin):
                     )
                 )
         return rules
-        return rules
 
     async def set_firewall_rule_enabled(self, section_id: str, enabled: bool) -> bool:
         """Enable or disable a firewall rule via UCI over LuCI RPC."""

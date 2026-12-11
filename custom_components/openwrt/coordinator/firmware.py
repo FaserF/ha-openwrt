@@ -426,7 +426,7 @@ class FirmwareMixin(AsuFirmwareMixin):
     ) -> str | None:
         """Find a GitHub tag that matches the router's commit hash."""
         with contextlib.suppress(Exception):
-            url = f"https://api.github.com/repos/{owner}/{repo}/tags"
+            url = f"https://api.github.com/repos/{owner}/{repo}/tags?per_page=100"
             async with session.get(
                 url, headers=headers, timeout=aiohttp.ClientTimeout(total=10)
             ) as resp:

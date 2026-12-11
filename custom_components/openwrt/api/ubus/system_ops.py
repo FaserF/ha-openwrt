@@ -273,7 +273,7 @@ class UbusSystemOpsMixin:
         )
 
     async def download_file(self, remote_path: str, local_path: str) -> bool:
-        """Download a file from the router via ubus file.read."""
+        """Download a file from the router via ubus file.read, falling back to command."""
         try:
             import base64
 
@@ -286,6 +286,20 @@ class UbusSystemOpsMixin:
                 data = base64.b64decode(res["data"], validate=True)
                 await asyncio.to_thread(self._write_bytes, local_path, data)
                 return True
+        except UbusPermissionError:
+            _LOGGER.debug(
+                "ubus file.read denied for %s; falling back to command download",
+                remote_path,
+            )
+            try:
+                return await self._download_file_via_command(
+                    remote_path, local_path, self.execute_command
+                )
+            except Exception as err:
+                _LOGGER.exception(
+                    "Failed to download file via ubus command fallback: %s", err
+                )
+                return False
         except Exception as err:
             _LOGGER.exception("Failed to download file via ubus: %s", err)
         return False

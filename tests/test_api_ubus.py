@@ -1941,3 +1941,31 @@ async def test_ubus_wireless_hostapd_fallback_empty_does_not_restore_clients(
 
         devices = await ubus_client.get_connected_devices()
         assert not any(d.mac == "aa:bb:cc:dd:ee:ff" and d.connected for d in devices)
+
+
+@pytest.mark.asyncio
+async def test_ubus_download_file_permission_fallback(ubus_client: UbusClient) -> None:
+    """Fall back to command download when ubus file.read is denied."""
+    from custom_components.openwrt.api.ubus.exceptions import UbusPermissionError
+
+    with (
+        patch.object(
+            ubus_client,
+            "_call",
+            new_callable=AsyncMock,
+            side_effect=UbusPermissionError("Access denied"),
+        ),
+        patch.object(
+            ubus_client,
+            "_download_file_via_command",
+            new_callable=AsyncMock,
+            return_value=True,
+        ) as mock_fallback,
+    ):
+        ok = await ubus_client.download_file(
+            "/tmp/backup.tar.gz", "/local/backup.tar.gz"
+        )
+        assert ok is True
+        mock_fallback.assert_awaited_once_with(
+            "/tmp/backup.tar.gz", "/local/backup.tar.gz", ubus_client.execute_command
+        )

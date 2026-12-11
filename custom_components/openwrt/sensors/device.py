@@ -16,12 +16,29 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.typing import UNDEFINED, StateType
+from homeassistant.helpers.typing import StateType
+
+try:
+    from homeassistant.helpers.typing import Undefined  # type: ignore[attr-defined]
+except ImportError:
+    try:
+        from homeassistant.helpers.typing import (  # type: ignore[attr-defined,no-redef]
+            UNDEFINED as Undefined,
+        )
+    except ImportError:
+        from homeassistant.helpers.empty import (  # type: ignore[attr-defined,no-redef]
+            EMPTY as Undefined,
+        )
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from ..const import DOMAIN
 from ..coordinator import OpenWrtData, OpenWrtDataCoordinator
-from ..helpers import get_via_device_id, is_random_mac, resolve_client_name
+from ..helpers import (
+    get_via_device_id,
+    is_random_mac,
+    resolve_client_name,
+    resolve_device_network_info,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -49,7 +66,7 @@ class OpenWrtDeviceSensor(CoordinatorEntity[OpenWrtDataCoordinator], SensorEntit
         self._available_fn = available_fn
         self._attr_unique_id = f"{entry.entry_id}_{self._mac}_{description.key}"
         self._attr_name = (
-            cast(str, description.name) if description.name is not UNDEFINED else None
+            cast(str, description.name) if description.name is not Undefined else None
         )
         self._entry = entry
         self._initial_name = device_name or mac
@@ -119,6 +136,7 @@ class OpenWrtDeviceSensor(CoordinatorEntity[OpenWrtDataCoordinator], SensorEntit
                     attrs["uptime"] = device.uptime
                 if device.interface:
                     attrs["interface"] = device.interface
+                attrs.update(resolve_device_network_info(self.coordinator.data, device))
                 return attrs
         return {}
 
