@@ -17,19 +17,19 @@ def test_resolve_device_network_info_by_interface_and_vlan() -> None:
             NetworkInterface(
                 name="iot",
                 device="br-lan.20",
-                ipv4_address="192.168.20.1/24",
+                ipv4_address="192.0.2.1/24",
             ),
         ]
     )
     device = ConnectedDevice(
-        mac="aa:bb:cc:dd:ee:01",
-        ip="192.168.20.42",
+        mac="aa:bb:cc:dd:ee:ff",
+        ip="192.0.2.42",
         interface="br-lan.20",
     )
 
     assert resolve_device_network_info(data, device) == {
         "network": "iot",
-        "subnet": "192.168.20.0/24",
+        "subnet": "192.0.2.0/24",
         "vlan": 20,
     }
 
@@ -41,19 +41,19 @@ def test_resolve_device_network_info_by_ip_cidr() -> None:
             NetworkInterface(
                 name="guest",
                 device="br-guest",
-                ipv4_address="10.0.50.1/24",
+                ipv4_address="198.51.100.1/24",
             ),
         ]
     )
     device = ConnectedDevice(
-        mac="aa:bb:cc:dd:ee:02",
-        ip="10.0.50.15",
+        mac="11:22:33:44:55:66",
+        ip="198.51.100.15",
         interface="phy0-ap1",
     )
 
     assert resolve_device_network_info(data, device) == {
         "network": "guest",
-        "subnet": "10.0.50.0/24",
+        "subnet": "198.51.100.0/24",
     }
 
 
@@ -61,5 +61,5 @@ def test_resolve_device_network_info_handles_missing_data() -> None:
     """Return empty dict when coordinator data, device, or IP is missing/invalid."""
     assert resolve_device_network_info(None, None) == {}
     data = OpenWrtData(network_interfaces=[])
-    device = ConnectedDevice(mac="aa:bb:cc:dd:ee:03", ip="not-an-ip", interface="eth0")
+    device = ConnectedDevice(mac="aa:bb:cc:dd:ee:ff", ip="not-an-ip", interface="eth0")
     assert resolve_device_network_info(data, device) == {}
