@@ -15,4 +15,4 @@ permissions:
 
 jobs:
   deploy:
-    uses: FaserF/repo-template/.github/workflows/reusable-deploy-docs.yml@v1.3.0
+    uses: FaserF/repo-template/.github/workflows/reusable-deploy-docs.yml@v1.4.0

@@ -371,6 +371,15 @@ class OpenWrtUpdateEntity(
                     "using the full installed list for ASU"
                 )
                 packages = await client.get_installed_packages()
+            elif "base-files" not in packages:
+                _LOGGER.warning(
+                    "Explicitly installed package list omits 'base-files' "
+                    "(common on opkg images); falling back to full installed "
+                    "package list for ASU safety"
+                )
+                full_packages = await client.get_installed_packages()
+                if full_packages:
+                    packages = full_packages
         except Exception as err:
             msg = f"Could not read the installed packages from the router: {err}"
             raise HomeAssistantError(msg) from err
@@ -381,6 +390,18 @@ class OpenWrtUpdateEntity(
                 "so an ASU image would not include them. Aborting."
             )
             raise HomeAssistantError(msg)
+        if "base-files" not in packages:
+            msg = (
+                "Cannot request an ASU build: essential base package 'base-files' "
+                "is missing from the detected package list, which would produce "
+                "an unbootable or networkless image. " + MANUAL_UPGRADE_HINT
+            )
+            raise HomeAssistantError(msg)
+        _LOGGER.info(
+            "Prepared %d packages for ASU build: %s",
+            len(packages),
+            ", ".join(packages[:20]) + ("..." if len(packages) > 20 else ""),
+        )
         # ASU rejects (422) any name outside this pattern; say which one
         # instead of sending a request that fails.
         invalid = [p for p in packages if not ASU_PACKAGE_NAME.fullmatch(p)]

@@ -1939,7 +1939,9 @@ async def test_ubus_download_file_permission_fallback(ubus_client: UbusClient) -
             return_value=True,
         ) as mock_fallback,
     ):
-        ok = await ubus_client.download_file("/tmp/backup.tar.gz", "/local/backup.tar.gz")
+        ok = await ubus_client.download_file(
+            "/tmp/backup.tar.gz", "/local/backup.tar.gz"
+        )
         assert ok is True
         mock_fallback.assert_awaited_once_with(
             "/tmp/backup.tar.gz", "/local/backup.tar.gz", ubus_client.execute_command

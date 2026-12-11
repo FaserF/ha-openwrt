@@ -34,6 +34,7 @@ from ..helpers import (
     is_random_mac,
     normalize_band,
     resolve_client_name,
+    resolve_device_network_info,
 )
 from ..helpers.mac_vendor import get_mac_vendor_info
 
@@ -166,6 +167,9 @@ def compute_device_tracker_attrs(
     attrs.update(
         {k: v for k, v in optional_metrics.items() if v is not None and v != ""}
     )
+
+    if device and coordinator.data:
+        attrs.update(resolve_device_network_info(coordinator.data, device))
 
     # Add Mesh info
     if coordinator.data and mac in coordinator.data.batman_translation_table:

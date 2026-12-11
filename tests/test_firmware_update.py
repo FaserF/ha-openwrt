@@ -2075,3 +2075,56 @@ async def test_latest_version_upgradable_after_first_check() -> None:
 
     assert coordinator._firmware_checked is True
     assert entity.latest_version == "25.12.6"
+
+
+@pytest.mark.asyncio
+async def test_asu_build_falls_back_when_user_packages_lack_base_files(
+    hass: HomeAssistant,
+) -> None:
+    """If opkg user-installed packages omit base-files, fall back to full list."""
+    data = _release_router_data()
+    data.asu_status = "available"
+    data.asu_supported = True
+    data.asu_update_available = True
+    entity, coordinator = _entity(hass, data)
+    coordinator._get_target = MagicMock(side_effect=lambda t: t)
+    coordinator.client.get_user_installed_packages = AsyncMock(
+        return_value=["luci-app-attendedsysupgrade", "htop"]
+    )
+    coordinator.client.get_installed_packages = AsyncMock(return_value=APK_NAMES)
+
+    asu_instance = MagicMock()
+    asu_instance.request_build = AsyncMock(side_effect=RuntimeError("stop here"))
+    with (
+        patch(
+            "custom_components.openwrt.update.AsuClient",
+            return_value=asu_instance,
+        ),
+        pytest.raises(HomeAssistantError),
+    ):
+        await entity.async_install(version=None, backup=False)
+
+    coordinator.client.get_installed_packages.assert_awaited_once()
+    assert asu_instance.request_build.call_args.kwargs["packages"] == APK_NAMES
+
+
+@pytest.mark.asyncio
+async def test_asu_build_aborts_when_base_files_missing_everywhere(
+    hass: HomeAssistant,
+) -> None:
+    """Abort ASU build if even the full package list lacks base-files."""
+    data = _release_router_data()
+    data.asu_status = "available"
+    data.asu_supported = True
+    data.asu_update_available = True
+    entity, coordinator = _entity(hass, data)
+    coordinator._get_target = MagicMock(side_effect=lambda t: t)
+    coordinator.client.get_user_installed_packages = AsyncMock(
+        return_value=["luci-app-attendedsysupgrade"]
+    )
+    coordinator.client.get_installed_packages = AsyncMock(
+        return_value=["luci-app-attendedsysupgrade"]
+    )
+
+    with pytest.raises(HomeAssistantError, match="base-files"):
+        await entity.async_install(version=None, backup=False)

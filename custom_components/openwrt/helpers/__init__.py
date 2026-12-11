@@ -425,3 +425,64 @@ def resolve_client_name(
 
     shared = hass.data.get(DOMAIN, {}).get("hostname_registry", {})
     return shared.get(mac_lower) or mac
+
+
+def resolve_device_network_info(
+    coordinator_data: Any | None,
+    device: Any | None,
+) -> dict[str, Any]:
+    """Derive network, subnet, and VLAN attributes for a connected device."""
+    if not coordinator_data or not device:
+        return {}
+
+    import ipaddress
+    import re
+
+    info: dict[str, Any] = {}
+    dev_iface = getattr(device, "interface", "") or ""
+    dev_ip_str = getattr(device, "ip", "") or ""
+    matched_iface = None
+
+    net_ifaces = getattr(coordinator_data, "network_interfaces", None) or []
+    for iface in net_ifaces:
+        iface_name = getattr(iface, "name", "") or ""
+        iface_dev = getattr(iface, "device", "") or ""
+        if dev_iface and dev_iface in {iface_name, iface_dev}:
+            matched_iface = iface
+            break
+
+    if matched_iface is None and dev_ip_str:
+        try:
+            dev_ip = ipaddress.ip_address(dev_ip_str)
+            for iface in net_ifaces:
+                addr = getattr(iface, "ipv4_address", "") or ""
+                if "/" not in addr:
+                    continue
+                net = ipaddress.ip_network(addr, strict=False)
+                if dev_ip in net:
+                    matched_iface = iface
+                    break
+        except ValueError:
+            pass
+
+    if matched_iface is not None:
+        if getattr(matched_iface, "name", ""):
+            info["network"] = matched_iface.name
+        addr = getattr(matched_iface, "ipv4_address", "") or ""
+        if "/" in addr:
+            try:
+                info["subnet"] = str(ipaddress.ip_network(addr, strict=False))
+            except ValueError:
+                pass
+
+    for candidate in (
+        dev_iface,
+        getattr(matched_iface, "device", "") if matched_iface else "",
+    ):
+        if candidate:
+            vlan_match = re.search(r"\.(\d+)$", candidate)
+            if vlan_match:
+                info["vlan"] = int(vlan_match.group(1))
+                break
+
+    return info

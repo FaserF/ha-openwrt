@@ -19,14 +19,26 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.typing import StateType
 
 try:
-    from homeassistant.helpers.typing import Undefined
+    from homeassistant.helpers.typing import Undefined  # type: ignore[attr-defined]
 except ImportError:
-    from homeassistant.helpers.typing import UNDEFINED as Undefined  # type: ignore[attr-defined,no-redef]
+    try:
+        from homeassistant.helpers.typing import (  # type: ignore[attr-defined,no-redef]
+            UNDEFINED as Undefined,
+        )
+    except ImportError:
+        from homeassistant.helpers.empty import (  # type: ignore[attr-defined,no-redef]
+            EMPTY as Undefined,
+        )
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from ..const import DOMAIN
 from ..coordinator import OpenWrtData, OpenWrtDataCoordinator
-from ..helpers import get_via_device_id, is_random_mac, resolve_client_name
+from ..helpers import (
+    get_via_device_id,
+    is_random_mac,
+    resolve_client_name,
+    resolve_device_network_info,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -124,6 +136,7 @@ class OpenWrtDeviceSensor(CoordinatorEntity[OpenWrtDataCoordinator], SensorEntit
                     attrs["uptime"] = device.uptime
                 if device.interface:
                     attrs["interface"] = device.interface
+                attrs.update(resolve_device_network_info(self.coordinator.data, device))
                 return attrs
         return {}
 

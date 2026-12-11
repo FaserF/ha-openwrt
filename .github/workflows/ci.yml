@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   ci:
-    uses: FaserF/repo-template/.github/workflows/reusable-ci.yml@v1.3.0
+    uses: FaserF/repo-template/.github/workflows/reusable-ci.yml@v1.4.0
     with:
       project_type: "ha-integration"
     secrets: inherit
