@@ -38,10 +38,12 @@
         "data": {
           "username": "Username",
           "password": "Password",
+          "api_token": "API Bearer Token",
           "use_ssl": "Use SSL/HTTPS",
           "verify_ssl": "Verify SSL Certificate",
           "port": "Port",
           "ubus_path": "Ubus Path (e.g. /ubus)",
+          "uapi_path": "uapi Path (e.g. /api/v4)",
           "dhcp_software": "DHCP Software"
         },
         "data_description": {
@@ -50,6 +52,7 @@
           "use_ssl": "Connect over HTTPS. The router's web server must serve HTTPS, for example with the luci-ssl package.",
           "verify_ssl": "Leave off for the self-signed certificate most routers use. Turn on only if the router has a certificate Home Assistant trusts.",
           "ubus_path": "Change only if your router serves ubus somewhere other than /ubus.",
+          "uapi_path": "Change only if your router serves uapi somewhere other than /api/v4.",
           "dhcp_software": "The DHCP server whose leases give devices their names and IP addresses. Auto-detect suits most routers."
         }
       },
@@ -86,7 +89,8 @@
         "description": "The credentials for the OpenWrt router are no longer valid. Please enter the new password.",
         "data": {
           "username": "Username",
-          "password": "Password"
+          "password": "Password",
+          "api_token": "API Bearer Token"
         }
       },
       "reauth_reset": {
@@ -502,7 +506,8 @@
     },
     "connection_type": {
       "options": {
-        "ubus": "ubus (HTTP/HTTPS)",
+        "ubus": "ubus (HTTP/HTTPS) (Recommended)",
+        "uapi": "uapi (REST API)",
         "luci_rpc": "LuCI RPC",
         "ssh": "SSH (not recommended)",
         "manual": "Configure manually..."

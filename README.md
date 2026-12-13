@@ -160,28 +160,30 @@ Adding your OpenWrt router is entirely done via the UI. **No YAML configuration 
 1. Navigate to **Settings > Devices & Services** in Home Assistant.
 2. Click **Add Integration** and search for **OpenWrt**.
 3. Follow the guided setup:
-   - Select your connection method: **Ubus (HTTP/HTTPS)** is highly recommended.
-   - Enter your router's IP/Hostname, Username (usually `root`), and Password.
+   - Select your connection method: **Ubus (HTTP/HTTPS)** is highly recommended for full sensor, device tracking, and service control support.
+   - Enter your router's IP/Hostname and credentials (Username + Password for Ubus/LuCI/SSH, or an API Bearer Token for **uapi**).
    - For Ubus, ensure the `uhttpd-mod-ubus` package is installed on your router.
+   - For **uapi**, ensure the `uapi` package (`>= 4.x`) is installed on your router and mint a scoped token via `uapi-token create --name homeassistant --scope '*:ro' --scope 'wireless:rw' --scope 'firewall:rw' --scope 'sqm:rw' --scope 'packages:rw'`.
    - **Account Provisioning**: If connecting as `root`, the integration can create a dedicated `homeassistant` user with separate credentials and configure its ACLs. The provisioned account can execute shell commands as root; it is not a restricted or read-only account.
    - **Connection Diagnostics**: If setup fails, a detailed diagnostic report will be displayed to help you identify the cause (e.g. firewall blocking, missing packages, or incorrect ACLs).
 
 ### Supported Connection Methods
 
-| Feature | **Ubus (Recommended)** | **LuCI RPC** | **SSH** |
-|:--- |:---:|:---:|:---:|
-| **Performance** | 🚀 Very Fast | 🚄 Fast | 🐌 Slow |
-| **Ease of Setup** | ✅ Easy | ✅ Easy | ⚠️ Complex |
-| **Permissions** | ACLs; shell grants allow root-level execution | 🔓 Permissive | 👑 Full (Root) |
-| **Reliability** | ✅ High | ✅ High | ⚠️ Moderate |
-| **Device Tracking** | ✅ Instant | ✅ Instant | ✅ Fast |
-| **Backups/Update** | ✅ Full | ✅ Full | ❌ Limited |
+| Feature | **Ubus (Recommended)** | **uapi (REST API)** | **LuCI RPC** | **SSH** |
+|:--- |:---:|:---:|:---:|:---:|
+| **Performance** | 🚀 Very Fast | 🚀 Very Fast | 🚄 Fast | 🐌 Slow |
+| **Ease of Setup** | ✅ Easy | ✅ Easy (Bearer Token) | ✅ Easy | ⚠️ Complex |
+| **Permissions** | ACLs; shell grants allow root-level execution | 🔐 Scoped Bearer Tokens | 🔓 Permissive | 👑 Full (Root) |
+| **Reliability** | ✅ High | ✅ High | ✅ High | ⚠️ Moderate |
+| **Device Tracking** | ✅ Instant | ⚠️ DHCP leases only (no ARP/station list) | ✅ Instant | ✅ Fast |
+| **Backups/Update** | ✅ Full | ❌ Not supported by uapi | ✅ Full | ❌ Limited |
 
 #### 🔑 Which method should I choose?
 
-1.  **Ubus (HTTP/HTTPS)**: The gold standard. If your router supports it and permissions are set up correctly, use this. It's the most stable and efficient.
-2.  **LuCI RPC**: The perfect fallback. If Ubus is giving you "Access Denied" errors (common on newer OpenWrt SNAPSHOTs or restricted firmware), **switch to LuCI RPC**. It often has more permissive default access to system sensors like temperature and client lists.
-3.  **SSH**: Use only if HTTP/HTTPS is not possible or if you need to bypass all RPC restrictions entirely. Note that SSH causes higher CPU load on the router during polling.
+1.  **Ubus (HTTP/HTTPS) (Recommended)**: The gold standard. Provides full sensor coverage, instant ARP/Wi-Fi device tracking, reboot, backups, and service control.
+2.  **uapi (REST API)**: Modern token-authenticated REST API (`openwrt-iac/uapi`, `/api/v4`). Ideal if you already use `uapi` for Infrastructure-as-Code and want scoped Bearer token auth without `rpcd` passwords, though `uapi` does not expose ARP neighbors, per-client Wi-Fi station lists, reboot, shell commands, or backups.
+3.  **LuCI RPC**: The perfect fallback. If Ubus is giving you "Access Denied" errors (common on newer OpenWrt SNAPSHOTs or restricted firmware), **switch to LuCI RPC**. It often has more permissive default access to system sensors like temperature and client lists.
+4.  **SSH**: Use only if HTTP/HTTPS is not possible or if you need to bypass all RPC restrictions entirely. Note that SSH causes higher CPU load on the router during polling.
 
 ### ⚠️ Known Ubus Limitations
 

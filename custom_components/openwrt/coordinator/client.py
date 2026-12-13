@@ -13,8 +13,10 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from ..api.base import OpenWrtClient
 from ..api.luci_rpc import LuciRpcClient
 from ..api.ssh import SshClient
+from ..api.uapi import UapiClient
 from ..api.ubus import UbusClient
 from ..const import (
+    CONF_API_TOKEN,
     CONF_CONNECTION_TYPE,
     CONF_DHCP_SOFTWARE,
     CONF_PASSWORD,
@@ -22,16 +24,21 @@ from ..const import (
     CONF_SSH_KEY,
     CONF_TRUST_BRIDGE_FDB,
     CONF_TRUST_STALE_ARP,
+    CONF_UAPI_PATH,
     CONF_UBUS_PATH,
     CONF_USE_SSL,
     CONF_USERNAME,
     CONF_VERIFY_SSL,
     CONNECTION_TYPE_LUCI_RPC,
     CONNECTION_TYPE_SSH,
+    CONNECTION_TYPE_UAPI,
     CONNECTION_TYPE_UBUS,
     DEFAULT_PORT_SSH,
+    DEFAULT_PORT_UAPI,
+    DEFAULT_PORT_UAPI_HTTP,
     DEFAULT_PORT_UBUS,
     DEFAULT_PORT_UBUS_SSL,
+    DEFAULT_UAPI_PATH,
     DEFAULT_UBUS_PATH,
 )
 
@@ -42,7 +49,7 @@ def create_client(hass: HomeAssistant, config: Mapping[str, Any]) -> OpenWrtClie
     """Create the appropriate API client based on configuration."""
     connection_type = config.get(CONF_CONNECTION_TYPE, CONNECTION_TYPE_UBUS)
     host = config[CONF_HOST]
-    username = config[CONF_USERNAME]
+    username = config.get(CONF_USERNAME, "")
     password = config.get(CONF_PASSWORD, "")
     use_ssl = config.get(CONF_USE_SSL, False)
     verify_ssl = config.get(CONF_VERIFY_SSL, False)
@@ -63,6 +70,26 @@ def create_client(hass: HomeAssistant, config: Mapping[str, Any]) -> OpenWrtClie
             password=password,
             port=port,
             ssh_key=config.get(CONF_SSH_KEY),
+            dhcp_software=dhcp_software,
+            trust_stale_arp=trust_stale_arp,
+            trust_bridge_fdb=trust_bridge_fdb,
+        )
+
+    if connection_type == CONNECTION_TYPE_UAPI:
+        uapi_ssl = config.get(CONF_USE_SSL, True)
+        port = config.get(
+            CONF_PORT,
+            DEFAULT_PORT_UAPI if uapi_ssl else DEFAULT_PORT_UAPI_HTTP,
+        )
+        return UapiClient(
+            hass=hass,
+            session=async_get_clientsession(hass),
+            host=host,
+            api_token=config.get(CONF_API_TOKEN, password),
+            port=port,
+            use_ssl=uapi_ssl,
+            verify_ssl=verify_ssl,
+            uapi_path=config.get(CONF_UAPI_PATH, DEFAULT_UAPI_PATH),
             dhcp_software=dhcp_software,
             trust_stale_arp=trust_stale_arp,
             trust_bridge_fdb=trust_bridge_fdb,
