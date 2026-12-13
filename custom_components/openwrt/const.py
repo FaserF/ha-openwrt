@@ -18,6 +18,8 @@ CONF_VERIFY_SSL: Final = "verify_ssl"
 CONF_CONNECTION_TYPE: Final = "connection_type"
 CONF_SSH_KEY: Final = "ssh_key"
 CONF_UBUS_PATH: Final = "ubus_path"
+CONF_API_TOKEN: Final = "api_token"
+CONF_UAPI_PATH: Final = "uapi_path"
 CONF_UPDATE_INTERVAL: Final = "update_interval"
 CONF_CONSIDER_HOME: Final = "consider_home"
 CONF_TRACK_DEVICES: Final = "track_devices"
@@ -43,7 +45,9 @@ CONF_REVERSE_DNS: Final = "reverse_dns"
 CONF_USE_HOSTNAME_AS_NAME: Final = "use_hostname_as_name"
 
 # Entry data and options keys whose values must never reach logs or diagnostics.
-SECRET_KEYS: Final = frozenset({CONF_PASSWORD, CONF_SSH_KEY, CONF_MQTT_PASSWORD})
+SECRET_KEYS: Final = frozenset(
+    {CONF_PASSWORD, CONF_SSH_KEY, CONF_MQTT_PASSWORD, CONF_API_TOKEN}
+)
 
 CONF_GPS_MODEM_ENABLED: Final = "gps_modem_enabled"
 CONF_GPS_MODEM_PORT: Final = "gps_modem_port"
@@ -65,13 +69,24 @@ CONF_ENABLE_SNORT_SENSORS: Final = "enable_snort_sensors"
 CONNECTION_TYPE_UBUS: Final = "ubus"
 CONNECTION_TYPE_LUCI_RPC: Final = "luci_rpc"
 CONNECTION_TYPE_SSH: Final = "ssh"
+CONNECTION_TYPE_UAPI: Final = "uapi"
+
+CONNECTION_TYPE_MAP: Final[dict[str, str]] = {
+    CONNECTION_TYPE_UBUS: "ubus (HTTP/HTTPS) (Recommended)",
+    CONNECTION_TYPE_UAPI: "uapi (REST API)",
+    CONNECTION_TYPE_LUCI_RPC: "LuCI RPC",
+    CONNECTION_TYPE_SSH: "SSH (not recommended)",
+}
 
 DEFAULT_PORT_UBUS: Final = 80
 DEFAULT_PORT_UBUS_SSL: Final = 443
 DEFAULT_PORT_SSH: Final = 22
 DEFAULT_PORT_LUCI_RPC: Final = 80
+DEFAULT_PORT_UAPI: Final = 443
+DEFAULT_PORT_UAPI_HTTP: Final = 80
 DEFAULT_USERNAME: Final = "root"
 DEFAULT_UBUS_PATH: Final = "/ubus"
+DEFAULT_UAPI_PATH: Final = "/api/v4"
 DEFAULT_UPDATE_INTERVAL: Final = 60
 DEFAULT_CONSIDER_HOME: Final = 180
 DEFAULT_TRACK_DEVICES: Final = True

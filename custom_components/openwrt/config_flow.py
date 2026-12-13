@@ -45,9 +45,7 @@ from .const import (
     CONF_TRACK_WIRED,
     CONF_TRACKED_DEVICES,
     CONF_UPDATE_INTERVAL,
-    CONNECTION_TYPE_LUCI_RPC,
-    CONNECTION_TYPE_SSH,
-    CONNECTION_TYPE_UBUS,
+    CONNECTION_TYPE_MAP,
     DEFAULT_TRACK_DEVICES,
     DOMAIN,
 )
@@ -72,12 +70,6 @@ from .flows.provisioning import ProvisioningFlowMixin
 from .helpers.mqtt_broker import async_remove_broker_user
 
 _LOGGER = logging.getLogger(__name__)
-
-CONNECTION_TYPE_MAP = {
-    CONNECTION_TYPE_UBUS: "ubus (HTTP/HTTPS)",
-    CONNECTION_TYPE_LUCI_RPC: "LuCI RPC",
-    CONNECTION_TYPE_SSH: "SSH (not recommended)",
-}
 
 
 class OpenWrtConfigFlow(
