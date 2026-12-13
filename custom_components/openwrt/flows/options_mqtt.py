@@ -175,9 +175,14 @@ class OptionsMqttFlowMixin:
                     return self.async_step_options_redeploy_user
                 # Save now, as the flow would when it finishes: a closed dialog
                 # never resumes, and the router already runs these settings.
-                self.hass.config_entries.async_update_entry(
+                # The flow's own save then finds nothing to change, so it
+                # would not reload the entry either.
+                if self.hass.config_entries.async_update_entry(
                     self._config_entry, options=self._options
-                )
+                ):
+                    self.hass.config_entries.async_schedule_reload(
+                        self._config_entry.entry_id
+                    )
                 return lambda: self.async_create_entry(title="", data=self._options)
         except Exception as err:
             _LOGGER.exception("Deployment failed")
