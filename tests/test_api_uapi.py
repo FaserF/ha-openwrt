@@ -174,3 +174,16 @@ async def test_connect_auth_and_health_errors() -> None:
     client._request = AsyncMock(return_value={"status": "degraded"})  # type: ignore[method-assign]
     with pytest.raises(UapiConnectionError):
         await client.connect()
+
+
+@pytest.mark.asyncio
+async def test_diagnostics_fill_the_list_the_caller_passes() -> None:
+    """The config flow keeps the checks done so far if the diagnostics time out."""
+    client = _make_client()
+    client._request_optional = AsyncMock(return_value={"status": "ok", "version": "4"})
+    results: list = []
+
+    returned = await client.perform_diagnostics(results)
+
+    assert returned is results
+    assert [r.name for r in results] == ["uapi_healthz", "uapi_diagnostics"]
