@@ -173,6 +173,11 @@ class OptionsMqttFlowMixin:
                     await async_remove_broker_user(self.hass, old[CONF_MQTT_USERNAME])
                 if self._options.get(CONF_REDEPLOY_USER) and not self._root_credentials:
                     return self.async_step_options_redeploy_user
+                # Save now, as the flow would when it finishes: a closed dialog
+                # never resumes, and the router already runs these settings.
+                self.hass.config_entries.async_update_entry(
+                    self._config_entry, options=self._options
+                )
                 return lambda: self.async_create_entry(title="", data=self._options)
         except Exception as err:
             _LOGGER.exception("Deployment failed")

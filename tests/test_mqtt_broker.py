@@ -812,3 +812,27 @@ async def test_presence_off_saves_the_saved_login_not_the_failed_one(
     }
     assert login == {k: v for k, v in saved.items() if k != CONF_MQTT_PRESENCE}
     assert flow._data[CONF_MQTT_PRESENCE] is False
+
+
+async def test_options_deployment_saves_the_options_itself(hass) -> None:
+    """A closed dialog never resumes the flow, so the shielded work saves them."""
+    flow = _options_flow(hass, MANAGED_OPTIONS)
+    flow._options = dict(MANAGED_OPTIONS, **{CONF_MQTT_PASSWORD: OLD_PASSWORD})
+    hass.config_entries.async_update_entry = MagicMock()
+    base = "custom_components.openwrt.flows.options_mqtt"
+    with (
+        patch(f"{base}.async_ensure_broker_user", AsyncMock()),
+        patch(
+            "custom_components.openwrt.config_flow.create_client",
+            MagicMock(return_value=AsyncMock()),
+        ),
+        patch(
+            "custom_components.openwrt.helpers.mqtt_presence.async_deploy_mqtt_presence",
+            AsyncMock(return_value=(True, None)),
+        ),
+    ):
+        await flow._async_deploy_mqtt_presence()
+
+    hass.config_entries.async_update_entry.assert_called_once_with(
+        flow._config_entry, options=flow._options
+    )
