@@ -33,6 +33,14 @@ from ..api.ssh import (
     SshKeyError,
     SshTimeoutError,
 )
+from ..api.uapi import (
+    UapiAuthError,
+    UapiConnectionError,
+    UapiError,
+    UapiPermissionError,
+    UapiSslError,
+    UapiTimeoutError,
+)
 from ..api.ubus import (
     UbusAuthError,
     UbusConnectionError,
@@ -43,18 +51,24 @@ from ..api.ubus import (
     UbusTimeoutError,
 )
 from ..const import (
+    CONF_API_TOKEN,
     CONF_CONNECTION_TYPE,
     CONF_DHCP_SOFTWARE,
     CONF_SSH_KEY,
+    CONF_UAPI_PATH,
     CONF_UBUS_PATH,
     CONF_USE_SSL,
     CONF_VERIFY_SSL,
     CONNECTION_TYPE_LUCI_RPC,
-    CONNECTION_TYPE_SSH,
+    CONNECTION_TYPE_MAP,
+    CONNECTION_TYPE_UAPI,
     CONNECTION_TYPE_UBUS,
     DEFAULT_PORT_SSH,
+    DEFAULT_PORT_UAPI,
+    DEFAULT_PORT_UAPI_HTTP,
     DEFAULT_PORT_UBUS,
     DEFAULT_PORT_UBUS_SSL,
+    DEFAULT_UAPI_PATH,
     DEFAULT_UBUS_PATH,
     DEFAULT_USE_SSL,
     DEFAULT_USERNAME,
@@ -79,15 +93,8 @@ def create_client(*args: Any, **kwargs: Any) -> Any:
 
 _LOGGER = logging.getLogger(__name__)
 
-CONNECTION_TYPE_MAP = {
-    CONNECTION_TYPE_UBUS: "ubus (HTTP/HTTPS)",
-    CONNECTION_TYPE_LUCI_RPC: "LuCI RPC",
-    CONNECTION_TYPE_SSH: "SSH (not recommended)",
-}
-
 # A unique ID in the form dr.format_mac() returns
 _MAC_UNIQUE_ID = re.compile(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}")
-
 
 class AuthFlowMixin:
     """Credentials, SSH, reauthentication, and connection test steps."""
@@ -103,7 +110,13 @@ class AuthFlowMixin:
             self._data.update(self._keep_stored_secrets(user_input))
 
             if not user_input.get(CONF_PORT):
-                if self._data.get(CONF_USE_SSL, False):
+                if self._data.get(CONF_CONNECTION_TYPE) == CONNECTION_TYPE_UAPI:
+                    self._data[CONF_PORT] = (
+                        DEFAULT_PORT_UAPI
+                        if self._data.get(CONF_USE_SSL, True)
+                        else DEFAULT_PORT_UAPI_HTTP
+                    )
+                elif self._data.get(CONF_USE_SSL, False):
                     self._data[CONF_PORT] = DEFAULT_PORT_UBUS_SSL
                 else:
                     self._data[CONF_PORT] = DEFAULT_PORT_UBUS
@@ -115,7 +128,10 @@ class AuthFlowMixin:
                 errors["base"] = error
             else:
                 await self._async_set_unique_id_and_check()
-                if self._data.get(CONF_USERNAME) == "root":
+                if (
+                    self._data.get(CONF_CONNECTION_TYPE) != CONNECTION_TYPE_UAPI
+                    and self._data.get(CONF_USERNAME) == "root"
+                ):
                     return await self.async_step_provision_user()
                 return await self.async_step_permissions()
 
@@ -146,8 +162,34 @@ class AuthFlowMixin:
         """Return the schema for credentials step."""
         connection_type = self._data.get(CONF_CONNECTION_TYPE, CONNECTION_TYPE_UBUS)
         is_ubus = connection_type == CONNECTION_TYPE_UBUS
+        is_uapi = connection_type == CONNECTION_TYPE_UAPI
 
-        schema_dict: dict[Any, Any] = {
+        if is_uapi:
+            schema_dict: dict[Any, Any] = {
+                vol.Required(
+                    CONF_API_TOKEN,
+                    default=self._data.get(CONF_API_TOKEN, ""),
+                ): str,
+                vol.Required(
+                    CONF_USE_SSL,
+                    default=self._data.get(CONF_USE_SSL, True),
+                ): bool,
+                vol.Optional(
+                    CONF_VERIFY_SSL,
+                    default=self._data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL),
+                ): bool,
+                vol.Optional(
+                    CONF_UAPI_PATH,
+                    default=self._data.get(CONF_UAPI_PATH, DEFAULT_UAPI_PATH),
+                ): str,
+            }
+            if CONF_PORT in self._data:
+                schema_dict[vol.Optional(CONF_PORT, default=self._data[CONF_PORT])] = int
+            else:
+                schema_dict[vol.Optional(CONF_PORT)] = int
+            return vol.Schema(schema_dict)
+
+        schema_dict = {
             vol.Required(
                 CONF_USERNAME,
                 default=self._data.get(CONF_USERNAME, DEFAULT_USERNAME),
@@ -343,15 +385,22 @@ class AuthFlowMixin:
                 )
             errors["base"] = error
 
-        schema = vol.Schema(
-            {
-                vol.Required(
-                    CONF_USERNAME,
-                    default=self._data.get(CONF_USERNAME, DEFAULT_USERNAME),
-                ): str,
-                vol.Required(CONF_PASSWORD): str,
-            },
-        )
+        if self._data.get(CONF_CONNECTION_TYPE) == CONNECTION_TYPE_UAPI:
+            schema = vol.Schema(
+                {
+                    vol.Required(CONF_API_TOKEN): str,
+                },
+            )
+        else:
+            schema = vol.Schema(
+                {
+                    vol.Required(
+                        CONF_USERNAME,
+                        default=self._data.get(CONF_USERNAME, DEFAULT_USERNAME),
+                    ): str,
+                    vol.Required(CONF_PASSWORD): str,
+                },
+            )
         return self.async_show_form(
             step_id="reauth_confirm",
             data_schema=schema,
@@ -405,7 +454,14 @@ class AuthFlowMixin:
             # Try to run diagnostics if possible, but skip for plain auth errors
             # to avoid overwhelming the user with a report for a simple wrong password.
             if not isinstance(
-                err, (UbusAuthError, LuciRpcAuthError, SshAuthError, SshKeyError)
+                err,
+                (
+                    UbusAuthError,
+                    LuciRpcAuthError,
+                    SshAuthError,
+                    SshKeyError,
+                    UapiAuthError,
+                ),
             ):
                 with contextlib.suppress(Exception):
                     if client:
@@ -462,12 +518,26 @@ class AuthFlowMixin:
     def _handle_test_error(self, err: Exception, username: str | None) -> str:
         """Map connection exceptions to translation keys."""
         if isinstance(
-            err, (UbusAuthError, LuciRpcAuthError, SshAuthError, SshKeyError)
+            err,
+            (
+                UbusAuthError,
+                LuciRpcAuthError,
+                SshAuthError,
+                SshKeyError,
+                UapiAuthError,
+            ),
         ):
             _LOGGER.warning("Authentication failed: %s", err)
             return "invalid_auth"
         if isinstance(
-            err, (UbusTimeoutError, LuciRpcTimeoutError, SshTimeoutError, TimeoutError)
+            err,
+            (
+                UbusTimeoutError,
+                LuciRpcTimeoutError,
+                SshTimeoutError,
+                UapiTimeoutError,
+                TimeoutError,
+            ),
         ):
             _LOGGER.warning("Timeout during test: %s", err)
             return "timeout"
@@ -477,9 +547,11 @@ class AuthFlowMixin:
                 UbusConnectionError,
                 LuciRpcConnectionError,
                 SshConnectionError,
+                UapiConnectionError,
                 UbusError,
                 LuciRpcError,
                 SshError,
+                UapiError,
             ),
         ):
             err_str = str(err).lower()
@@ -499,13 +571,13 @@ class AuthFlowMixin:
             else:
                 _LOGGER.warning("Connection/API error during test: %s", err)
             return "cannot_connect"
-        if isinstance(err, (UbusSslError, LuciRpcSslError)):
+        if isinstance(err, (UbusSslError, LuciRpcSslError, UapiSslError)):
             _LOGGER.warning("SSL error: %s", err)
             return "ssl_error"
         if isinstance(err, (UbusPackageMissingError, LuciRpcPackageMissingError)):
             _LOGGER.warning("Package missing: %s", err)
             return "package_missing"
-        if isinstance(err, UbusPermissionError):
+        if isinstance(err, (UbusPermissionError, UapiPermissionError)):
             _LOGGER.warning("Permission error: %s", err)
             return "permission_error"
 
@@ -536,7 +608,24 @@ class AuthFlowMixin:
         if await self._probe_ubus(host, session):
             found_methods.append(CONNECTION_TYPE_UBUS)
 
+        # 3. Try uapi
+        if await self._probe_uapi(host, session):
+            found_methods.append(CONNECTION_TYPE_UAPI)
+
         return list(set(found_methods))
+
+    async def _probe_uapi(self, host: str, session: aiohttp.ClientSession) -> bool:
+        """Check for uapi REST API presence."""
+        for scheme in ("https", "http"):
+            url = f"{scheme}://{host}/api/v4/healthz"
+            with contextlib.suppress(Exception):
+                async with asyncio.timeout(2):
+                    async with session.get(url, ssl=False) as resp:
+                        if resp.status == 200:
+                            data = await resp.json(content_type=None)
+                            if isinstance(data, dict) and data.get("status") == "ok":
+                                return True
+        return False
 
     async def _probe_luci(self, host: str, session: aiohttp.ClientSession) -> bool:
         """Check for LuCI presence."""

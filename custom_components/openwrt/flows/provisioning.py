@@ -39,12 +39,6 @@ _LOGGER = logging.getLogger(__name__)
 # Package index update + install can take minutes on slow routers
 PACKAGE_INSTALL_TIMEOUT = 300
 
-CONNECTION_TYPE_MAP = {
-    CONNECTION_TYPE_UBUS: "ubus (HTTP/HTTPS)",
-    CONNECTION_TYPE_LUCI_RPC: "LuCI RPC",
-    CONNECTION_TYPE_SSH: "SSH (not recommended)",
-}
-
 
 class ProvisioningFlowMixin:
     """Dedicated Home Assistant user provisioning and repair steps."""

@@ -38,9 +38,6 @@ from ..const import (
     CONF_TRUST_STALE_ARP,
     CONF_UPDATE_INTERVAL,
     CONF_USE_HOSTNAME_AS_NAME,
-    CONNECTION_TYPE_LUCI_RPC,
-    CONNECTION_TYPE_SSH,
-    CONNECTION_TYPE_UBUS,
     DATA_COORDINATOR,
     DEFAULT_BACKUP_RETENTION_DAYS,
     DEFAULT_CHECK_FIRMWARE_UPDATES,
@@ -69,12 +66,6 @@ from .options_mqtt import OptionsMqttFlowMixin
 from .options_packages import OptionsPackagesFlowMixin
 
 _LOGGER = logging.getLogger(__name__)
-
-CONNECTION_TYPE_MAP = {
-    CONNECTION_TYPE_UBUS: "ubus (HTTP/HTTPS)",
-    CONNECTION_TYPE_LUCI_RPC: "LuCI RPC",
-    CONNECTION_TYPE_SSH: "SSH (not recommended)",
-}
 
 
 class OpenWrtOptionsFlow(

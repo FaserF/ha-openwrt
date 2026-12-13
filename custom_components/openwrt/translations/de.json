@@ -37,10 +37,12 @@
         "data": {
           "username": "Benutzername",
           "password": "Passwort",
+          "api_token": "API Bearer Token",
           "use_ssl": "SSL/HTTPS verwenden",
           "verify_ssl": "SSL-Zertifikat prüfen",
           "port": "Port",
           "ubus_path": "Ubus Pfad (z.B. /ubus)",
+          "uapi_path": "uapi Pfad (z.B. /api/v4)",
           "dhcp_software": "DHCP Software",
           "skip_random_mac": "Geräte mit zufälligen MAC-Adressen ignorieren"
         },
@@ -77,7 +79,8 @@
         "description": "Die Zugangsdaten für den OpenWrt-Router sind nicht mehr gültig. Bitte gib das neue Passwort ein.",
         "data": {
           "username": "Benutzername",
-          "password": "Passwort"
+          "password": "Passwort",
+          "api_token": "API Bearer Token"
         }
       },
       "reauth_reset": {
@@ -405,7 +408,8 @@
     },
     "connection_type": {
       "options": {
-        "ubus": "ubus (HTTP/HTTPS)",
+        "ubus": "ubus (HTTP/HTTPS) (Empfohlen)",
+        "uapi": "uapi (REST API)",
         "luci_rpc": "LuCI RPC",
         "ssh": "SSH (nicht empfohlen)",
         "manual": "Manuell konfigurieren..."

@@ -32,6 +32,7 @@ from .const import (
     CONF_CHECK_FIRMWARE_UPDATES,
     CONF_CONNECTION_TYPE,
     CONNECTION_TYPE_LUCI_RPC,
+    CONNECTION_TYPE_UAPI,
     CONNECTION_TYPE_UBUS,
     DATA_COORDINATOR,
     DEFAULT_ASU_URL,
@@ -79,8 +80,11 @@ async def async_setup_entry(
 
         # 1. Add firmware update entity
         fw_key = f"{entry.entry_id}_firmware_update"
-        check_enabled = entry.options.get(
-            CONF_CHECK_FIRMWARE_UPDATES, DEFAULT_CHECK_FIRMWARE_UPDATES
+        check_enabled = (
+            entry.options.get(
+                CONF_CHECK_FIRMWARE_UPDATES, DEFAULT_CHECK_FIRMWARE_UPDATES
+            )
+            and entry.data.get(CONF_CONNECTION_TYPE) != CONNECTION_TYPE_UAPI
         )
         if check_enabled and fw_key not in tracked_keys:
             perms = coordinator.data.permissions

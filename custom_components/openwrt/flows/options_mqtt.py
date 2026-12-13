@@ -19,9 +19,6 @@ from ..const import (
     CONF_MQTT_ZONE,
     CONF_REDEPLOY_MQTT,
     CONF_REDEPLOY_USER,
-    CONNECTION_TYPE_LUCI_RPC,
-    CONNECTION_TYPE_SSH,
-    CONNECTION_TYPE_UBUS,
     DATA_COORDINATOR,
     DOMAIN,
 )
@@ -49,12 +46,6 @@ def create_client(*args: Any, **kwargs: Any) -> Any:
 
 
 _LOGGER = logging.getLogger(__name__)
-
-CONNECTION_TYPE_MAP = {
-    CONNECTION_TYPE_UBUS: "ubus (HTTP/HTTPS)",
-    CONNECTION_TYPE_LUCI_RPC: "LuCI RPC",
-    CONNECTION_TYPE_SSH: "SSH (not recommended)",
-}
 
 
 class OptionsMqttFlowMixin:
