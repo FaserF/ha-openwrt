@@ -818,7 +818,8 @@ async def test_options_deployment_saves_the_options_itself(hass) -> None:
     """A closed dialog never resumes the flow, so the shielded work saves them."""
     flow = _options_flow(hass, MANAGED_OPTIONS)
     flow._options = dict(MANAGED_OPTIONS, **{CONF_MQTT_PASSWORD: OLD_PASSWORD})
-    hass.config_entries.async_update_entry = MagicMock()
+    hass.config_entries.async_update_entry = MagicMock(return_value=True)
+    hass.config_entries.async_schedule_reload = MagicMock()
     base = "custom_components.openwrt.flows.options_mqtt"
     with (
         patch(f"{base}.async_ensure_broker_user", AsyncMock()),
@@ -835,4 +836,8 @@ async def test_options_deployment_saves_the_options_itself(hass) -> None:
 
     hass.config_entries.async_update_entry.assert_called_once_with(
         flow._config_entry, options=flow._options
+    )
+    # The flow's own save finds nothing changed, so it would not reload
+    hass.config_entries.async_schedule_reload.assert_called_once_with(
+        flow._config_entry.entry_id
     )
