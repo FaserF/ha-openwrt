@@ -1,0 +1,23 @@
+{
+  "name": "ha-openwrt-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "vite build -c vite.dashboard.config.ts && vite build -c vite.panel.config.ts",
+    "build:release": "npm run build && npm run size",
+    "size": "node scripts/check-size.mjs"
+  },
+  "dependencies": { "lit": "^3.3.0" },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "happy-dom": "^17.4.4",
+    "typescript": "^5.7.2",
+    "vite": "^6.2.0",
+    "vite-plugin-compression2": "^1.3.4",
+    "vitest": "^3.0.0"
+  }
+}

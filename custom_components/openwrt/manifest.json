@@ -9,10 +9,12 @@
     "@FaserF"
   ],
   "after_dependencies": [
+    "frontend",
     "mqtt"
   ],
   "config_flow": true,
   "dependencies": [
+    "http",
     "network",
     "ssdp"
   ],
