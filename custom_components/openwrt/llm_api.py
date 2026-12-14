@@ -14,9 +14,7 @@ from .const import DATA_COORDINATOR, DOMAIN
 if TYPE_CHECKING:
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 
-TOOLS_SUPPORTED = hasattr(llm, "ToolResult") and hasattr(
-    llm, "LLM_API_HOME_ASSISTANT"
-)
+TOOLS_SUPPORTED = hasattr(llm, "ToolResult") and hasattr(llm, "LLM_API_HOME_ASSISTANT")
 DATA_LLM_UNLOAD: HassKey[CALLBACK_TYPE] = HassKey(f"{DOMAIN}_llm_unload")
 
 
@@ -27,7 +25,9 @@ async def async_setup_llm_api(hass: HomeAssistant) -> CALLBACK_TYPE | None:
 
     class _NetworkHealthTool(llm.Tool):
         name = "openwrt_network_health"
-        description = "Get status, CPU/RAM load, and client counts for all OpenWrt routers."
+        description = (
+            "Get status, CPU/RAM load, and client counts for all OpenWrt routers."
+        )
         parameters = vol.Schema({})
 
         async def async_call(
@@ -47,7 +47,12 @@ async def async_setup_llm_api(hass: HomeAssistant) -> CALLBACK_TYPE | None:
                     {
                         "host": entry.data.get(CONF_HOST, eid) if entry else eid,
                         "online": bool(getattr(coord, "last_update_success", False)),
-                        "clients": len(getattr(getattr(coord, "data", None), "connected_devices", []) or []),
+                        "clients": len(
+                            getattr(
+                                getattr(coord, "data", None), "connected_devices", []
+                            )
+                            or []
+                        ),
                     }
                 )
             return {"routers": out}

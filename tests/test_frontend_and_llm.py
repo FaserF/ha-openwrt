@@ -31,9 +31,13 @@ async def test_panel_and_bundle_lifecycle(hass, tmp_path: Path) -> None:
     hass.data = {}
     hass.async_add_executor_job = AsyncMock(side_effect=lambda fn, *a: fn(*a))
     (tmp_path / "panel").mkdir(parents=True)
-    (tmp_path / "panel" / panel.PANEL_ENTRY).write_text("console.log(1)", encoding="utf-8")
+    (tmp_path / "panel" / panel.PANEL_ENTRY).write_text(
+        "console.log(1)", encoding="utf-8"
+    )
     (tmp_path / "dashboard").mkdir(parents=True)
-    (tmp_path / "dashboard" / "openwrt.js").write_text("console.log(2)", encoding="utf-8")
+    (tmp_path / "dashboard" / "openwrt.js").write_text(
+        "console.log(2)", encoding="utf-8"
+    )
     with (
         patch.object(static_files, "STATIC_PATH", tmp_path),
         patch.object(panel.panel_custom, "async_register_panel", AsyncMock()) as rp,

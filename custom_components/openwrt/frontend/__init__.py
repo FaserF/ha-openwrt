@@ -25,6 +25,7 @@ async def async_setup_frontend(
     """Ref-counted frontend setup across multiple OpenWrt router entries."""
     await async_setup_static_files(hass)
     if "frontend" not in hass.config.components:
+
         @callback
         def _noop() -> None:
             return None
@@ -49,7 +50,10 @@ async def async_setup_frontend(
     def _async_release() -> None:
         remaining = max(0, hass.data.get(DATA_FE_REFS, 1) - 1)
         hass.data[DATA_FE_REFS] = remaining
-        if remaining == 0 and (unload := hass.data.pop(DATA_FE_UNLOAD, None)) is not None:
+        if (
+            remaining == 0
+            and (unload := hass.data.pop(DATA_FE_UNLOAD, None)) is not None
+        ):
             unload()
 
     return _async_release
