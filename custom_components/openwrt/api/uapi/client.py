@@ -185,7 +185,9 @@ class UapiClient(
             whoami = await self._request_optional("GET", "/uapi/whoami")
             if isinstance(whoami, dict):
                 scopes = whoami.get("scopes") or []
-                self._scopes = [str(s) for s in scopes] if isinstance(scopes, list) else []
+                self._scopes = (
+                    [str(s) for s in scopes] if isinstance(scopes, list) else []
+                )
 
         return OpenWrtPermissions(
             read_system=self._has_scope("system", "ro"),

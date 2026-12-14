@@ -82,7 +82,11 @@ class UapiSystemMixin:
         pkgs.batctl = "batctl-full" in installed or "batctl-default" in installed
         pkgs.snort = "snort3" in installed or "snort" in installed
         pkgs.dhcp = "dnsmasq" in installed or "odhcpd" in installed
-        pkgs.wireless = "hostapd" in installed or "wpad-basic-mbedtls" in installed or "wpad-openssl" in installed
+        pkgs.wireless = (
+            "hostapd" in installed
+            or "wpad-basic-mbedtls" in installed
+            or "wpad-openssl" in installed
+        )
         pkgs.lldp = "lldpd" in installed
         pkgs.tailscale = "tailscale" in installed
         return pkgs
@@ -124,7 +128,9 @@ class UapiSystemMixin:
                 DiagnosticResult(
                     name="uapi_diagnostics",
                     status="warning" if errors else "ok",
-                    message=f"{len(errors)} recent error(s)" if errors else "No recent errors",
+                    message=f"{len(errors)} recent error(s)"
+                    if errors
+                    else "No recent errors",
                 )
             )
         return results

@@ -178,3 +178,6 @@ test_config/openwrt
 AGENTS.md
 CLAUDE.md
 opencode.json
+
+# Built frontend assets (packaged on release)
+custom_components/*/static/

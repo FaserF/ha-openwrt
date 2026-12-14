@@ -179,7 +179,9 @@ class AuthFlowMixin:
                 ): str,
             }
             if CONF_PORT in self._data:
-                schema_dict[vol.Optional(CONF_PORT, default=self._data[CONF_PORT])] = int
+                schema_dict[vol.Optional(CONF_PORT, default=self._data[CONF_PORT])] = (
+                    int
+                )
             else:
                 schema_dict[vol.Optional(CONF_PORT)] = int
             return vol.Schema(schema_dict)
