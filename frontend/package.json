@@ -16,7 +16,7 @@
     "@types/node": "26.6.12",
     "happy-dom": "21.0.4",
     "typescript": "7.0.2",
-    "vite": "8.4.2",
+    "vite": "8.4.3",
     "vite-plugin-compression2": "2.5.4",
     "vitest": "5.1.2"
   }
