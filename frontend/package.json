@@ -15,7 +15,7 @@
   "devDependencies": {
     "@types/node": "22.20.8",
     "happy-dom": "21.0.4",
-    "typescript": "5.9.3",
+    "typescript": "7.0.2",
     "vite": "6.4.6",
     "vite-plugin-compression2": "1.4.0",
     "vitest": "3.2.7"
