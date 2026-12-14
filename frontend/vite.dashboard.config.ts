@@ -9,5 +9,8 @@ export default defineConfig({
     lib: { entry: "dashboard/src/index.ts", formats: ["es"], fileName: () => "openwrt.js" },
     rollupOptions: { output: { chunkFileNames: "chunks/[name]-[hash].js" } }
   },
-  plugins: [compression({ algorithms: ["gzip", "brotliCompress"], exclude: [/\.(br|gz)$/] })]
+  plugins: [
+    compression({ algorithm: "gzip", exclude: [/\.(br|gz)$/] }),
+    compression({ algorithm: "brotliCompress", exclude: [/\.(br|gz)$/] })
+  ]
 });

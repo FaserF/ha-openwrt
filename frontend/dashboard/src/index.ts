@@ -22,9 +22,11 @@ export class OpenWrtRouterCard extends LitElement {
     this._config = config ?? {};
   }
 
-  private _val(suffix: string, fallback = "—"): string {
+  private _val(suffixes: string[], fallback = "—"): string {
     const states = this.hass?.states ?? {};
-    const k = Object.keys(states).find((id) => id.startsWith("sensor.") && id.includes("openwrt") && id.endsWith(suffix));
+    const k = Object.keys(states).find(
+      (id) => id.startsWith("sensor.") && suffixes.some((s) => id.endsWith(s))
+    );
     return k ? states[k].state : fallback;
   }
 
@@ -36,9 +38,9 @@ export class OpenWrtRouterCard extends LitElement {
           <a href="/openwrt-xray">X-Ray</a>
         </div>
         <div class="grid">
-          <div class="box"><div class="val">${this._val("_connected_devices", "0")}</div><div class="lbl">Clients</div></div>
-          <div class="box"><div class="val">${this._val("_cpu_load", "0%")}</div><div class="lbl">CPU</div></div>
-          <div class="box"><div class="val">${this._val("_memory_usage", "0%")}</div><div class="lbl">RAM</div></div>
+          <div class="box"><div class="val">${this._val(["_connected_devices", "_clients"], "0")}</div><div class="lbl">Clients</div></div>
+          <div class="box"><div class="val">${this._val(["_cpu_usage", "_cpu_load"], "0%")}</div><div class="lbl">CPU</div></div>
+          <div class="box"><div class="val">${this._val(["_memory_used_percent", "_memory_usage"], "0%")}</div><div class="lbl">RAM</div></div>
         </div>
       </ha-card>
     `;
@@ -48,16 +50,23 @@ export class OpenWrtRouterCard extends LitElement {
 @customElement("openwrt-device-actions")
 export class OpenWrtDeviceActions extends LitElement {
   @property({ attribute: false }) public hass?: HassLike;
-  @property({ attribute: false }) public stateObj?: { entity_id: string };
+  @property({ attribute: false }) public stateObj?: { entity_id: string; attributes?: Record<string, unknown> };
+  @state() private _config: Record<string, unknown> = {};
 
   static styles = css`
     .row { display: flex; gap: 6px; padding-top: 6px; }
     button { flex: 1; border: 1px solid var(--divider-color); border-radius: 8px; padding: 6px; background: var(--secondary-background-color); color: var(--primary-text-color); cursor: pointer; font: inherit; font-size: 0.8rem; }
   `;
 
+  public setConfig(config: Record<string, unknown>): void {
+    this._config = config ?? {};
+  }
+
   private async _wol(): Promise<void> {
     if (!this.hass?.callService || !this.stateObj) return;
-    await this.hass.callService("openwrt", "wake_on_lan", { entity_id: this.stateObj.entity_id });
+    const data: Record<string, unknown> = { entity_id: this.stateObj.entity_id };
+    if (this._config.entry_id) data.entry_id = this._config.entry_id;
+    await this.hass.callService("openwrt", "wake_on_lan", data);
   }
 
   protected render() {
@@ -65,9 +74,11 @@ export class OpenWrtDeviceActions extends LitElement {
   }
 }
 
-class OpenWrtNetworkSectionStrategy {
+class OpenWrtNetworkSectionStrategy extends HTMLElement {
   static async generate(_config: Record<string, unknown>, hass: HassLike) {
-    const entities = Object.keys(hass?.states ?? {}).filter((id) => id.includes("openwrt") && id.startsWith("sensor.")).slice(0, 6);
+    const entities = Object.keys(hass?.states ?? {})
+      .filter((id) => id.startsWith("sensor.") && (id.includes("openwrt") || id.endsWith("_connected_devices")))
+      .slice(0, 6);
     return {
       type: "grid",
       cards: [
@@ -79,9 +90,16 @@ class OpenWrtNetworkSectionStrategy {
 }
 
 if (typeof window !== "undefined") {
-  const w = window as unknown as { customCards?: unknown[]; customStrategies?: Record<string, unknown> };
+  if (!customElements.get("ll-strategy-section-openwrt-network-strategy")) {
+    customElements.define("ll-strategy-section-openwrt-network-strategy", OpenWrtNetworkSectionStrategy);
+  }
+  const w = window as unknown as { customCards?: unknown[]; customStrategies?: unknown[] };
   w.customCards ??= [];
   w.customCards.push({ type: "openwrt-router-card", name: "OpenWrt Network Card", description: "Compact OpenWrt router metrics & X-Ray link" });
-  w.customStrategies ??= {};
-  w.customStrategies["custom:openwrt-network-strategy"] = OpenWrtNetworkSectionStrategy;
+  if (!Array.isArray(w.customStrategies)) w.customStrategies = [];
+  w.customStrategies.push({
+    type: "openwrt-network-strategy",
+    strategyType: "section",
+    name: "OpenWrt Network"
+  });
 }

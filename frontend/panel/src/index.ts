@@ -31,6 +31,7 @@ export class OpenWrtXrayPanel extends LitElement {
 
   private async _load(): Promise<void> {
     if (!this.hass) return;
+    this._error = "";
     try {
       this._snap = await this.hass.callWS<XraySnapshot>({ type: "openwrt/xray_snapshot" });
     } catch (err) {
