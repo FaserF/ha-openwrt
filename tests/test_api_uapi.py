@@ -132,8 +132,8 @@ async def test_wireless_dhcp_firewall_sqm() -> None:
             return [
                 {
                     "hostname": "laptop",
-                    "mac": "aa:bb:cc:11:22:33",
-                    "ip": "192.168.1.50",
+                    "mac": "00:00:5e:00:53:01",
+                    "ip": "192.0.2.50",
                     "expires_at": 9999,
                 }
             ]
