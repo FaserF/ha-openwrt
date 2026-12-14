@@ -258,16 +258,16 @@ def _resolve_tracked_device_label(
                     connections={(dr.CONNECTION_NETWORK_MAC, mac)}
                 )
             if ha_dev:
-                    cand = getattr(ha_dev, "name_by_user", None) or getattr(
-                        ha_dev, "name", None
-                    )
-                    if (
-                        isinstance(cand, str)
-                        and type(cand).__name__ != "MagicMock"
-                        and cand.strip()
-                        and cand.lower() != mac.lower()
-                    ):
-                        ha_name = cand.strip()
+                cand = getattr(ha_dev, "name_by_user", None) or getattr(
+                    ha_dev, "name", None
+                )
+                if (
+                    isinstance(cand, str)
+                    and type(cand).__name__ != "MagicMock"
+                    and cand.strip()
+                    and cand.lower() != mac.lower()
+                ):
+                    ha_name = cand.strip()
 
     vendor_name = ""
     if not (local or shared or ha_name):
