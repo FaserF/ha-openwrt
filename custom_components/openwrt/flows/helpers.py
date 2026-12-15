@@ -245,7 +245,7 @@ def _resolve_tracked_device_label(
             ha_dev = None
             if hasattr(dev_reg, "async_get_device_by_connection"):
                 ha_dev = dev_reg.async_get_device_by_connection(
-                    (dr.CONNECTION_NETWORK_MAC, mac)
+                    (dr.CONNECTION_NETWORK_MAC, mac), None
                 )
             elif hasattr(dev_reg, "async_get_devices"):
                 devs = dev_reg.async_get_devices(
