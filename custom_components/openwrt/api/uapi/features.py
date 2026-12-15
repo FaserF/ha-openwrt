@@ -78,9 +78,13 @@ class UapiFeaturesMixin:
                     section_id=red_id,
                     name=str(item.get("name") or red_id),
                     enabled=bool(item.get("enabled", True)),
-                    external_port=str(match.get("src_dport") or item.get("src_dport") or ""),
+                    external_port=str(
+                        match.get("src_dport") or item.get("src_dport") or ""
+                    ),
                     target_ip=str(match.get("dest_ip") or item.get("dest_ip") or ""),
-                    target_port=str(match.get("dest_port") or item.get("dest_port") or ""),
+                    target_port=str(
+                        match.get("dest_port") or item.get("dest_port") or ""
+                    ),
                     protocol=protocol,
                 )
             )
@@ -154,7 +158,10 @@ class UapiFeaturesMixin:
             statuses.append(
                 MwanStatus(
                     interface_name=name,
-                    status=str(runtime.get("status") or ("online" if item.get("enabled") else "disabled")),
+                    status=str(
+                        runtime.get("status")
+                        or ("online" if item.get("enabled") else "disabled")
+                    ),
                     enabled=bool(item.get("enabled", False)),
                     uptime=int(runtime.get("uptime") or 0),
                 )

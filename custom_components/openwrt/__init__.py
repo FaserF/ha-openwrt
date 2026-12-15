@@ -41,12 +41,16 @@ from .const import (
     SERVICE_REBOOT,
 )
 from .coordinator import OpenWrtDataCoordinator, create_client
+from .frontend import async_setup_frontend
+from .ha_sentinel_discovery import async_register_with_ha_sentinel
 from .helpers.mqtt_broker import (
     async_ensure_broker_user,
     async_remove_broker_user,
     broker_user_display_name,
 )
+from .llm_api import async_setup_llm_api
 from .services import register_services
+from .ws_api import async_setup_ws_api
 
 _register_services = register_services
 
@@ -58,6 +62,7 @@ type OpenWrtConfigEntry = ConfigEntry
 
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
+    async_setup_ws_api(hass)
     """Set up integration."""
     # Older versions raised their own repair on a failed login, which stayed
     # after the login worked again. Home Assistant's reauthentication replaces it.
@@ -318,6 +323,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await asyncio.gather(*(_import_platform(platform) for platform in PLATFORMS))
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(await async_setup_frontend(hass))
+    if (unload_llm := await async_setup_llm_api(hass)) is not None:
+        entry.async_on_unload(unload_llm)
 
     if not hass.services.has_service(DOMAIN, SERVICE_REBOOT):
         register_services(hass)
@@ -350,6 +358,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         f"{DOMAIN}_initial_sync_{entry.entry_id}",
     )
 
+    entry.async_create_background_task(
+        hass,
+        async_register_with_ha_sentinel(hass, entry),
+        f"{entry.domain}_ha_sentinel_discovery",
+    )
     return True
 
 
