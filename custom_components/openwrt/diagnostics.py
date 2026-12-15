@@ -40,6 +40,8 @@ TO_REDACT = {
     "endpoint",
     "allowed_ips",
 }
+ISSUE_KEYS_TO_REDACT = {"host", "username", "entry_title"}
+
 
 
 def _known_hostnames(data: Any) -> re.Pattern[str] | None:

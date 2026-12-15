@@ -25,7 +25,11 @@ from homeassistant.helpers import (
 from homeassistant.helpers import (
     storage,
 )
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.helpers.update_coordinator import (
+    DataUpdateCoordinator,
+    UpdateFailed,
+    UpdateFailedUnreachable,
+)
 from homeassistant.util import dt as dt_util
 
 from ..api import AUTH_ERRORS
@@ -631,7 +635,7 @@ class OpenWrtDataCoordinator(
                 raise ConfigEntryAuthFailed(f"Authentication failed: {err}") from err
             except Exception as err:
                 self.client._connected = False
-                raise UpdateFailed(f"Cannot connect: {err}") from err
+                raise UpdateFailedUnreachable(f"Cannot connect: {err}") from err
 
         try:
             _LOGGER.debug("Fetching all data from OpenWrt device")
