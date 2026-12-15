@@ -96,6 +96,7 @@ _LOGGER = logging.getLogger(__name__)
 # A unique ID in the form dr.format_mac() returns
 _MAC_UNIQUE_ID = re.compile(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}")
 
+
 class AuthFlowMixin:
     """Credentials, SSH, reauthentication, and connection test steps."""
 
@@ -184,7 +185,9 @@ class AuthFlowMixin:
                 ): str,
             }
             if CONF_PORT in self._data:
-                schema_dict[vol.Optional(CONF_PORT, default=self._data[CONF_PORT])] = int
+                schema_dict[vol.Optional(CONF_PORT, default=self._data[CONF_PORT])] = (
+                    int
+                )
             else:
                 schema_dict[vol.Optional(CONF_PORT)] = int
             return vol.Schema(schema_dict)

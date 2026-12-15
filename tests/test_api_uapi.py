@@ -129,13 +129,30 @@ async def test_wireless_dhcp_firewall_sqm() -> None:
         if path == "/wireless/devices":
             return [{"id": "radio1", "disabled": False, "htmode": "HE80"}]
         if path == "/dhcp/leases":
-            return [{"hostname": "laptop", "mac": "aa:bb:cc:11:22:33", "ip": "192.168.1.50", "expires_at": 9999}]
+            return [
+                {
+                    "hostname": "laptop",
+                    "mac": "00:11:22:33:44:55",
+                    "ip": "192.0.2.50",
+                    "expires_at": 9999,
+                }
+            ]
         if path == "/dhcp/leases?family=v6":
             return []
         if path == "/firewall/rules" and method == "GET":
-            return [{"id": "r_1", "name": "Allow-SSH", "enabled": True, "target": "ACCEPT"}]
+            return [
+                {"id": "r_1", "name": "Allow-SSH", "enabled": True, "target": "ACCEPT"}
+            ]
         if path == "/sqm/queues" and method == "GET":
-            return [{"id": "eth1", "interface": "eth1", "enabled": True, "download": 100000, "upload": 50000}]
+            return [
+                {
+                    "id": "eth1",
+                    "interface": "eth1",
+                    "enabled": True,
+                    "download": 100000,
+                    "upload": 50000,
+                }
+            ]
         if method == "PATCH":
             return {"ok": True}
         return None
