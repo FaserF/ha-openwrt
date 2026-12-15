@@ -43,7 +43,6 @@ TO_REDACT = {
 ISSUE_KEYS_TO_REDACT = {"host", "username", "entry_title"}
 
 
-
 def _known_hostnames(data: Any) -> re.Pattern[str] | None:
     """Match the DHCP lease and client hostnames the integration knows of."""
     names = {
