@@ -43,10 +43,25 @@ async def test_get_raw_data_service(hass) -> None:
             NetworkInterface(name="wan", up=True, ipv4_address="203.0.113.10"),
         ],
         wireless_interfaces=[
-            WirelessInterface(name="wlan0", ssid="HomeNet", channel=36),
+            WirelessInterface(
+                name="wlan0",
+                ssid="HomeNet",
+                channel=36,
+                band="5 GHz",
+            ),
         ],
         all_connected_devices=[
-            ConnectedDevice(mac="00:11:22:33:44:01", is_wireless=True, connected=True),
+            ConnectedDevice(
+                mac="00:11:22:33:44:01",
+                is_wireless=True,
+                connected=True,
+                interface="wlan0",
+                rx_rate=24000,
+                tx_rate=325000,
+                signal=-58,
+                noise=-95,
+                connection_type="wireless",
+            ),
             ConnectedDevice(mac="00:11:22:33:44:02", is_wireless=False, connected=True),
         ],
         external_ip="203.0.113.10",
@@ -77,6 +92,22 @@ async def test_get_raw_data_service(hass) -> None:
     assert result["wireless_ssids"] == "HomeNet"
     assert result["connected_devices_count"] == 2
     assert result["wireless_clients_count"] == 1
+    assert result["wireless_client_macs"] == ["00:11:22:33:44:01"]
+
+    assert result["wireless_clients"] == [
+        {
+            "mac": "00:11:22:33:44:01",
+            "band": "5 GHz",
+            "ssid": "HomeNet",
+            "rx_rate": 24000,
+            "tx_rate": 325000,
+            "signal": -58,
+            "noise": -95,
+            "interface": "wlan0",
+            "connected_via": "",
+            "connection_type": "wireless",
+        }
+    ]
 
 
 @pytest.mark.asyncio

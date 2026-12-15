@@ -613,6 +613,37 @@ uci commit dhcp
             None,
         )
 
+        # Collect detailed information about connected wireless clients.
+        wireless_clients = []
+
+        for device in connected:
+            if not device.is_wireless or not device.mac:
+                continue
+
+            wifi = next(
+                (
+                    interface
+                    for interface in data.wireless_interfaces
+                    if interface.name == device.interface
+                ),
+                None,
+            )
+
+            wireless_clients.append(
+                {
+                    "mac": device.mac,
+                    "band": wifi.band if wifi else "",
+                    "ssid": wifi.ssid if wifi else "",
+                    "rx_rate": device.rx_rate,
+                    "tx_rate": device.tx_rate,
+                    "signal": device.signal,
+                    "noise": device.noise,
+                    "interface": device.interface,
+                    "connected_via": device.connected_via,
+                    "connection_type": device.connection_type,
+                }
+            )
+
         return {
             "device_name": dev.model or dev.hostname or "OpenWrt",
             "hostname": dev.hostname,
@@ -632,8 +663,14 @@ uci commit dhcp
             "latency_ms": data.latency.latency_ms if data.latency else None,
             "wireless_ssids": ", ".join(dict.fromkeys(ssids)),
             "wireless_channels": ", ".join(dict.fromkeys(channels)),
-            "connected_devices_count": len(connected),
+                    "connected_devices_count": len(connected),
             "wireless_clients_count": sum(1 for d in connected if d.is_wireless),
+            "wireless_client_macs": [
+                device.mac
+                for device in connected
+                if device.is_wireless and device.mac
+            ],
+            "wireless_clients": wireless_clients,
             "vpn_interfaces_count": len(data.vpn_interfaces),
             "adblock_enabled": bool(data.adblock.enabled) if data.adblock else False,
             "tailscale_running": (
