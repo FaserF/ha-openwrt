@@ -69,7 +69,9 @@ class UapiNetworkMixin:
                     mac_address=mac_by_dev.get(device, ""),
                     ipv4_address=ipv4,
                     ipv6_address=ipv6,
-                    protocol=str(runtime.get("effective_proto") or item.get("proto") or ""),
+                    protocol=str(
+                        runtime.get("effective_proto") or item.get("proto") or ""
+                    ),
                     device=device,
                     dns_servers=dns_servers,
                     uptime=int(runtime.get("uptime") or 0),
@@ -96,7 +98,11 @@ class UapiNetworkMixin:
                 continue
             iface_id = str(item.get("id") or "")
             dev_list = item.get("device") or []
-            radio_name = str(dev_list[0]) if isinstance(dev_list, list) and dev_list else str(dev_list or "")
+            radio_name = (
+                str(dev_list[0])
+                if isinstance(dev_list, list) and dev_list
+                else str(dev_list or "")
+            )
             radio = radio_map.get(radio_name, {})
             runtime = item.get("runtime") or {}
 
@@ -130,11 +136,15 @@ class UapiNetworkMixin:
                     clients_count=int(runtime.get("assoclist_count") or 0),
                     enabled=not iface_disabled and not radio_disabled,
                     interface_enabled=not iface_disabled,
-                    up=bool(runtime.get("ifname")) and not iface_disabled and not radio_disabled,
+                    up=bool(runtime.get("ifname"))
+                    and not iface_disabled
+                    and not radio_disabled,
                     radio=radio_name,
                     radio_enabled=not radio_disabled,
                     htmode=str(radio.get("htmode") or ""),
-                    txpower=int(runtime.get("txpower_actual") or radio.get("txpower") or 0),
+                    txpower=int(
+                        runtime.get("txpower_actual") or radio.get("txpower") or 0
+                    ),
                     band=band,
                 )
             )
@@ -220,7 +230,9 @@ class UapiNetworkMixin:
                 peers_by_iface.setdefault(iface_name, []).append(
                     WireGuardPeer(
                         public_key=str(p.get("public_key") or ""),
-                        endpoint=str(runtime.get("endpoint") or p.get("endpoint_host") or ""),
+                        endpoint=str(
+                            runtime.get("endpoint") or p.get("endpoint_host") or ""
+                        ),
                         allowed_ips=[str(x) for x in (p.get("allowed_ips") or [])],
                         latest_handshake=int(runtime.get("latest_handshake") or 0),
                         transfer_rx=int(runtime.get("transfer_rx") or 0),
