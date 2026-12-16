@@ -624,7 +624,11 @@ uci commit dhcp
                 (
                     interface
                     for interface in data.wireless_interfaces
-                    if interface.name == device.interface
+                    if device.interface in (
+                        interface.name,
+                        interface.section,
+                        interface.ifname,
+                    )
                 ),
                 None,
             )

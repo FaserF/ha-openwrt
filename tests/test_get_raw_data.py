@@ -44,7 +44,8 @@ async def test_get_raw_data_service(hass) -> None:
         ],
         wireless_interfaces=[
             WirelessInterface(
-                name="wlan0",
+                name="phy0-ap0",
+                section="default_radio0",
                 ssid="HomeNet",
                 channel=36,
                 band="5 GHz",
@@ -55,7 +56,7 @@ async def test_get_raw_data_service(hass) -> None:
                 mac="00:11:22:33:44:01",
                 is_wireless=True,
                 connected=True,
-                interface="wlan0",
+                interface="default_radio0",
                 rx_rate=24000,
                 tx_rate=325000,
                 signal=-58,
@@ -103,7 +104,7 @@ async def test_get_raw_data_service(hass) -> None:
             "tx_rate": 325000,
             "signal": -58,
             "noise": -95,
-            "interface": "wlan0",
+            "interface": "default_radio0",
             "connected_via": "",
             "connection_type": "wireless",
         }
