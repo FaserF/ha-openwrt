@@ -1,11 +1,16 @@
-name: Deploy Docs
+﻿name: Deploy Docs
 
 on:
   push:
     branches: [main, master]
     paths:
       - "docs/**"
-      - "mkdocs.yml"
+      - ".pages.yml"
+      - "README.md"
+      - "CHANGELOG.md"
+      - ".github/workflows/deploy_docs.yml"
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -13,6 +18,10 @@ permissions:
   pages: write
   id-token: write
 
+concurrency:
+  group: "pages-${{ github.ref }}"
+  cancel-in-progress: false
+
 jobs:
   deploy:
-    uses: FaserF/repo-template/.github/workflows/reusable-deploy-docs.yml@v1.4.4
+    uses: FaserF/repo-template/.github/workflows/reusable-pages.yml@main
