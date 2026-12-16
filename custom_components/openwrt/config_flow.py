@@ -17,7 +17,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import selector, translation
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from ..config_flow_base import BaseConfigFlow
+from .config_flow_base import BaseConfigFlow
 from .const import (
     CONF_ASU_URL,
     CONF_CONSIDER_HOME,
