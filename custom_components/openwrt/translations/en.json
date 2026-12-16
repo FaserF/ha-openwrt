@@ -244,6 +244,13 @@
           "do_deploy_mqtt_presence": "Retry",
           "mqtt_presence": "Back to MQTT presence settings"
         }
+      },
+      "privacy": {
+        "title": "Data Processing & Privacy",
+        "description": "**{integration_name}** — Transparency Summary:\n\n- **Data processed:** {data_scope}\n- **Destination:** {destination}\n- **Update frequency:** {frequency}\n- **Local storage:** {storage}",
+        "data": {
+          "privacy_accepted": "I understand and accept this data processing"
+        }
       }
     },
     "error": {
@@ -256,7 +263,8 @@
       "provision_failed": "Failed to automatically create the dedicated user. Ensure you are connected as root and have enough free space on the router for 'rpcd' ACL files.",
       "no_devices_found": "No OpenWrt routers were automatically discovered on your network. You can try to enter the details manually.",
       "unknown": "An unexpected error occurred.",
-      "mqtt_permission_missing": "The configured OpenWrt user lacks the necessary permissions to deploy the MQTT presence detection scripts (requires file.exec/sys.exec rights)."
+      "mqtt_permission_missing": "The configured OpenWrt user lacks the necessary permissions to deploy the MQTT presence detection scripts (requires file.exec/sys.exec rights).",
+      "privacy_required": "Please confirm the data processing notice to continue."
     },
     "abort": {
       "already_configured": "This router is already configured.",
@@ -276,7 +284,8 @@
       "do_provision": "Creating the homeassistant user on the router. This can take up to a minute.",
       "wait_new_user": "Waiting for the router to accept the new login. The router restarts some services first, so this can take a few minutes.",
       "run_repair": "Repairing the router over SSH. Installing a package can take a few minutes.",
-      "do_deploy_mqtt_presence": "Deploying the presence detection scripts to your router. This may take a moment."
+      "do_deploy_mqtt_presence": "Deploying the presence detection scripts to your router. This may take a moment.",
+      "connecting": "Connecting and validating configuration..."
     }
   },
   "options": {

@@ -146,8 +146,8 @@ This integration is fully compatible with the official **Home Assistant Marketpl
 
 ### Manual Installation
 
-1. Download the latest release from the [Releases page](https://github.com/FaserF/ha-openwrt/releases).
-2. Extract the `custom_components/openwrt` folder into your Home Assistant's `custom_components` directory.
+1. Download the latest release (`Source code (zip)` or `openwrt.zip`) from the [Releases page](https://github.com/FaserF/ha-openwrt/releases).
+2. If using `openwrt.zip`, extract its contents into a newly created `custom_components/openwrt` folder in your Home Assistant configuration directory (or copy `custom_components/openwrt` from `Source code (zip)`).
 3. Restart Home Assistant.
 <!-- ha-marketplace:exclude-end -->
 
