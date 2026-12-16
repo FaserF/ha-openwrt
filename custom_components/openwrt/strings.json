@@ -29,7 +29,7 @@
           "connection_type": "Connection Type"
         },
         "data_description": {
-          "connection_type": "ubus is the fastest and needs uhttpd-mod-ubus. LuCI RPC needs luci-mod-rpc. SSH needs no web server but is slower and loads the router more. uapi signs in with an API token instead of a password, but has no client lists, reboot or backups."
+          "connection_type": "ubus is the fastest and needs uhttpd-mod-ubus. LuCI RPC needs luci-mod-rpc. SSH needs no web server but is slower and loads the router more. uapi signs in with an API token instead of a password, but tracks clients by DHCP lease only and has no reboot or backups."
         }
       },
       "credentials": {
