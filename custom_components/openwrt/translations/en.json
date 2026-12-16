@@ -269,6 +269,13 @@
           "do_deploy_mqtt_presence": "Try again",
           "mqtt_presence": "Back to the MQTT presence settings"
         }
+      },
+      "privacy": {
+        "title": "Data Processing & Privacy",
+        "description": "**{integration_name}** — Transparency Summary:\n\n- **Data processed:** {data_scope}\n- **Destination:** {destination}\n- **Update frequency:** {frequency}\n- **Local storage:** {storage}",
+        "data": {
+          "privacy_accepted": "I understand and accept this data processing"
+        }
       }
     },
     "error": {
@@ -282,7 +289,8 @@
       "unknown": "An unexpected error occurred.",
       "mqtt_permission_missing": "The configured OpenWrt user lacks the necessary permissions to deploy the MQTT presence detection scripts (requires file.exec/sys.exec rights).",
       "empty_broker": "Enter the address of the MQTT broker.",
-      "invalid_port": "Enter a port from 1 to 65535."
+      "invalid_port": "Enter a port from 1 to 65535.",
+      "privacy_required": "Please confirm the data processing notice to continue."
     },
     "abort": {
       "already_configured": "This router is already configured.",

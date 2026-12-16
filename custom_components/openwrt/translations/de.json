@@ -269,6 +269,13 @@
           "do_deploy_mqtt_presence": "Erneut versuchen",
           "mqtt_presence": "Zurück zu den Einstellungen der MQTT-Präsenzerkennung"
         }
+      },
+      "privacy": {
+        "title": "Datenverarbeitung & Datenschutz",
+        "description": "**{integration_name}** — Transparenz-Übersicht:\n\n- **Verarbeitete Daten:** {data_scope}\n- **Ziel:** {destination}\n- **Aktualisierung:** {frequency}\n- **Lokale Speicherung:** {storage}",
+        "data": {
+          "privacy_accepted": "Ich habe die Datenverarbeitung verstanden und akzeptiere sie"
+        }
       }
     },
     "error": {
@@ -282,7 +289,8 @@
       "unknown": "Ein unerwarteter Fehler ist aufgetreten.",
       "mqtt_permission_missing": "Dem konfigurierten OpenWrt-Benutzer fehlen die erforderlichen Berechtigungen zum Bereitstellen der MQTT-Präsenzerkennungsskripte (erfordert file.exec/sys.exec-Rechte).",
       "empty_broker": "Gib die Adresse des MQTT-Brokers ein.",
-      "invalid_port": "Gib einen Port von 1 bis 65535 ein."
+      "invalid_port": "Gib einen Port von 1 bis 65535 ein.",
+      "privacy_required": "Bitte bestätige den Datenschutzhinweis, um fortzufahren."
     },
     "abort": {
       "already_configured": "Dieser Router ist bereits konfiguriert.",
