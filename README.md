@@ -25,14 +25,6 @@
 
 A secure, production-ready Home Assistant integration for OpenWrt devices. Monitor system resources, track connected devices, manage WiFi radios, execute commands, and natively update firmware directly from Home Assistant.
 
-## 🧭 Quick Links
-
-| | | | |
-| :--- | :--- | :--- | :--- |
-| [📖 Documentation Site](https://faserf.github.io/ha-openwrt/) | [✨ Features](#-features) | [📦 Installation](#-installation) | [⚙️ Configuration](#️-configuration) |
-| [🛡️ Security](SECURITY.md) | [🛠️ Options](#️-options-flow) | [🧱 Services](#-services) | [📖 Automations](#-automation-examples) |
-| [❓ FAQ](#-troubleshooting--faq) | [🧑‍💻 Development](#-development) | [💖 Credits](#-credits--acknowledgements) | [📄 License](#-license) |
-
 ### Why use this integration?
 
 While you can monitor routers via SNMP or ping trackers, this integration uses native OpenWrt APIs (Ubus/RPC) to provide deep, reliable integration without the overhead of polling generic network protocols. This means instant device tracking via modern ARP/NDP tables, full control over firewall rules and radios, and even the ability to compile firmware directly from your dashboard.
@@ -115,51 +107,12 @@ Supports **OpenWrt 25.12** and newer (older versions are supported via `opkg` fa
   - **Full Localization**: English and German translations included.
   - **HA Repairs**: Integrated check for missing packages and permission issues. A failed login starts Home Assistant's re-authentication.
 
-## ❤️ Support This Project
-
-> I maintain this integration in my **free time alongside my regular job** — bug hunting, new features, testing on real devices. Test hardware costs money, and every donation helps me stay independent and dedicate more time to open-source work.
->
-> **This project is and will always remain 100% free.** There are no "Premium Upgrades", paid features, or subscriptions. Every feature is available to everyone.
->
-> Donations are completely voluntary — but the more support I receive, the less I depend on other income sources and the more time I can realistically invest into these projects. ??
-
-<div align="center">
-
-
-</div>
-
----
-
 ## 🔌 Recommended Hardware & Ecosystem Links
 
 | Device / Service | Integration Use Case | Link |
 | :--- | :--- | :--- |
 | **OpenWrt-compatible Wi-Fi 6/7 Routers & Gateways** | Native Ubus/RPC, WireGuard, SQM & presence detection in Home Assistant | [Official Device Page →](https://openwrt.org/toh/start) |
 | **Home Assistant Green / Yellow Hub** | Dedicated, power-efficient 24/7 smart home appliance | [Official Device Page →](https://fabiseitz.de/go/ha-hardware) |
-
-<!-- ha-marketplace:exclude-start -->
-## 📦 Installation
-
-### Home Assistant Marketplace (fka HACS) (Recommended)
-
-This integration is fully compatible with the official **Home Assistant Marketplace (fka HACS)** (and classic Home Assistant Marketplace (fka HACS) setups).
-
-
-> [!NOTE]
-> This integration is available as a custom repository. The pull request for default inclusion is [pending / approved](https://github.com/hacs/default/pull/6270).
-
-1. Navigate to **Marketplace** (or **Home Assistant Marketplace (fka HACS)** in older versions) in your Home Assistant sidebar.
-2. Open the overflow menu (three dots) in the top-right corner and select **Custom repositories**.
-3. Enter `FaserF/ha-openwrt` with the type / category **Integration** and click **Add**.
-4. Find and select **OpenWrt** in the list.
-5. Click **Download** / **Install** and restart Home Assistant when prompted.
-
-### Manual Installation
-
-1. Download the latest release from the [Releases page](https://github.com/FaserF/ha-openwrt/releases).
-2. Extract the `custom_components/openwrt` folder into your Home Assistant's `custom_components` directory.
-3. Restart Home Assistant.
-<!-- ha-marketplace:exclude-end -->
 
 ## ⚙️ Configuration
 
@@ -1069,10 +1022,6 @@ make check
 - **[kvj/hass_openwrt](https://github.com/kvj/hass_openwrt)**: The original repository which served as the inspiration and reference for OpenWrt integration concepts.
 - **[Home Assistant `fritz` Integration](https://github.com/home-assistant/core/tree/dev/homeassistant/components/fritz)**: The official Fritz!Box integration, which served as the gold standard for feature parity, particularly regarding the robust `device_tracker` scanner implementation and multi-platform architecture.
 - **[stevenrudolphcom/telekom-devices](https://github.com/stevenrudolphcom/telekom-devices)** ([@stevenrudolphcom](https://github.com/stevenrudolphcom)): Inspiration and initial implementation of the optional Lovelace Router Flyout Card (`www/router-flyout-card.js`) and `Refresh Router Details` button pattern.
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 <!-- readme:custom-end -->
 
 <!-- readme:install-start -->
