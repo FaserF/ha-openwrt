@@ -24,7 +24,11 @@ from custom_components.openwrt.const import (
 INTEGRATION_DIR = (
     Path(__file__).resolve().parent.parent / "custom_components" / "openwrt"
 )
-FLOW_FILES = [INTEGRATION_DIR / "config_flow.py", *INTEGRATION_DIR.glob("flows/*.py")]
+FLOW_FILES = [
+    INTEGRATION_DIR / "config_flow.py",
+    INTEGRATION_DIR / "config_flow_base.py",
+    *INTEGRATION_DIR.glob("flows/*.py"),
+]
 TRANSLATION_FILES = [
     INTEGRATION_DIR / "strings.json",
     *(INTEGRATION_DIR / "translations").glob("*.json"),
