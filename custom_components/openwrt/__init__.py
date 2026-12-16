@@ -309,6 +309,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         DATA_CLIENT: client,
     }
 
+    await coordinator._async_setup()
+
     # Pre-import platforms in the background to avoid blocking the event loop
     # during async_forward_entry_setups which calls sync import_module
     async def _import_platform(platform: str) -> None:
