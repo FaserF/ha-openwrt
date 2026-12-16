@@ -242,21 +242,32 @@ def _resolve_tracked_device_label(
     if hass is not None:
         with contextlib.suppress(Exception):
             dev_reg = dr.async_get(hass)
-            if hasattr(dev_reg, "async_get_device"):
+            ha_dev = None
+            if hasattr(dev_reg, "async_get_device_by_connection"):
+                ha_dev = dev_reg.async_get_device_by_connection(
+                    (dr.CONNECTION_NETWORK_MAC, mac), None
+                )
+            elif hasattr(dev_reg, "async_get_devices"):
+                devs = dev_reg.async_get_devices(
+                    connections={(dr.CONNECTION_NETWORK_MAC, mac)}
+                )
+                if devs:
+                    ha_dev = devs[0]
+            elif hasattr(dev_reg, "async_get_device"):
                 ha_dev = dev_reg.async_get_device(
                     connections={(dr.CONNECTION_NETWORK_MAC, mac)}
                 )
-                if ha_dev:
-                    cand = getattr(ha_dev, "name_by_user", None) or getattr(
-                        ha_dev, "name", None
-                    )
-                    if (
-                        isinstance(cand, str)
-                        and type(cand).__name__ != "MagicMock"
-                        and cand.strip()
-                        and cand.lower() != mac.lower()
-                    ):
-                        ha_name = cand.strip()
+            if ha_dev:
+                cand = getattr(ha_dev, "name_by_user", None) or getattr(
+                    ha_dev, "name", None
+                )
+                if (
+                    isinstance(cand, str)
+                    and type(cand).__name__ != "MagicMock"
+                    and cand.strip()
+                    and cand.lower() != mac.lower()
+                ):
+                    ha_name = cand.strip()
 
     vendor_name = ""
     if not (local or shared or ha_name):
