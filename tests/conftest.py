@@ -269,6 +269,11 @@ sys.modules["homeassistant.config_entries"].OptionsFlowWithReload = MockOptionsF
 sys.modules["homeassistant.config_entries"].ConfigEntry = MagicMock()
 sys.modules["homeassistant.config_entries"].SOURCE_RECONFIGURE = "reconfigure"
 sys.modules["homeassistant.config_entries"].SOURCE_REAUTH = "reauth"
+# "from homeassistant import config_entries" reads the attribute on the parent
+# package, so it has to point at the same stub as sys.modules.
+sys.modules["homeassistant"].config_entries = sys.modules[
+    "homeassistant.config_entries"
+]
 
 const_mock = sys.modules["homeassistant.const"]
 const_mock.CONF_HOST = "host"
@@ -372,6 +377,14 @@ def no_ssh_socket() -> Generator[MagicMock]:
     """Tests mock paramiko, so the SSH client gets no real TCP connection."""
     with patch("socket.create_connection") as create_connection:
         yield create_connection
+
+
+@pytest.fixture(autouse=True)
+def no_privacy_step(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Create new entries at once; tests/test_privacy_step.py covers the notice."""
+    from custom_components.openwrt.config_flow_base import BaseConfigFlow
+
+    monkeypatch.setattr(BaseConfigFlow, "PRIVACY_STEP_ENABLED", False)
 
 
 @pytest.fixture
