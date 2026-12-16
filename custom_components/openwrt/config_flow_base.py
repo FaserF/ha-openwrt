@@ -17,7 +17,7 @@ import os
 import re
 from collections.abc import Callable, Coroutine
 from pathlib import Path
-from typing import Any, TypeAlias
+from typing import Any
 from urllib.parse import urlparse
 
 try:
@@ -36,7 +36,7 @@ _LOGGER = logging.getLogger(__name__)
 
 # The step a finished task goes on to, called without arguments once the flow
 # is back in charge. Bind arguments with functools.partial or a lambda.
-NextStep: TypeAlias = Callable[[], Any]
+type NextStep = Callable[[], Any]
 
 
 async def _finish(task: asyncio.Task[NextStep]) -> NextStep:
@@ -169,7 +169,7 @@ def is_hassio_environment(hass: Any) -> bool:
         hassio_mod = importlib.import_module("homeassistant.components." + "hassio")
         is_hassio_fn = getattr(hassio_mod, "is_hassio", None)
         return bool(is_hassio_fn(hass)) if callable(is_hassio_fn) else False
-    except ImportError, AttributeError:
+    except (ImportError, AttributeError):
         return False
 
 
@@ -222,7 +222,7 @@ async def async_ensure_application_credentials(
             client_cred_cls(client_id, client_secret, name=name or domain),
         )
         return True
-    except ImportError, AttributeError, ValueError:
+    except (ImportError, AttributeError, ValueError):
         return False
 
 
@@ -257,7 +257,7 @@ def _read_manifest(package_dir: Path | None) -> dict[str, Any]:
     try:
         data = json.loads(manifest_path.read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else {}
-    except OSError, ValueError:
+    except (OSError, ValueError):
         return {}
 
 
