@@ -56,7 +56,7 @@ async def async_setup_entry(
         # TX Power is configured on the physical radio, not on an SSID interface.
         if perms.write_wireless:
             for wifi in coordinator.data.wireless_interfaces:
-                if wifi.radio and wifi.txpower > 0:
+                if wifi.radio:
                     key = f"txpower_{wifi.radio}"
                     if key not in tracked_keys:
                         tracked_keys.add(key)
@@ -99,24 +99,24 @@ async def async_setup_entry(
         if new_entities:
             async_add_entities(new_entities)
 
-        # Remove legacy or invalid TX-power sliders. A zero reading means OpenWrt did
-        # not provide a usable value; keeping the old registry entry would display a
-        # fabricated 0 dBm control after upgrades.
-        valid_txpower_ids = {
-            f"{entry.entry_id}_txpower_{wifi.radio}"
-            for wifi in coordinator.data.wireless_interfaces
-            if wifi.radio and wifi.txpower > 0
+        # Remove TX-power entities for radios that are no longer present in the data.
+        # A zero reading means OpenWrt did not provide a usable value; the entity
+        # should remain in the registry and become unavailable instead of being removed.
+        current_radios = {
+            wifi.radio for wifi in coordinator.data.wireless_interfaces if wifi.radio
         }
         entity_registry = er.async_get(hass)
         for entity in er.async_entries_for_config_entry(
             entity_registry, entry.entry_id
         ):
-            if (
-                entity.domain == "number"
-                and "_txpower_" in entity.unique_id
-                and entity.unique_id not in valid_txpower_ids
-            ):
-                entity_registry.async_remove(entity.entity_id)
+            if entity.domain == "number" and "_txpower_" in entity.unique_id:
+                radio = entity.unique_id.split("_txpower_")[-1]
+                if radio not in current_radios:
+                    entity_registry.async_remove(entity.entity_id)
+                    tracked_keys.discard(f"txpower_{radio}")
+
+        # Keep tracked_keys in sync with the radios currently present in the data.
+        tracked_keys.intersection_update({f"txpower_{radio}" for radio in current_radios})
 
     # Register listener and run initial discovery
     entry.async_on_unload(coordinator.async_add_listener(_async_add_new_entities))
