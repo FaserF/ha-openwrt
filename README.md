@@ -1,29 +1,24 @@
-<!-- readme:header-start -->
-# ha-openwrt
+# OpenWrt (for Homeassistant)
 
 <!-- ha-marketplace:exclude-start -->
-[![CI](https://github.com/FaserF/ha-openwrt/actions/workflows/ci.yml/badge.svg)](https://github.com/FaserF/ha-openwrt/actions/workflows/ci.yml)
+[![GitHub Release](https://img.shields.io/github/release/FaserF/ha-openwrt.svg?style=flat-square)](https://github.com/FaserF/ha-openwrt/releases)
 [![Downloads (Current release)](https://img.shields.io/github/downloads/FaserF/ha-openwrt/latest/openwrt.zip?label=Downloads%20(Current%20release)&style=flat-square)](https://github.com/FaserF/ha-openwrt/releases)
-[![GitHub Release](https://img.shields.io/github/v/release/FaserF/ha-openwrt?style=flat-square)](https://github.com/FaserF/ha-openwrt/releases)
 [![License](https://img.shields.io/github/license/FaserF/ha-openwrt.svg?style=flat-square)](LICENSE)
 [![Home Assistant Marketplace (fka HACS)](https://img.shields.io/badge/HA-Marketplace-blue.svg?style=flat-square)](https://my.home-assistant.io/redirect/marketplace_repository/?repository=FaserF/ha-openwrt&category=integration)
-[![Add to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=openwrt)
 [![Documentation](https://img.shields.io/badge/docs-Material--MkDocs-blue.svg?style=flat-square)](https://faserf.github.io/ha-openwrt/)
+[![Add to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=openwrt)
+[![CI](https://github.com/FaserF/ha-openwrt/actions/workflows/ci.yml/badge.svg)](https://github.com/FaserF/ha-openwrt/actions/workflows/ci.yml)
 <!-- ha-marketplace:exclude-end -->
+
+A secure, production-ready Home Assistant integration for OpenWrt devices. Monitor system resources, track connected devices, manage WiFi radios, execute commands, and natively update firmware directly from Home Assistant.
 
 ## 🧭 Quick Links
 
 | | | | |
 | :--- | :--- | :--- | :--- |
-| [📖 Docs](https://faserf.github.io/ha-openwrt/) | [✨ Features](#-features) | [📦 Installation](#-installation) | [🐛 Issues](https://github.com/FaserF/ha-openwrt/issues) |
-| [🛡️ Security](SECURITY.md) | [🤝 Contributing](#-contributing) | [❤️ Support](#-support-this-project) | [📄 License](#-license) |
-<!-- readme:header-end -->
-
-<!-- readme:custom-start -->
-<!-- ha-marketplace:exclude-start -->
-<!-- ha-marketplace:exclude-end -->
-
-A secure, production-ready Home Assistant integration for OpenWrt devices. Monitor system resources, track connected devices, manage WiFi radios, execute commands, and natively update firmware directly from Home Assistant.
+| [📖 Documentation Site](https://faserf.github.io/ha-openwrt/) | [✨ Features](#-features) | [📦 Installation](#-installation) | [⚙️ Configuration](#️-configuration) |
+| [🛡️ Security](SECURITY.md) | [🛠️ Options](#️-options-flow) | [🧱 Services](#-services) | [📖 Automations](#-automation-examples) |
+| [❓ FAQ](#-troubleshooting--faq) | [🧑‍💻 Development](#-development) | [💖 Credits](#-credits--acknowledgements) | [📄 License](#-license) |
 
 ### Why use this integration?
 
@@ -107,12 +102,54 @@ Supports **OpenWrt 25.12** and newer (older versions are supported via `opkg` fa
   - **Full Localization**: English and German translations included.
   - **HA Repairs**: Integrated check for missing packages and permission issues. A failed login starts Home Assistant's re-authentication.
 
+## ❤️ Support This Project
+
+> I maintain this integration in my **free time alongside my regular job** — bug hunting, new features, testing on real devices. Test hardware costs money, and every donation helps me stay independent and dedicate more time to open-source work.
+>
+> **This project is and will always remain 100% free.** There are no "Premium Upgrades", paid features, or subscriptions. Every feature is available to everyone.
+>
+> Donations are completely voluntary — but the more support I receive, the less I depend on other income sources and the more time I can realistically invest into these projects. ??
+
+<div align="center">
+
+[![GitHub Sponsors](https://img.shields.io/badge/Sponsor%20on-GitHub-%23EA4AAA?style=for-the-badge&logo=github-sponsors&logoColor=white)](https://github.com/sponsors/FaserF)&nbsp;&nbsp;
+[![PayPal](https://img.shields.io/badge/Donate%20via-PayPal-%2300457C?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/FaserF)
+
+</div>
+
+---
+
 ## 🔌 Recommended Hardware & Ecosystem Links
 
 | Device / Service | Integration Use Case | Link |
 | :--- | :--- | :--- |
 | **OpenWrt-compatible Wi-Fi 6/7 Routers & Gateways** | Native Ubus/RPC, WireGuard, SQM & presence detection in Home Assistant | [Official Device Page →](https://openwrt.org/toh/start) |
 | **Home Assistant Green / Yellow Hub** | Dedicated, power-efficient 24/7 smart home appliance | [Official Device Page →](https://fabiseitz.de/go/ha-hardware) |
+
+<!-- ha-marketplace:exclude-start -->
+## 📦 Installation
+
+### Home Assistant Marketplace (fka HACS) (Recommended)
+
+This integration is fully compatible with the official **Home Assistant Marketplace (fka HACS)** (and classic Home Assistant Marketplace (fka HACS) setups).
+
+[![Open your Home Assistant instance and open the repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?repository=FaserF/ha-openwrt&category=integration)
+
+> [!NOTE]
+> This integration is available as a custom repository. The pull request for default inclusion is [pending / approved](https://github.com/hacs/default/pull/6270).
+
+1. Navigate to **Marketplace** (or **Home Assistant Marketplace (fka HACS)** in older versions) in your Home Assistant sidebar.
+2. Open the overflow menu (three dots) in the top-right corner and select **Custom repositories**.
+3. Enter `FaserF/ha-openwrt` with the type / category **Integration** and click **Add**.
+4. Find and select **OpenWrt** in the list.
+5. Click **Download** / **Install** and restart Home Assistant when prompted.
+
+### Manual Installation
+
+1. Download the latest release from the [Releases page](https://github.com/FaserF/ha-openwrt/releases).
+2. Extract the `custom_components/openwrt` folder into your Home Assistant's `custom_components` directory.
+3. Restart Home Assistant.
+<!-- ha-marketplace:exclude-end -->
 
 ## ⚙️ Configuration
 
@@ -1022,49 +1059,7 @@ make check
 - **[kvj/hass_openwrt](https://github.com/kvj/hass_openwrt)**: The original repository which served as the inspiration and reference for OpenWrt integration concepts.
 - **[Home Assistant `fritz` Integration](https://github.com/home-assistant/core/tree/dev/homeassistant/components/fritz)**: The official Fritz!Box integration, which served as the gold standard for feature parity, particularly regarding the robust `device_tracker` scanner implementation and multi-platform architecture.
 - **[stevenrudolphcom/telekom-devices](https://github.com/stevenrudolphcom/telekom-devices)** ([@stevenrudolphcom](https://github.com/stevenrudolphcom)): Inspiration and initial implementation of the optional Lovelace Router Flyout Card (`www/router-flyout-card.js`) and `Refresh Router Details` button pattern.
-<!-- readme:custom-end -->
-
-<!-- readme:install-start -->
-<!-- ha-marketplace:exclude-start -->
-## 📦 Installation
-
-### Home Assistant Marketplace (fka HACS) (Recommended)
-
-1. Open **Home Assistant Marketplace** (or **HACS**) in Home Assistant.
-2. Search for **ha-openwrt** (or add `https://github.com/FaserF/ha-openwrt` as a custom repository).
-3. Download the integration and restart Home Assistant.
-4. Add the integration via **Settings → Devices & Services → Add Integration** (`openwrt`).
-
-<!-- ha-marketplace:exclude-end -->
-<!-- readme:install-end -->
-
-<!-- readme:support-start -->
-## ❤️ Support This Project
-
-> I maintain this project in my **free time** — bug hunting, new features, and testing on real hardware. Every donation helps keep open-source projects independent and 100% free.
-
-<div align="center">
-
-[![GitHub Sponsors](https://img.shields.io/badge/Sponsor%20on-GitHub-%23EA4AAA?style=for-the-badge&logo=github-sponsors&logoColor=white)](https://github.com/sponsors/FaserF)&nbsp;&nbsp;
-[![PayPal](https://img.shields.io/badge/Donate%20via-PayPal-%2300457C?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/FaserF)
-
-</div>
-<!-- readme:support-end -->
-
-<!-- readme:footer-start -->
-## 🤖 Autonomous Agent Commands
-
-Interact with `faserf-hermes-agent[bot]` in issues and pull requests:
-
-- `@faserf-hermes-agent review` — Request an on-demand automated code review.
-- `@faserf-hermes-agent resolve` — Request autonomous investigation and bugfix PR generation.
-- `@faserf-hermes-agent help` — Display supported commands and capabilities.
-
-## 🤝 Contributing
-
-Contributions, issues, and feature requests are welcome via the [issues page](https://github.com/FaserF/ha-openwrt/issues).
 
 ## 📄 License
 
-Distributed under the [MIT License](LICENSE).
-<!-- readme:footer-end -->
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.

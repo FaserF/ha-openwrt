@@ -42,7 +42,6 @@ from .const import (
 )
 from .coordinator import OpenWrtDataCoordinator, create_client
 from .frontend import async_setup_frontend
-from .ha_sentinel_discovery import async_register_with_ha_sentinel
 from .helpers.mqtt_broker import (
     async_ensure_broker_user,
     async_remove_broker_user,
@@ -358,11 +357,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         f"{DOMAIN}_initial_sync_{entry.entry_id}",
     )
 
-    entry.async_create_background_task(
-        hass,
-        async_register_with_ha_sentinel(hass, entry),
-        f"{entry.domain}_ha_sentinel_discovery",
-    )
     return True
 
 
