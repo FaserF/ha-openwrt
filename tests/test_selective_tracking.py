@@ -1158,10 +1158,10 @@ async def test_config_flow_resolves_vendor_and_ha_names() -> None:
     mock_ha_dev = MagicMock()
     mock_ha_dev.name_by_user = "My Living Room TV"
     mock_ha_dev.name = "Living Room TV"
-    mock_dev_reg.async_get_device.side_effect = lambda connections: (
-        mock_ha_dev
-        if any(mac == "aa:bb:cc:11:22:33" for _, mac in connections)
-        else None
+    mock_dev_reg.async_get_device_by_connection.side_effect = (
+        lambda connection, _=None: (
+            mock_ha_dev if connection[1] == "aa:bb:cc:11:22:33" else None
+        )
     )
 
     mock_client = AsyncMock()

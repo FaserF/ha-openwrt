@@ -366,12 +366,16 @@ def _extract_storage(package_dir: Path | None) -> str:
         if diag_path.is_file():
             try:
                 has_redaction = bool(
-                    _REDACT_RE.search(diag_path.read_text(encoding="utf-8", errors="ignore"))
+                    _REDACT_RE.search(
+                        diag_path.read_text(encoding="utf-8", errors="ignore")
+                    )
                 )
             except OSError:
                 has_redaction = False
     if has_redaction:
-        return "Home Assistant config entry only; sensitive fields redacted in diagnostics"
+        return (
+            "Home Assistant config entry only; sensitive fields redacted in diagnostics"
+        )
     return "Home Assistant config entry only (no third-party telemetry)"
 
 
@@ -483,7 +487,9 @@ class BaseConfigFlow(config_entries.ConfigFlow):
             data_scope=pending.get("data_scope"),
         )
         schema = (
-            vol.Schema({vol.Required(CONF_PRIVACY_ACCEPTED, default=False): BooleanSelector()})
+            vol.Schema(
+                {vol.Required(CONF_PRIVACY_ACCEPTED, default=False): BooleanSelector()}
+            )
             if self.PRIVACY_REQUIRE_ACKNOWLEDGE
             else vol.Schema({})
         )
