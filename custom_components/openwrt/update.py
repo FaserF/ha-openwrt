@@ -153,7 +153,7 @@ class OpenWrtUpdateEntity(
         return features
 
     @property
-    def has_update(self) -> bool:
+    def _update_available_hint(self) -> bool:
         """Return True if the coordinator determined a firmware upgrade is available."""
         return bool(self.coordinator.data and self.coordinator.data.firmware_upgradable)
 
@@ -576,7 +576,7 @@ class OpenWrtPackageUpdateEntity(
         return UpdateEntityFeature.INSTALL
 
     @property
-    def has_update(self) -> bool:
+    def _update_available_hint(self) -> bool:
         """Return True if the coordinator determined a firmware upgrade is available."""
         return bool(self.coordinator.data and self.coordinator.data.firmware_upgradable)
 

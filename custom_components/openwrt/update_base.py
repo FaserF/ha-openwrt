@@ -204,13 +204,14 @@ async def async_fetch_github_release(
             headers=headers,
             timeout=aiohttp.ClientTimeout(total=timeout_seconds),
         ) as resp:
+            headers_map = getattr(resp, "headers", None) or {}
             if resp.status == 304:
                 cache.fetched_at = now
                 return cache
             if resp.status in (403, 429):
-                reset_hdr = resp.headers.get("X-RateLimit-Reset")
+                reset_hdr = headers_map.get("X-RateLimit-Reset")
                 wait_sec = 3600.0
-                if reset_hdr and reset_hdr.isdigit():
+                if reset_hdr and str(reset_hdr).isdigit():
                     wait_sec = max(60.0, float(int(reset_hdr) - int(time.time())))
                 cache.rate_limited_until = now + min(wait_sec, 7200.0)
                 _LOGGER.debug(
@@ -226,7 +227,7 @@ async def async_fetch_github_release(
 
             data: dict[str, Any] = await resp.json()
             cache.fetched_at = now
-            cache.etag = resp.headers.get("ETag") or cache.etag
+            cache.etag = headers_map.get("ETag") or cache.etag
             if tag := data.get("tag_name"):
                 cache.latest_version = str(tag).strip()
             if html_url := data.get("html_url"):
@@ -250,7 +251,9 @@ class FaserFUpdateEntityMixin:
 
     def version_is_newer(self, latest_version: str, installed_version: str) -> bool:
         """Return True if latest_version is newer than installed_version."""
-        hint = getattr(self, "has_update", None)
+        # Do NOT read self.has_update here: HA's UpdateEntity.has_update property
+        # calls self.version_is_newer(), which would cause infinite recursion.
+        hint = getattr(self, "_update_available_hint", None)
         return version_is_newer(
             latest_version,
             installed_version,
