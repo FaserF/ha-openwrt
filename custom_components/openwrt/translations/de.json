@@ -284,7 +284,8 @@
       "do_provision": "Der Benutzer homeassistant wird auf dem Router angelegt. Das kann bis zu einer Minute dauern.",
       "wait_new_user": "Warte, bis der Router die neue Anmeldung annimmt. Der Router startet zuerst einige Dienste neu, das kann einige Minuten dauern.",
       "run_repair": "Der Router wird per SSH repariert. Die Installation eines Pakets kann einige Minuten dauern.",
-      "do_deploy_mqtt_presence": "Die Skripte zur Präsenzerkennung werden auf den Router übertragen. Das kann einen Moment dauern."
+      "do_deploy_mqtt_presence": "Die Skripte zur Präsenzerkennung werden auf den Router übertragen. Das kann einen Moment dauern.",
+      "connecting": "Verbindung wird hergestellt und Konfiguration wird geprüft..."
     }
   },
   "options": {

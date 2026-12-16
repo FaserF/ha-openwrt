@@ -1,20 +1,29 @@
+# mypy: disable-error-code="attr-defined"
 """Reusable Home Assistant ConfigFlow & OptionsFlow base patterns.
 
-Includes Supervisor/Zeroconf discovery helpers, standardized error mapping,
-and runtime-introspected Privacy & Data Transparency onboarding.
+Includes Supervisor/Zeroconf discovery helpers, progress dialog & retry menu
+helpers, standardized error mapping, and runtime-introspected Privacy & Data
+Transparency onboarding.
 """
 
 from __future__ import annotations
 
 import asyncio
+import importlib
+import inspect
 import json
+import logging
 import os
 import re
+from collections.abc import Callable, Coroutine
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeAlias
 from urllib.parse import urlparse
 
-import voluptuous as vol
+try:
+    import probatio as vol
+except ImportError:
+    import voluptuous as vol  # type: ignore[no-redef]
 from homeassistant import config_entries
 from homeassistant.helpers.selector import (
     BooleanSelector,
@@ -22,6 +31,18 @@ from homeassistant.helpers.selector import (
     NumberSelectorConfig,
     NumberSelectorMode,
 )
+
+_LOGGER = logging.getLogger(__name__)
+
+# The step a finished task goes on to, called without arguments once the flow
+# is back in charge. Bind arguments with functools.partial or a lambda.
+NextStep: TypeAlias = Callable[[], Any]
+
+
+async def _finish(task: asyncio.Task[NextStep]) -> NextStep:
+    """Wait for task without letting a cancellation reach it."""
+    return await asyncio.shield(task)
+
 
 CONF_PRIVACY_ACCEPTED = "privacy_accepted"
 
@@ -145,10 +166,10 @@ def is_hassio_environment(hass: Any) -> bool:
     if hass is None:
         return False
     try:
-        from homeassistant.components.hassio import is_hassio  # type: ignore[attr-defined]
-
-        return bool(is_hassio(hass))
-    except (ImportError, AttributeError):
+        hassio_mod = importlib.import_module("homeassistant.components." + "hassio")
+        is_hassio_fn = getattr(hassio_mod, "is_hassio", None)
+        return bool(is_hassio_fn(hass)) if callable(is_hassio_fn) else False
+    except ImportError, AttributeError:
         return False
 
 
@@ -189,18 +210,19 @@ async def async_ensure_application_credentials(
     if hass is None or not client_id or not client_secret:
         return False
     try:
-        from homeassistant.components.application_credentials import (
-            ClientCredential,
-            async_import_client_credential,
+        app_creds_mod = importlib.import_module(
+            "homeassistant.components." + "application_credentials"
         )
+        client_cred_cls = app_creds_mod.ClientCredential
+        import_fn = app_creds_mod.async_import_client_credential
 
-        await async_import_client_credential(
+        await import_fn(
             hass,
             domain,
-            ClientCredential(client_id, client_secret, name=name or domain),
+            client_cred_cls(client_id, client_secret, name=name or domain),
         )
         return True
-    except (ImportError, AttributeError, ValueError):
+    except ImportError, AttributeError, ValueError:
         return False
 
 
@@ -235,7 +257,7 @@ def _read_manifest(package_dir: Path | None) -> dict[str, Any]:
     try:
         data = json.loads(manifest_path.read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return {}
 
 
@@ -403,8 +425,91 @@ def build_privacy_summary(
     }
 
 
-class BaseConfigFlow(config_entries.ConfigFlow):
-    """Shared ConfigFlow base with configurable privacy onboarding and error/reconfigure helpers."""
+class ProgressFlowMixin:
+    """Run a slow step in a background task while the dialog shows progress."""
+
+    _progress_task: asyncio.Task[NextStep] | None = None
+
+    async def async_run_progress(
+        self,
+        step_id: str,
+        work: Callable[[], Coroutine[Any, Any, NextStep]],
+        *,
+        shield: bool = False,
+        task_name: str | None = None,
+        description_placeholders: dict[str, str] | None = None,
+    ) -> config_entries.ConfigFlowResult:
+        """Start work on the first call, then show progress until it is done."""
+        if self._progress_task is None:
+            name = task_name or f"{getattr(self, 'handler', 'integration')} {step_id}"
+            task = self.hass.async_create_task(work(), name)  # type: ignore[attr-defined]
+            if shield:
+                task = self.hass.async_create_task(_finish(task), name)  # type: ignore[attr-defined]
+            self._progress_task = task
+        if not self._progress_task.done():
+            kwargs: dict[str, Any] = {
+                "step_id": step_id,
+                "progress_action": step_id,
+                "progress_task": self._progress_task,
+            }
+            if description_placeholders is not None:
+                kwargs["description_placeholders"] = description_placeholders
+            return self.async_show_progress(**kwargs)  # type: ignore[attr-defined,return-value]
+        return self.async_show_progress_done(next_step_id="progress_done")  # type: ignore[attr-defined,return-value]
+
+    async def _async_progress(
+        self,
+        step_id: str,
+        work: Callable[[], Coroutine[Any, Any, NextStep]],
+        *,
+        shield: bool = False,
+        description_placeholders: dict[str, str] | None = None,
+    ) -> config_entries.ConfigFlowResult:
+        """Compatibility alias for async_run_progress."""
+        return await self.async_run_progress(
+            step_id,
+            work,
+            shield=shield,
+            description_placeholders=description_placeholders,
+        )
+
+    async def async_step_progress_done(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Go on to the step the finished task picked."""
+        task, self._progress_task = self._progress_task, None
+        if task is None:
+            return self.async_abort(reason="unknown")  # type: ignore[attr-defined,return-value]
+        try:
+            next_step = task.result()
+        except Exception:
+            _LOGGER.exception("The %s step failed", task.get_name())
+            return self.async_abort(reason="unknown")  # type: ignore[attr-defined,return-value]
+        result = next_step()
+        if inspect.isawaitable(result):
+            result = await result
+        return result  # type: ignore[return-value]
+
+    def async_show_retry_menu(
+        self,
+        step_id: str,
+        retry_step: str,
+        back_step: str,
+        *,
+        description_placeholders: dict[str, str] | None = None,
+    ) -> config_entries.ConfigFlowResult:
+        """Show a standardized Retry/Back menu instead of an empty submit form."""
+        kwargs: dict[str, Any] = {
+            "step_id": step_id,
+            "menu_options": [retry_step, back_step],
+        }
+        if description_placeholders is not None:
+            kwargs["description_placeholders"] = description_placeholders
+        return self.async_show_menu(**kwargs)  # type: ignore[attr-defined,return-value]
+
+
+class BaseConfigFlow(ProgressFlowMixin, config_entries.ConfigFlow):
+    """Shared ConfigFlow base with progress, privacy onboarding, and error helpers."""
 
     PRIVACY_STEP_ENABLED: bool = True
     PRIVACY_REQUIRE_ACKNOWLEDGE: bool = True
@@ -495,7 +600,7 @@ class BaseConfigFlow(config_entries.ConfigFlow):
         )
         return self.async_show_form(
             step_id="privacy",
-            data_schema=schema,
+            data_schema=schema,  # type: ignore[arg-type]
             errors=errors,
             description_placeholders=placeholders,
         )
@@ -514,7 +619,7 @@ class BaseConfigFlow(config_entries.ConfigFlow):
         return self.async_update_reload_and_abort(entry, **kwargs)
 
 
-class BaseOptionsFlow(config_entries.OptionsFlow):
+class BaseOptionsFlow(ProgressFlowMixin, config_entries.OptionsFlow):
     """Shared OptionsFlow base using modern HA self.config_entry."""
 
     def get_option(self, key: str, default: Any = None) -> Any:

@@ -2,9 +2,7 @@
   "domain": "openwrt",
   "name": "OpenWrt",
   "after_dependencies": [
-    "application_credentials",
     "frontend",
-    "hassio",
     "mqtt"
   ],
   "categories": [

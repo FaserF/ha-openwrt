@@ -17,7 +17,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import selector, translation
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .config_flow_base import BaseConfigFlow
+from ..config_flow_base import BaseConfigFlow
 from .const import (
     CONF_ASU_URL,
     CONF_CONSIDER_HOME,
@@ -65,7 +65,6 @@ from .flows.helpers import (
     should_remove_mqtt_presence,
 )
 from .flows.options import OpenWrtOptionsFlow
-from .flows.progress import ProgressFlowMixin
 from .flows.provisioning import ProvisioningFlowMixin
 from .helpers.mqtt_broker import async_remove_broker_user
 
@@ -73,7 +72,6 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class OpenWrtConfigFlow(
-    ProgressFlowMixin,
     DiscoveryFlowMixin,
     AuthFlowMixin,
     ProvisioningFlowMixin,

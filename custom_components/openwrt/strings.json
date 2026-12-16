@@ -284,7 +284,8 @@
       "do_provision": "Creating the homeassistant user on the router. This can take up to a minute.",
       "wait_new_user": "Waiting for the router to accept the new login. The router restarts some services first, so this can take a few minutes.",
       "run_repair": "Repairing the router over SSH. Installing a package can take a few minutes.",
-      "do_deploy_mqtt_presence": "Deploying the presence detection scripts to your router. This may take a moment."
+      "do_deploy_mqtt_presence": "Deploying the presence detection scripts to your router. This may take a moment.",
+      "connecting": "Connecting and validating configuration..."
     }
   },
   "options": {

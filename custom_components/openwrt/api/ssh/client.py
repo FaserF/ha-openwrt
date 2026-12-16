@@ -6,6 +6,7 @@ import contextlib
 import logging
 import shlex
 import socket
+import time
 from typing import Any
 
 import paramiko  # type: ignore[import-untyped]
@@ -74,12 +75,15 @@ class SshClient(
         self._client: Any = None
         self._connection_lock = asyncio.Lock()
 
-    async def _run_executor(self, func: Any) -> Any:
+    async def _run_executor(self, func: Any, on_cancel: Any = None) -> Any:
         """Keep ownership until a blocking SSH operation finishes, even on cancellation."""
         future = asyncio.get_running_loop().run_in_executor(None, func)
         try:
             return await asyncio.shield(future)
         except asyncio.CancelledError:
+            if on_cancel is not None:
+                with contextlib.suppress(Exception):
+                    on_cancel()
             try:
                 await future
             except Exception:
@@ -95,16 +99,34 @@ class SshClient(
     ) -> str:
         """Execute a command via SSH and return stdout."""
 
+        active_channel: list[Any] = [None]
+
+        def _abort_channel() -> None:
+            ch = active_channel[0]
+            if ch is not None:
+                with contextlib.suppress(Exception):
+                    ch.close()
+
         def _run() -> str:
             if self._client is None:
                 msg = "Not connected"
                 raise SshError(msg)
             _stdin, stdout, stderr = self._client.exec_command(command, timeout=timeout)
+            channel = stdout.channel
+            active_channel[0] = channel
             # Read streams to prevent blocking
             out_bytes = stdout.read()
             err_bytes = stderr.read()
-            # Wait for exit status
-            exit_code = stdout.channel.recv_exit_status()
+            # Bound exit status wait even if EOF arrives without exit_status/channel close
+            deadline = time.monotonic() + max(timeout, 0.1)
+            while not channel.exit_status_ready():
+                if time.monotonic() >= deadline:
+                    with contextlib.suppress(Exception):
+                        channel.close()
+                    msg = f"SSH command timed out waiting for exit status after {timeout}s"
+                    raise TimeoutError(msg)
+                time.sleep(0.05)
+            exit_code = channel.recv_exit_status()
             output = out_bytes.decode("utf-8", errors="replace")
             error = err_bytes.decode("utf-8", errors="replace")
             if exit_code != 0 or error:
@@ -118,7 +140,7 @@ class SshClient(
             return output or error
 
         try:
-            return await self._run_executor(_run)
+            return await self._run_executor(_run, on_cancel=_abort_channel)
         except Exception as err:
             _LOGGER.debug("SSH command failed, marking as disconnected: %s", err)
             self._connected = False
