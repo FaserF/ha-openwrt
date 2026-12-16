@@ -163,7 +163,7 @@ class MockClient(OpenWrtClient):
     async def get_mwan_status(self) -> tuple[list[MwanStatus], list[MwanPolicy]]:
         return [], []
 
-    async def perform_diagnostics(self) -> list:
+    async def perform_diagnostics(self, results: list | None = None) -> list:
         return []
 
     async def get_nlbwmon_data(self) -> dict[str, Any]:

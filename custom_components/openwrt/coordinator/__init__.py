@@ -25,10 +25,7 @@ from homeassistant.helpers import (
 from homeassistant.helpers import (
     storage,
 )
-from homeassistant.helpers.update_coordinator import (
-    DataUpdateCoordinator,
-    UpdateFailed,
-)
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
 from ..api import AUTH_ERRORS

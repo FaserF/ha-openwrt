@@ -69,27 +69,37 @@ async def credentials_form(flow: OpenWrtConfigFlow) -> dict:
     )
 
 
-async def test_stored_password_not_sent(flow) -> None:
+async def test_stored_password_not_sent(flow, run_step) -> None:
     """The form leaves the password empty, and empty keeps the stored one."""
     result = await credentials_form(flow)
     password = next(k for k in result["data_schema"].schema if k == "password")
     assert password.default is vol.UNDEFINED
 
     with router_answers(flow) as test:
-        result = await flow.async_step_credentials(
-            {"username": "homeassistant", "password": "", "use_ssl": False}
+        result = await run_step(
+            flow,
+            flow.async_step_credentials(
+                {"username": "homeassistant", "password": "", "use_ssl": False}
+            ),
         )
 
     assert result == "permissions"
     assert test.call_args.args[0]["password"] == "stored-password"
 
 
-async def test_new_password_saved(flow) -> None:
+async def test_new_password_saved(flow, run_step) -> None:
     """A new password is tested and saved; unasked options stay options."""
     await credentials_form(flow)
     with router_answers(flow) as test:
-        await flow.async_step_credentials(
-            {"username": "homeassistant", "password": "new-password", "use_ssl": False}
+        await run_step(
+            flow,
+            flow.async_step_credentials(
+                {
+                    "username": "homeassistant",
+                    "password": "new-password",
+                    "use_ssl": False,
+                }
+            ),
         )
     assert test.call_args.args[0]["password"] == "new-password"
 
@@ -103,15 +113,18 @@ async def test_new_password_saved(flow) -> None:
     )
 
 
-async def test_other_router_aborts(flow) -> None:
+async def test_other_router_aborts(flow, run_step) -> None:
     """Pointing the entry at a different router stops before saving."""
     await credentials_form(flow)
     with (
         router_answers(flow, mac=OTHER_MAC),
         pytest.raises(AbortFlow, match="wrong_router"),
     ):
-        await flow.async_step_credentials(
-            {"username": "homeassistant", "password": "", "use_ssl": False}
+        await run_step(
+            flow,
+            flow.async_step_credentials(
+                {"username": "homeassistant", "password": "", "use_ssl": False}
+            ),
         )
     flow.async_update_reload_and_abort.assert_not_called()
 
@@ -125,20 +138,23 @@ async def test_other_router_aborts(flow) -> None:
         ("new-password", {"password": "new-password", "ssh_key": ""}),
     ],
 )
-async def test_ssh_secrets(flow, typed_password, expected) -> None:
+async def test_ssh_secrets(flow, run_step, typed_password, expected) -> None:
     """A new password alone switches an SSH entry from its key to the password."""
     entry = flow._get_reconfigure_entry.return_value
     entry.data = {**ENTRY_DATA, "connection_type": "ssh", "ssh_key": "stored-key"}
     await flow.async_step_reconfigure()
     await flow.async_step_manual_entry({"host": "192.0.2.1", "connection_type": "ssh"})
     with router_answers(flow) as test:
-        await flow.async_step_ssh(
-            {
-                "username": "homeassistant",
-                "password": typed_password,
-                "ssh_key": "",
-                "port": 22,
-            }
+        await run_step(
+            flow,
+            flow.async_step_ssh(
+                {
+                    "username": "homeassistant",
+                    "password": typed_password,
+                    "ssh_key": "",
+                    "port": 22,
+                }
+            ),
         )
 
     sent = test.call_args.args[0]
@@ -294,7 +310,7 @@ async def test_mqtt_step_shows_saved_values_but_not_the_password(flow) -> None:
     ],
 )
 async def test_mqtt_left_on_is_deployed_only_when_changed(
-    flow, change, deployed
+    flow, change, deployed, run_step
 ) -> None:
     """Reconfigure deploys MQTT presence again only if its settings changed."""
     defaults = form_defaults(await mqtt_form(flow))
@@ -310,7 +326,9 @@ async def test_mqtt_left_on_is_deployed_only_when_changed(
     ):
         create_client.return_value.connect = AsyncMock()
         create_client.return_value.disconnect = AsyncMock()
-        result = await flow.async_step_mqtt_zone({"mqtt_zone": "zone.home"})
+        result = await run_step(
+            flow, flow.async_step_mqtt_zone({"mqtt_zone": "zone.home"})
+        )
 
     assert result["reason"] == "reconfigure_successful"
     assert deploy.called is deployed

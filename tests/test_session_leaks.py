@@ -32,7 +32,7 @@ async def test_config_flow_test_connection_cleanup(hass):
 
 
 @pytest.mark.asyncio
-async def test_config_flow_provision_cleanup(hass):
+async def test_config_flow_provision_cleanup(hass, run_step):
     """Test that OpenWrtConfigFlow.async_step_do_provision always disconnects the client."""
     flow = OpenWrtConfigFlow()
     flow.hass = hass
@@ -47,7 +47,7 @@ async def test_config_flow_provision_cleanup(hass):
         )
         mock_create.return_value = mock_client
 
-        result = await flow.async_step_do_provision()
+        result = await run_step(flow, flow.async_step_do_provision())
 
         assert result["step_id"] == "provision_failed"
         # Verify disconnect was called in the finally block

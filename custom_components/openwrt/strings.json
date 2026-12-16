@@ -10,11 +10,7 @@
         }
       },
       "discovery": {
-        "title": "Searching for OpenWrt",
-        "description": "Scanning your network for OpenWrt routers... {discovery_info}",
-        "data": {
-          "next": "Continue with discovery"
-        }
+        "title": "Searching for OpenWrt"
       },
       "select_device": {
         "title": "Select Your Router",
@@ -49,6 +45,9 @@
         "data_description": {
           "password": "When reconfiguring, leave empty to keep the current password."
         }
+      },
+      "test_connection": {
+        "title": "Connecting to the Router"
       },
       "ssh": {
         "title": "SSH Authentication",
@@ -144,6 +143,9 @@
           "mode": "How would you like to proceed?"
         }
       },
+      "do_provision": {
+        "title": "Creating the User"
+      },
       "reuse_user": {
         "title": "Existing User Credentials",
         "description": "Please enter the password for the existing **homeassistant** user on your router.",
@@ -157,6 +159,9 @@
         "data": {
           "use_new_user": "Switch to new user now"
         }
+      },
+      "wait_new_user": {
+        "title": "Checking the New Login"
       },
       "provision_failed": {
         "title": "Provisioning Failed",
@@ -177,6 +182,9 @@
           "password": "Password (Optional if using SSH key or blank)",
           "port": "SSH Port"
         }
+      },
+      "run_repair": {
+        "title": "Repairing the Router"
       },
       "repair_failed": {
         "title": "Automatic Repair Failed",
@@ -226,18 +234,15 @@
         "title": "Deploying Scripts",
         "description": "Deploying the presence detection scripts to your router. This may take a moment..."
       },
+      "do_deploy_mqtt_presence": {
+        "title": "Deploying Scripts"
+      },
       "deploy_failed": {
         "title": "Deployment Failed",
         "description": "The deployment of the MQTT presence scripts failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection and free space.",
-        "data": {
-          "action": "Next Step"
-        }
-      },
-      "privacy": {
-        "title": "Data Processing & Privacy",
-        "description": "**{integration_name}** — Transparency Summary:\n\n- **Data processed:** {data_scope}\n- **Destination:** {destination}\n- **Update frequency:** {frequency}\n- **Local storage:** {storage}",
-        "data": {
-          "privacy_accepted": "I understand and accept this data processing"
+        "menu_options": {
+          "do_deploy_mqtt_presence": "Retry",
+          "mqtt_presence": "Back to MQTT presence settings"
         }
       }
     },
@@ -251,8 +256,7 @@
       "provision_failed": "Failed to automatically create the dedicated user. Please review the detailed error report below for troubleshooting steps.",
       "no_devices_found": "No OpenWrt routers were automatically discovered on your network. You can try to enter the details manually.",
       "unknown": "An unexpected error occurred.",
-      "mqtt_permission_missing": "The configured OpenWrt user lacks the necessary permissions to deploy the MQTT presence detection scripts (requires file.exec/sys.exec rights).",
-      "privacy_required": "Please confirm the data processing notice to continue."
+      "mqtt_permission_missing": "The configured OpenWrt user lacks the necessary permissions to deploy the MQTT presence detection scripts (requires file.exec/sys.exec rights)."
     },
     "abort": {
       "already_configured": "This router is already configured.",
@@ -263,7 +267,16 @@
       "mqtt_remove_failed": "Could not remove MQTT presence from the router, so nothing was changed. Check the router's connection and try again.\n\n**Error:** {error}",
       "no_host": "Discovered device has no valid host address.",
       "not_openwrt": "Discovered device does not appear to be an OpenWrt router.",
-      "wrong_router": "The router at this address is not the one this entry was set up with. To add that router, set it up as a new entry."
+      "wrong_router": "The router at this address is not the one this entry was set up with. To add that router, set it up as a new entry.",
+      "unknown": "An unexpected error occurred. Check the Home Assistant log for details."
+    },
+    "progress": {
+      "discovery": "Looking for OpenWrt routers on your network. This takes a few seconds.",
+      "test_connection": "Logging in to the router and reading its details. If the router does not answer, a diagnostics run follows and this can take up to a minute.",
+      "do_provision": "Creating the homeassistant user on the router. This can take up to a minute.",
+      "wait_new_user": "Waiting for the router to accept the new login. The router restarts some services first, so this can take a few minutes.",
+      "run_repair": "Repairing the router over SSH. Installing a package can take a few minutes.",
+      "do_deploy_mqtt_presence": "Deploying the presence detection scripts to your router. This may take a moment."
     }
   },
   "options": {
@@ -350,6 +363,9 @@
           "mqtt_password": "MQTT Password"
         }
       },
+      "options_do_deploy_mqtt_presence": {
+        "title": "Deploying Scripts"
+      },
       "options_mqtt_zone": {
         "title": "MQTT Presence Location Zone",
         "description": "Select the Home Assistant Zone entity that corresponds to the location of this router. The presence status reported by this router will be associated with this zone.",
@@ -360,15 +376,17 @@
       "options_deploy_failed": {
         "title": "Deployment Failed",
         "description": "The deployment of the MQTT presence scripts failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection and free space.",
-        "data": {
-          "action": "Next Step"
+        "menu_options": {
+          "options_do_deploy_mqtt_presence": "Retry",
+          "options_mqtt_presence": "Back to MQTT presence settings"
         }
       },
       "options_remove_failed": {
         "title": "Removal Failed",
         "description": "The removal of the MQTT presence scripts from the router failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check your router's connection.",
-        "data": {
-          "action": "Next Step"
+        "menu_options": {
+          "options_do_remove_mqtt_presence": "Retry",
+          "init": "Back to the options"
         }
       },
       "options_redeploy_user": {
@@ -379,11 +397,15 @@
           "password": "Root Password"
         }
       },
+      "options_do_redeploy_user": {
+        "title": "Recreating the User"
+      },
       "options_redeploy_user_failed": {
         "title": "Redeployment Failed",
         "description": "The redeployment of the Home Assistant user failed.\n\n**Error:**\n```\n{error}\n```\n\nPlease check the credentials and ensure the router is reachable.",
-        "data": {
-          "action": "Next Step"
+        "menu_options": {
+          "options_redeploy_user": "Retry",
+          "init": "Back to the options"
         }
       },
       "options_select_devices": {
@@ -395,6 +417,13 @@
           "force_wireless_macs": "Force Wireless MACs (One per line)"
         }
       }
+    },
+    "abort": {
+      "unknown": "An unexpected error occurred. Check the Home Assistant log for details."
+    },
+    "progress": {
+      "options_do_deploy_mqtt_presence": "Deploying the presence detection scripts to your router. This may take a moment.",
+      "options_do_redeploy_user": "Recreating the Home Assistant user and its permissions on the router."
     }
   },
   "selector": {

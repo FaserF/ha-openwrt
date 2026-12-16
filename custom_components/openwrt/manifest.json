@@ -1,10 +1,6 @@
 {
   "domain": "openwrt",
   "name": "OpenWrt",
-  "after_dependencies": [
-    "frontend",
-    "mqtt"
-  ],
   "categories": [
     "computers_network.routers_network",
     "presence_location.network_presence"
@@ -12,10 +8,11 @@
   "codeowners": [
     "@FaserF"
   ],
-  "config_flow": true,
-  "connectivity": [
-    "network"
+  "after_dependencies": [
+    "frontend",
+    "mqtt"
   ],
+  "config_flow": true,
   "dependencies": [
     "http",
     "network",
@@ -119,6 +116,9 @@
     },
     {
       "st": "urn:schemas-upnp-org:device:InternetGatewayDevice:2"
+    },
+    {
+      "st": "upnp:rootdevice"
     },
     {
       "manufacturer": "OpenWrt*"

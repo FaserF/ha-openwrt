@@ -91,12 +91,15 @@ async def test_reauth_offers_reset(flow) -> None:
     assert (await flow.async_step_reauth_method())["step_id"] == "reauth_method"
 
 
-async def test_reset_saves_new_password(flow, client) -> None:
+async def test_reset_saves_new_password(flow, client, run_step) -> None:
     """A reset provisions a new password, shows it and stores it in the entry."""
     await flow.async_step_reauth(dict(ENTRY_DATA))
     with patch.object(flow, "_test_connection", return_value=None) as test:
-        result = await flow.async_step_reauth_reset(
-            {"username": "root", "password": "root-password"}
+        result = await run_step(
+            flow,
+            flow.async_step_reauth_reset(
+                {"username": "root", "password": "root-password"}
+            ),
         )
 
         assert test.call_args.args[0]["username"] == "root"
@@ -107,7 +110,7 @@ async def test_reset_saves_new_password(flow, client) -> None:
         # No "use the new user?" choice: the old password no longer works
         assert result["data_schema"].schema == {}
 
-        result = await flow.async_step_display_new_user({})
+        result = await run_step(flow, flow.async_step_display_new_user({}))
 
     assert test.call_args.args[0]["username"] == "homeassistant"
     assert test.call_args.args[0]["password"] == new_password
@@ -131,13 +134,16 @@ async def test_reset_wrong_root_password(flow, client) -> None:
     client.provision_user.assert_not_called()
 
 
-async def test_reset_provisioning_fails(flow, client) -> None:
+async def test_reset_provisioning_fails(flow, client, run_step) -> None:
     """A failed provisioning leads back to the reset form, not into setup."""
     client.provision_user.return_value = (False, "ANALYSIS: PASSWD_WRITE_FAILED")
     await flow.async_step_reauth(dict(ENTRY_DATA))
     with patch.object(flow, "_test_connection", return_value=None):
-        result = await flow.async_step_reauth_reset(
-            {"username": "root", "password": "root-password"}
+        result = await run_step(
+            flow,
+            flow.async_step_reauth_reset(
+                {"username": "root", "password": "root-password"}
+            ),
         )
         assert result["step_id"] == "provision_failed"
 
@@ -147,15 +153,18 @@ async def test_reset_provisioning_fails(flow, client) -> None:
     flow.async_update_reload_and_abort.assert_not_called()
 
 
-async def test_reset_new_login_fails(flow, client) -> None:
+async def test_reset_new_login_fails(flow, client, run_step) -> None:
     """If the new login never works, keep the new password on screen."""
     await flow.async_step_reauth(dict(ENTRY_DATA))
     with patch.object(flow, "_test_connection", return_value=None):
-        await flow.async_step_reauth_reset(
-            {"username": "root", "password": "root-password"}
+        await run_step(
+            flow,
+            flow.async_step_reauth_reset(
+                {"username": "root", "password": "root-password"}
+            ),
         )
     with patch.object(flow, "_test_connection", return_value="invalid_auth"):
-        result = await flow.async_step_display_new_user({})
+        result = await run_step(flow, flow.async_step_display_new_user({}))
 
     assert result["step_id"] == "display_new_user"
     assert result["errors"] == {"base": "invalid_auth"}
@@ -281,7 +290,7 @@ SSH_ENTRY_DATA = {
 }
 
 
-async def test_reset_ssh_logs_in_with_passwords(flow, client) -> None:
+async def test_reset_ssh_logs_in_with_passwords(flow, client, run_step) -> None:
     """With a stored SSH key, the reset still checks the typed root password.
 
     The SSH client uses the key whenever there is one and ignores the password.
@@ -289,9 +298,11 @@ async def test_reset_ssh_logs_in_with_passwords(flow, client) -> None:
     flow._get_reauth_entry.return_value.data = dict(SSH_ENTRY_DATA)
     await flow.async_step_reauth(dict(SSH_ENTRY_DATA))
     with router_answers(flow) as test:
-        await flow.async_step_reauth_reset({"username": "root", "password": "root"})
+        await run_step(
+            flow, flow.async_step_reauth_reset({"username": "root", "password": "root"})
+        )
         root_login = dict(test.call_args.args[0])
-        result = await flow.async_step_display_new_user({})
+        result = await run_step(flow, flow.async_step_display_new_user({}))
         new_login = test.call_args.args[0]
 
     assert "ssh_key" not in root_login

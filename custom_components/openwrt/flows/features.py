@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Mapping
+from functools import partial
 from typing import Any
 
 import voluptuous as vol
@@ -55,6 +56,7 @@ from .helpers import (
     should_redeploy_mqtt_presence,
     translation,
 )
+from .progress import NextStep
 
 
 def create_client(*args: Any, **kwargs: Any) -> Any:
@@ -415,13 +417,10 @@ class FeaturesFlowMixin:
             await client.disconnect()
         return None if success else error or "Unknown error"
 
-    async def async_step_do_deploy_mqtt_presence(self) -> ConfigFlowResult:
-        """Perform the actual deployment."""
-        from ..helpers.mqtt_presence import (
-            async_deploy_mqtt_presence,
-            async_remove_mqtt_presence,
-        )
-
+    async def async_step_do_deploy_mqtt_presence(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Deploy MQTT presence to the router while showing progress."""
         # As in the options, leave a running deployment alone when nothing it
         # uses changed. A failed try in this flow may have rewritten it, though.
         saved = self._reconfigure_options()
@@ -431,7 +430,17 @@ class FeaturesFlowMixin:
             and not should_redeploy_mqtt_presence(saved, self._data)
         ):
             return await self._create_entry()
+        return await self._async_progress(
+            "do_deploy_mqtt_presence", self._async_deploy_mqtt_presence, shield=True
+        )
+
+    async def _async_deploy_mqtt_presence(self) -> NextStep:
+        """Perform the actual deployment."""
         self._mqtt_deploy_tried = True
+        from ..helpers.mqtt_presence import (
+            async_deploy_mqtt_presence,
+            async_remove_mqtt_presence,
+        )
 
         managed = self._data.get(CONF_MQTT_MANAGED, False)
         client = create_client(self.hass, self._data)
@@ -454,7 +463,10 @@ class FeaturesFlowMixin:
                 self.hass, client, mqtt_config, tracked_devices, consider_home
             )
             if success:
-                return await self._create_entry()
+                # Save now: a reconfigure writes the entry at once, so a closed
+                # dialog can't leave the router on settings the entry lacks.
+                result = await self._create_entry()
+                return lambda: result
             # Leave nothing behind in case the user gives up or turns it off.
             # A reconfigured entry keeps its deployment: the old service may
             # still run, though the failed deploy has rewritten its settings.
@@ -469,26 +481,14 @@ class FeaturesFlowMixin:
         # A retry creates the login again, so release it in case the user gives up.
         if managed:
             await async_release_broker_user(self.hass, self._data[CONF_MQTT_USERNAME])
-        return self.async_show_form(
-            step_id="deploy_failed",
-            description_placeholders={"error": error or "Unknown error"},
-        )
+        return partial(self.async_step_deploy_failed, error=error)
 
     async def async_step_deploy_failed(
-        self, user_input: dict[str, Any] | None = None
+        self, user_input: dict[str, Any] | None = None, error: str | None = None
     ) -> ConfigFlowResult:
-        """Handle deployment failure."""
-        if user_input is not None:
-            # Re-try the deployment or go back to settings
-            if user_input.get("action") == "retry":
-                return await self.async_step_do_deploy_mqtt_presence()
-            return await self.async_step_mqtt_presence()
-
-        return self.async_show_form(
+        """Show why the deployment failed, with Retry and Back."""
+        return self.async_show_menu(
             step_id="deploy_failed",
-            data_schema=vol.Schema(
-                {
-                    vol.Required("action", default="retry"): vol.In(["retry", "back"]),
-                }
-            ),
+            menu_options=["do_deploy_mqtt_presence", "mqtt_presence"],
+            description_placeholders={"error": error or "Unknown error"},
         )

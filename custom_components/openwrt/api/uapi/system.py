@@ -106,9 +106,11 @@ class UapiSystemMixin:
                 result.append(item)
         return result
 
-    async def perform_diagnostics(self) -> list[DiagnosticResult]:
+    async def perform_diagnostics(
+        self, results: list[DiagnosticResult] | None = None
+    ) -> list[DiagnosticResult]:
         """Run uapi diagnostics check."""
-        results: list[DiagnosticResult] = []
+        results = [] if results is None else results
         health = await self._request_optional("GET", "/healthz")
         if isinstance(health, dict):
             status = health.get("status", "unknown")

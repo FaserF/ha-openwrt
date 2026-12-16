@@ -6,6 +6,7 @@ import contextlib
 import logging
 import re
 import socket
+from functools import partial
 from typing import Any
 
 import aiohttp
@@ -18,6 +19,7 @@ from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNA
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.redact import async_redact_data
 
+from ..api.base import DiagnosticResult
 from ..api.luci_rpc import (
     LuciRpcAuthError,
     LuciRpcConnectionError,
@@ -77,6 +79,7 @@ from ..const import (
     SECRET_KEYS,
 )
 from .helpers import _generate_diagnostic_report, selector, translation
+from .progress import NextStep
 
 
 def async_get_clientsession(*args: Any, **kwargs: Any) -> Any:
@@ -93,6 +96,9 @@ def create_client(*args: Any, **kwargs: Any) -> Any:
 
 _LOGGER = logging.getLogger(__name__)
 
+# Seconds the diagnostics after a failed connection test may take.
+DIAGNOSTICS_TIMEOUT = 15
+
 # A unique ID in the form dr.format_mac() returns
 _MAC_UNIQUE_ID = re.compile(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}")
 
@@ -103,10 +109,9 @@ class AuthFlowMixin:
     async def async_step_credentials(
         self,
         user_input: dict[str, Any] | None = None,
+        errors: dict[str, str] | None = None,
     ) -> ConfigFlowResult:
         """Handle credentials step for ubus/LuCI RPC."""
-        errors: dict[str, str] = {}
-
         if user_input is not None:
             self._data.update(self._keep_stored_secrets(user_input))
 
@@ -122,19 +127,8 @@ class AuthFlowMixin:
                 else:
                     self._data[CONF_PORT] = DEFAULT_PORT_UBUS
 
-            error = await self._test_connection(self._data)
-            if error:
-                if self._diagnostic_report:
-                    return await self.async_step_diagnostics()
-                errors["base"] = error
-            else:
-                await self._async_set_unique_id_and_check()
-                if (
-                    self._data.get(CONF_CONNECTION_TYPE) != CONNECTION_TYPE_UAPI
-                    and self._data.get(CONF_USERNAME) == "root"
-                ):
-                    return await self.async_step_provision_user()
-                return await self.async_step_permissions()
+            self._connection_form = self.async_step_credentials
+            return await self.async_step_test_connection()
 
         host = self._data.get(CONF_HOST, "")
         connection_type = self._data.get(CONF_CONNECTION_TYPE, CONNECTION_TYPE_UBUS)
@@ -148,7 +142,7 @@ class AuthFlowMixin:
         return self.async_show_form(
             step_id="credentials",
             data_schema=self._async_credentials_schema(),
-            errors=errors,
+            errors=errors or {},
             description_placeholders={
                 "host": host,
                 "connection_type": CONNECTION_TYPE_MAP.get(
@@ -236,31 +230,22 @@ class AuthFlowMixin:
     async def async_step_ssh(
         self,
         user_input: dict[str, Any] | None = None,
+        errors: dict[str, str] | None = None,
     ) -> ConfigFlowResult:
         """Handle SSH connection step."""
-        errors: dict[str, str] = {}
-
         if user_input is not None:
             self._data.update(self._keep_stored_secrets(user_input))
 
             if not user_input.get(CONF_PORT):
                 self._data[CONF_PORT] = DEFAULT_PORT_SSH
 
-            error = await self._test_connection(self._data)
-            if error:
-                if self._diagnostic_report:
-                    return await self.async_step_diagnostics()
-                errors["base"] = error
-            else:
-                await self._async_set_unique_id_and_check()
-                if self._data.get(CONF_USERNAME) == "root":
-                    return await self.async_step_provision_user()
-                return await self.async_step_permissions()
+            self._connection_form = self.async_step_ssh
+            return await self.async_step_test_connection()
 
         return self.async_show_form(
             step_id="ssh",
             data_schema=self._async_ssh_schema(),
-            errors=errors,
+            errors=errors or {},
             description_placeholders={
                 "host": self._data.get(CONF_HOST, ""),
                 "security_link": "https://github.com/FaserF/ha-openwrt/blob/main/SECURITY.md",
@@ -287,6 +272,31 @@ class AuthFlowMixin:
                 ): int,
             },
         )
+
+    async def async_step_test_connection(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Test the login from the credentials or SSH form while showing progress."""
+        return await self._async_progress("test_connection", self._async_check_login)
+
+    async def _async_check_login(self) -> NextStep:
+        """Test the connection and pick the step that follows."""
+        error = await self._test_connection(self._data)
+        if not error:
+            return self._async_connected
+        if self._diagnostic_report:
+            return self.async_step_diagnostics
+        return partial(self._connection_form, errors={"base": error})
+
+    async def _async_connected(self) -> ConfigFlowResult:
+        """Go on after a successful connection test."""
+        await self._async_set_unique_id_and_check()
+        if (
+            self._data.get(CONF_CONNECTION_TYPE) != CONNECTION_TYPE_UAPI
+            and self._data.get(CONF_USERNAME) == "root"
+        ):
+            return await self.async_step_provision_user()
+        return await self.async_step_permissions()
 
     def _secret_field(
         self, marker: type[vol.Required | vol.Optional], key: str
@@ -468,7 +478,28 @@ class AuthFlowMixin:
             ):
                 with contextlib.suppress(Exception):
                     if client:
-                        results = await client.perform_diagnostics()
+                        results: list[DiagnosticResult] = []
+                        try:
+                            # A router that stops answering after the login
+                            # would hold each check for minutes.
+                            async with asyncio.timeout(DIAGNOSTICS_TIMEOUT):
+                                results = await client.perform_diagnostics(results)
+                        except TimeoutError:
+                            # Passed checks alone tell no more than the error,
+                            # and would offer a repair nothing asked for.
+                            if all(r.status == "PASS" for r in results):
+                                results = []
+                            else:
+                                results.append(
+                                    DiagnosticResult(
+                                        name="Diagnostics",
+                                        status="WARN",
+                                        message=(
+                                            "The router stopped answering, so the"
+                                            " remaining checks were skipped."
+                                        ),
+                                    )
+                                )
                         if results:
                             # Get translations for report
                             translations = await translation.async_get_translations(

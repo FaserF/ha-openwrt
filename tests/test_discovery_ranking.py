@@ -70,7 +70,9 @@ def test_rank_accepts_hostnames_as_hosts() -> None:
 
 
 @pytest.mark.parametrize("scan_order", [list(PROBED), list(reversed(PROBED))])
-async def test_select_device_lists_best_router_first(hass, scan_order) -> None:
+async def test_select_device_lists_best_router_first(
+    hass, scan_order, run_step
+) -> None:
     """The select step lists the likeliest router first and preselects it."""
     from custom_components.openwrt.config_flow import OpenWrtConfigFlow
 
@@ -88,7 +90,7 @@ async def test_select_device_lists_best_router_first(hass, scan_order) -> None:
         patch.object(flow, "_async_probe_router", side_effect=probe),
         patch("custom_components.openwrt.config_flow.selector") as mock_selector,
     ):
-        result = await flow.async_step_user({"flow_type": "discovery"})
+        result = await run_step(flow, flow.async_step_user({"flow_type": "discovery"}))
 
     assert result["step_id"] == "select_device"
     (key,) = result["data_schema"].schema

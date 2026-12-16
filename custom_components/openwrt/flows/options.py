@@ -64,12 +64,16 @@ from .helpers import (
 )
 from .options_mqtt import OptionsMqttFlowMixin
 from .options_packages import OptionsPackagesFlowMixin
+from .progress import ProgressFlowMixin
 
 _LOGGER = logging.getLogger(__name__)
 
 
 class OpenWrtOptionsFlow(
-    OptionsPackagesFlowMixin, OptionsMqttFlowMixin, OptionsFlowWithReload
+    ProgressFlowMixin,
+    OptionsPackagesFlowMixin,
+    OptionsMqttFlowMixin,
+    OptionsFlowWithReload,
 ):
     """Handle options flow for OpenWrt."""
 

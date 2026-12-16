@@ -41,7 +41,6 @@ from .const import (
 )
 from .coordinator import OpenWrtDataCoordinator
 from .helpers.asu import AsuClient, sysupgrade_image_types
-from .update_base import FaserFUpdateEntityMixin
 from .update_release_notes import FirmwareReleaseNotesMixin
 
 _LOGGER = logging.getLogger(__name__)
@@ -110,10 +109,7 @@ async def async_setup_entry(
 
 
 class OpenWrtUpdateEntity(
-    FaserFUpdateEntityMixin,
-    FirmwareReleaseNotesMixin,
-    CoordinatorEntity[OpenWrtDataCoordinator],
-    UpdateEntity,
+    FirmwareReleaseNotesMixin, CoordinatorEntity[OpenWrtDataCoordinator], UpdateEntity
 ):
     """Representation of an OpenWrt firmware update."""
 
@@ -151,11 +147,6 @@ class OpenWrtUpdateEntity(
             features |= UpdateEntityFeature.INSTALL
 
         return features
-
-    @property
-    def _update_available_hint(self) -> bool:
-        """Return True if the coordinator determined a firmware upgrade is available."""
-        return bool(self.coordinator.data and self.coordinator.data.firmware_upgradable)
 
     @property
     def installed_version(self) -> str | None:
@@ -574,11 +565,6 @@ class OpenWrtPackageUpdateEntity(
     def supported_features(self) -> UpdateEntityFeature:
         """Return supported features."""
         return UpdateEntityFeature.INSTALL
-
-    @property
-    def _update_available_hint(self) -> bool:
-        """Return True if the coordinator determined a firmware upgrade is available."""
-        return bool(self.coordinator.data and self.coordinator.data.firmware_upgradable)
 
     @property
     def installed_version(self) -> str | None:

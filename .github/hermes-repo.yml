@@ -29,6 +29,3 @@ permissions:
     - autofix
     - pause
   min_ha_version: "2026.11.0"
-
-pages:
-  enabled: true

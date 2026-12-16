@@ -1,4 +1,4 @@
-"""Every form field and select option a flow shows needs a label.
+"""Every form field, select option, progress dialog and menu choice needs a label.
 
 Without one, the frontend shows the raw key or value (e.g. "connection_type" or
 "discovery").
@@ -7,6 +7,7 @@ Without one, the frontend shows the raw key or value (e.g. "connection_type" or
 import ast
 import importlib
 import json
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -145,77 +146,65 @@ def _field_keys(
     func: ast.AST,
     funcs: dict[str, ast.AST],
     module: object,
-    seen: set[tuple[int, str]] | None = None,
     bindings: dict[str, ast.expr] | None = None,
 ) -> set[str]:
-    """Keys of every vol.Required/Optional in func and the helpers it calls.
+    """Keys of every vol.Required/Optional in func and the self._helpers it calls.
 
     bindings maps a helper's parameters to the arguments of the call being
-    followed, e.g. the key passed to _secret_field.
+    followed, so a key passed in by the caller resolves to the caller's constant.
     """
-    import inspect
-
-    if seen is None:
-        seen = set()
-    visit = (
-        id(func),
-        repr(sorted((k, ast.dump(v)) for k, v in (bindings or {}).items())),
-    )
-    if visit in seen:
-        return set()
-    seen.add(visit)
-
     keys = set()
     for node in ast.walk(func):
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-            owner = getattr(node.func.value, "id", None)
-            if owner == "vol" and node.func.attr in ("Required", "Optional"):
-                arg = (bindings or {}).get(ast.unparse(node.args[0]), node.args[0])
-                if isinstance(arg, ast.Constant):
-                    keys.add(arg.value)
-                elif isinstance(arg, ast.Name) and not hasattr(module, arg.id):
-                    keys |= _loop_keys(func, arg.id, module)
-                else:
-                    keys.add(getattr(module, ast.unparse(arg)))
-            elif owner == "self" and not node.func.attr.startswith("async_step"):
-                if helper := funcs.get(node.func.attr):
-                    params = [a.arg for a in helper.args.args[1:]]
-                    keys |= _field_keys(
-                        helper,
-                        funcs,
-                        module,
-                        seen,
-                        dict(zip(params, node.args, strict=False)),
-                    )
-        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
-            fn_name = node.func.id
-            if helper := funcs.get(fn_name):
-                keys |= _field_keys(helper, funcs, module, seen)
-            elif (fn_obj := getattr(module, fn_name, None)) is not None and callable(
-                fn_obj
-            ):
-                fn_mod = inspect.getmodule(fn_obj)
-                if fn_mod is not None and getattr(fn_mod, "__name__", "").startswith(
-                    "custom_components.openwrt"
-                ):
-                    try:
-                        src = inspect.getsource(fn_obj)
-                        fn_tree = ast.parse(src)
-                        keys |= _field_keys(fn_tree, funcs, fn_mod, seen)
-                    except (OSError, TypeError):
-                        continue
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            # A schema built by a module-level helper, e.g. mqtt_presence_schema
+            if found := _module_functions().get(node.func.id):
+                helper, helper_module = found
+                keys |= _field_keys(helper, {}, helper_module)
+            continue
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
+            continue
+        owner = getattr(node.func.value, "id", None)
+        if owner == "vol" and node.func.attr in ("Required", "Optional"):
+            arg = node.args[0]
+            arg = (bindings or {}).get(ast.unparse(arg), arg)
+            if isinstance(arg, ast.Constant):
+                keys.add(arg.value)
+            elif isinstance(arg, ast.Name) and not hasattr(module, arg.id):
+                keys |= _loop_keys(func, arg.id, module)
+            else:
+                keys.add(getattr(module, ast.unparse(arg)))
+        elif owner == "self" and not node.func.attr.startswith("async_step"):
+            if helper := funcs.get(node.func.attr):
+                params = [a.arg for a in helper.args.args[1:]]
+                keys |= _field_keys(
+                    helper, funcs, module, dict(zip(params, node.args, strict=False))
+                )
     return keys
+
+
+def _import(path: Path) -> object:
+    """Import a flow file as a module of the integration."""
+    return importlib.import_module(
+        ".".join(path.relative_to(INTEGRATION_DIR.parent.parent).with_suffix("").parts)
+    )
+
+
+@cache
+def _module_functions() -> dict[str, tuple[ast.AST, object]]:
+    """Map each module-level function of the flow files to its node and module."""
+    return {
+        node.name: (node, _import(path))
+        for path in FLOW_FILES
+        for node in ast.parse(path.read_text(encoding="utf-8")).body
+        if isinstance(node, ast.FunctionDef)
+    }
 
 
 def _form_fields() -> dict[tuple[str, str], set[str]]:
     """Map (section, step_id) to the field keys the step's form shows."""
     fields: dict[tuple[str, str], set[str]] = {}
     for path in FLOW_FILES:
-        module = importlib.import_module(
-            ".".join(
-                path.relative_to(INTEGRATION_DIR.parent.parent).with_suffix("").parts
-            )
-        )
+        module = _import(path)
         section = "options" if path.name.startswith("options") else "config"
         tree = ast.parse(path.read_text(encoding="utf-8"))
         funcs: dict[str, ast.AST] = {
@@ -258,6 +247,33 @@ def _step_ids(func: ast.AST, step: ast.expr | None) -> list[str]:
 FIELDS = _form_fields()
 
 
+def _progress_and_menus() -> tuple[
+    set[tuple[str, str]], dict[tuple[str, str], set[str]]
+]:
+    """Find the progress dialogs and menus the flows show, by (section, step_id)."""
+    progress: set[tuple[str, str]] = set()
+    menus: dict[tuple[str, str], set[str]] = {}
+    for path in FLOW_FILES:
+        section = "options" if path.name.startswith("options") else "config"
+        for call in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(call, ast.Call):
+                continue
+            name = getattr(call.func, "attr", None)
+            if name == "_async_progress":
+                assert isinstance(call.args[0], ast.Constant), ast.dump(call.args[0])
+                progress.add((section, call.args[0].value))
+            elif name == "async_show_menu":
+                kwargs = {kw.arg: kw.value for kw in call.keywords}
+                options = _literal_strings(kwargs["menu_options"])
+                assert isinstance(kwargs["step_id"], ast.Constant), ast.dump(call)
+                assert options is not None, ast.dump(kwargs["menu_options"])
+                menus[(section, kwargs["step_id"].value)] = options
+    return progress, menus
+
+
+PROGRESS, MENUS = _progress_and_menus()
+
+
 def test_flows_offer_translated_selectors() -> None:
     """Guard against the AST scan silently finding nothing."""
     assert {
@@ -272,6 +288,7 @@ def test_flows_show_forms_with_fields() -> None:
     """Guard against the AST scan silently finding nothing."""
     assert FIELDS[("config", "confirm_discovery")] == {"connection_type"}
     assert {"username", "password"} <= FIELDS[("config", "credentials")]
+    assert {"track_devices", "enable_sqm"} <= FIELDS[("config", "packages")]
     assert "mqtt_broker" in FIELDS[("options", "options_mqtt_presence")]
     # Step IDs picked at runtime from a variable
     for key in (
@@ -306,4 +323,36 @@ def test_every_offered_option_is_translated(path: Path) -> None:
         for value in values
         if value not in selectors.get(key, {}).get("options", {})
     }
+    assert not missing, f"{path.name} has no label for: {sorted(missing)}"
+
+
+def test_flows_show_progress_and_menus() -> None:
+    """Guard against the AST scan silently finding nothing."""
+    assert {
+        ("config", "test_connection"),
+        ("options", "options_do_redeploy_user"),
+    } <= PROGRESS
+    assert MENUS[("config", "deploy_failed")] == {
+        "do_deploy_mqtt_presence",
+        "mqtt_presence",
+    }
+
+
+@pytest.mark.parametrize("path", TRANSLATION_FILES, ids=lambda p: p.name)
+def test_every_progress_step_and_menu_is_labelled(path: Path) -> None:
+    """Progress dialogs have a title and text, and each menu choice a label."""
+    translations = json.loads(path.read_text(encoding="utf-8"))
+    missing = set()
+    for section, action in PROGRESS:
+        if action not in translations[section].get("progress", {}):
+            missing.add(f"{section}.progress.{action}")
+        if "title" not in translations[section]["step"].get(action, {}):
+            missing.add(f"{section}.step.{action}.title")
+    for (section, step), options in MENUS.items():
+        labels = translations[section]["step"].get(step, {}).get("menu_options", {})
+        missing |= {
+            f"{section}.step.{step}.menu_options.{option}"
+            for option in options
+            if option not in labels
+        }
     assert not missing, f"{path.name} has no label for: {sorted(missing)}"

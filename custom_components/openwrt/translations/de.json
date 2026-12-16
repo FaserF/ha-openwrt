@@ -10,11 +10,7 @@
         }
       },
       "discovery": {
-        "title": "Suche nach OpenWrt",
-        "description": "Scanne dein Netzwerk nach OpenWrt-Routern... {discovery_info}",
-        "data": {
-          "next": "Suche fortsetzen"
-        }
+        "title": "Suche nach OpenWrt"
       },
       "select_device": {
         "title": "Wähle deinen Router",
@@ -49,6 +45,9 @@
         "data_description": {
           "password": "Beim Neukonfigurieren leer lassen, um das aktuelle Passwort zu behalten."
         }
+      },
+      "test_connection": {
+        "title": "Verbindung wird hergestellt"
       },
       "ssh": {
         "title": "SSH Authentifizierung",
@@ -144,6 +143,9 @@
           "mode": "Wie möchtest du fortfahren?"
         }
       },
+      "do_provision": {
+        "title": "Benutzer wird erstellt"
+      },
       "reuse_user": {
         "title": "Bestehende Zugangsdaten",
         "description": "Bitte gib das Passwort für den existierenden **homeassistant** Benutzer auf deinem Router ein.",
@@ -157,6 +159,9 @@
         "data": {
           "use_new_user": "Jetzt zum neuen Benutzer wechseln"
         }
+      },
+      "wait_new_user": {
+        "title": "Neuer Login wird geprüft"
       },
       "provision_failed": {
         "title": "Benutzer-Erstellung fehlgeschlagen",
@@ -177,6 +182,9 @@
           "password": "Passwort (optional bei SSH-Key oder leer)",
           "port": "SSH-Port"
         }
+      },
+      "run_repair": {
+        "title": "Router wird repariert"
       },
       "repair_failed": {
         "title": "Automatische Reparatur fehlgeschlagen",
@@ -226,18 +234,15 @@
         "title": "Skripte werden übertragen",
         "description": "Übertrage die Präsenzerkennungs-Skripte auf deinen Router. Dies kann einen Moment dauern..."
       },
+      "do_deploy_mqtt_presence": {
+        "title": "Skripte werden übertragen"
+      },
       "deploy_failed": {
         "title": "Übertragung fehlgeschlagen",
         "description": "Die Übertragung der MQTT-Präsenz-Skripte ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung und den freien Speicherplatz deines Routers.",
-        "data": {
-          "action": "Nächster Schritt"
-        }
-      },
-      "privacy": {
-        "title": "Datenverarbeitung & Datenschutz",
-        "description": "**{integration_name}** — Transparenz-Übersicht:\n\n- **Verarbeitete Daten:** {data_scope}\n- **Ziel:** {destination}\n- **Aktualisierung:** {frequency}\n- **Lokale Speicherung:** {storage}",
-        "data": {
-          "privacy_accepted": "Ich habe die Datenverarbeitung verstanden und akzeptiere sie"
+        "menu_options": {
+          "do_deploy_mqtt_presence": "Erneut versuchen",
+          "mqtt_presence": "Zurück zu den MQTT-Präsenz-Einstellungen"
         }
       }
     },
@@ -251,8 +256,7 @@
       "provision_failed": "Automatisches Erstellen des Benutzers fehlgeschlagen. Stelle sicher, dass du als root verbunden bist und genug freien Speicher auf dem Router für 'rpcd' ACL-Dateien hast.",
       "no_devices_found": "Es wurden keine OpenWrt-Router automatisch in deinem Netzwerk gefunden. Du kannst versuchen, die Details manuell einzugeben.",
       "unknown": "Ein unerwarteter Fehler ist aufgetreten.",
-      "mqtt_permission_missing": "Dem konfigurierten OpenWrt-Benutzer fehlen die erforderlichen Berechtigungen zum Bereitstellen der MQTT-Präsenzerkennungsskripte (erfordert file.exec/sys.exec-Rechte).",
-      "privacy_required": "Bitte bestätige den Datenschutzhinweis, um fortzufahren."
+      "mqtt_permission_missing": "Dem konfigurierten OpenWrt-Benutzer fehlen die erforderlichen Berechtigungen zum Bereitstellen der MQTT-Präsenzerkennungsskripte (erfordert file.exec/sys.exec-Rechte)."
     },
     "abort": {
       "already_configured": "Dieser Router ist bereits konfiguriert.",
@@ -263,7 +267,16 @@
       "mqtt_remove_failed": "Die MQTT-Präsenzerkennung konnte nicht vom Router entfernt werden, daher wurde nichts geändert. Prüfe die Verbindung zum Router und versuche es erneut.\n\n**Fehler:** {error}",
       "no_host": "Das entdeckte Gerät hat keine gültige Host-Adresse.",
       "not_openwrt": "Das entdeckte Gerät scheint kein OpenWrt-Router zu sein.",
-      "wrong_router": "Der Router unter dieser Adresse ist nicht der, mit dem dieser Eintrag eingerichtet wurde. Um diesen Router hinzuzufügen, richte ihn als neuen Eintrag ein."
+      "wrong_router": "Der Router unter dieser Adresse ist nicht der, mit dem dieser Eintrag eingerichtet wurde. Um diesen Router hinzuzufügen, richte ihn als neuen Eintrag ein.",
+      "unknown": "Ein unerwarteter Fehler ist aufgetreten. Details stehen im Home-Assistant-Protokoll."
+    },
+    "progress": {
+      "discovery": "Suche nach OpenWrt-Routern im Netzwerk. Das dauert einige Sekunden.",
+      "test_connection": "Anmeldung am Router und Abruf der Geräteinformationen. Antwortet der Router nicht, folgt eine Diagnose, die bis zu einer Minute dauern kann.",
+      "do_provision": "Der Benutzer homeassistant wird auf dem Router angelegt. Das kann bis zu einer Minute dauern.",
+      "wait_new_user": "Warte, bis der Router die neue Anmeldung annimmt. Der Router startet zuerst einige Dienste neu, das kann einige Minuten dauern.",
+      "run_repair": "Der Router wird per SSH repariert. Die Installation eines Pakets kann einige Minuten dauern.",
+      "do_deploy_mqtt_presence": "Die Skripte zur Präsenzerkennung werden auf den Router übertragen. Das kann einen Moment dauern."
     }
   },
   "options": {
@@ -350,6 +363,9 @@
           "mqtt_password": "MQTT Passwort"
         }
       },
+      "options_do_deploy_mqtt_presence": {
+        "title": "Skripte werden übertragen"
+      },
       "options_mqtt_zone": {
         "title": "MQTT Präsenz Standort-Zone",
         "description": "Wähle die Home Assistant Zone-Entität aus, die dem Standort dieses Routers entspricht. Der von diesem Router gemeldete Präsenzstatus wird dieser Zone zugeordnet.",
@@ -360,15 +376,17 @@
       "options_deploy_failed": {
         "title": "Übertragung fehlgeschlagen",
         "description": "Die Übertragung der MQTT-Präsenz-Skripte ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung und den freien Speicherplatz deines Routers.",
-        "data": {
-          "action": "Nächster Schritt"
+        "menu_options": {
+          "options_do_deploy_mqtt_presence": "Erneut versuchen",
+          "options_mqtt_presence": "Zurück zu den MQTT-Präsenz-Einstellungen"
         }
       },
       "options_remove_failed": {
         "title": "Entfernung fehlgeschlagen",
         "description": "Das Entfernen der MQTT-Präsenz-Skripte vom Router ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Verbindung deines Routers.",
-        "data": {
-          "action": "Nächster Schritt"
+        "menu_options": {
+          "options_do_remove_mqtt_presence": "Erneut versuchen",
+          "init": "Zurück zu den Optionen"
         }
       },
       "options_redeploy_user": {
@@ -379,11 +397,15 @@
           "password": "Root Passwort"
         }
       },
+      "options_do_redeploy_user": {
+        "title": "Benutzer wird neu erstellt"
+      },
       "options_redeploy_user_failed": {
         "title": "Neuübertragung fehlgeschlagen",
         "description": "Die Neuübertragung des Home Assistant Benutzers ist fehlgeschlagen.\n\n**Fehler:**\n```\n{error}\n```\n\nBitte prüfe die Zugangsdaten und stelle sicher, dass der Router erreichbar ist.",
-        "data": {
-          "action": "Nächster Schritt"
+        "menu_options": {
+          "options_redeploy_user": "Erneut versuchen",
+          "init": "Zurück zu den Optionen"
         }
       },
       "options_select_devices": {
@@ -395,6 +417,13 @@
           "force_wireless_macs": "Drahtlose MACs erzwingen (Eine pro Zeile)"
         }
       }
+    },
+    "abort": {
+      "unknown": "Ein unerwarteter Fehler ist aufgetreten. Details stehen im Home-Assistant-Protokoll."
+    },
+    "progress": {
+      "options_do_deploy_mqtt_presence": "Die Skripte zur Präsenzerkennung werden auf den Router übertragen. Das kann einen Moment dauern.",
+      "options_do_redeploy_user": "Der Home Assistant Benutzer und seine Berechtigungen werden auf dem Router neu angelegt."
     }
   },
   "selector": {
