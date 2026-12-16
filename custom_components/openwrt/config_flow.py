@@ -230,7 +230,9 @@ class OpenWrtConfigFlow(
             )
 
         title = hostname if hostname else host
-        return await self.async_finish_with_privacy(title=title, data=data, options=options)
+        return await self.async_finish_with_privacy(
+            title=title, data=data, options=options
+        )
 
 
 __all__ = [
