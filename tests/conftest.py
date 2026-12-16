@@ -220,14 +220,6 @@ class MockConfigFlow:
             "description_placeholders": kwargs.get("description_placeholders"),
         }
 
-    def async_show_menu(self, *args, **kwargs):
-        return {
-            "type": "MENU",
-            "step_id": kwargs.get("step_id"),
-            "menu_options": kwargs.get("menu_options"),
-            "description_placeholders": kwargs.get("description_placeholders"),
-        }
-
     def async_create_entry(self, *args, **kwargs):
         return {
             "type": "CREATE_ENTRY",
@@ -237,6 +229,9 @@ class MockConfigFlow:
 
     def async_abort(self, *args, **kwargs):
         return {"type": "ABORT", "reason": kwargs.get("reason")}
+
+    def async_show_menu(self, *args, **kwargs):
+        return {"type": "MENU", **kwargs}
 
     def async_show_progress(self, *args, **kwargs):
         return {"type": "SHOW_PROGRESS", **kwargs}

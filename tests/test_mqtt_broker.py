@@ -363,6 +363,7 @@ async def test_config_flow_creates_login_and_removes_it_on_failure(
             flow, flow.async_step_mqtt_zone({"mqtt_zone": "zone.home"})
         )
         assert result["step_id"] == "deploy_failed"
+        assert result["description_placeholders"] == {"error": "FAIL: broker"}
         ensure.assert_awaited_once()
         remove.assert_awaited_once_with(hass, username)
 
@@ -501,6 +502,8 @@ async def test_options_disable_after_failed_deploy_keeps_saved_login(
         )
         result = await run_step(flow, flow.async_step_options_do_deploy_mqtt_presence())
         assert result["step_id"] == "options_deploy_failed"
+        assert result["description_placeholders"] == {"error": "FAIL: broker"}
+        assert "options_mqtt_presence" in result["menu_options"]
         result = await flow.async_step_options_mqtt_presence()
         assert result["step_id"] == "options_mqtt_presence"
         with patch.object(flow, "async_step_options_permissions", AsyncMock()):
@@ -573,6 +576,7 @@ async def test_options_disable_revokes_login_before_router_cleanup(
     ):
         result = await run_step(flow, flow.async_step_options_do_remove_mqtt_presence())
     assert result["step_id"] == "options_remove_failed"
+    assert result["description_placeholders"] == {"error": "unreachable"}
     remove.assert_awaited_once_with(hass, USERNAME)
 
 

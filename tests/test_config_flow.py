@@ -666,6 +666,39 @@ async def test_repair_success_continues_like_setup(hass) -> None:
     assert result.get("step_id") == "mqtt_presence"
 
 
+async def test_diagnostics_offers_repair_or_login(hass) -> None:
+    """The report ends in a menu: repair (asking for SSH unless root) or log in again."""
+    from custom_components.openwrt.config_flow import OpenWrtConfigFlow
+
+    flow = OpenWrtConfigFlow()
+    flow.hass = hass
+    flow._data = {"host": "192.0.2.1", "username": "homeassistant", "password": "x"}
+    flow._diagnostic_report = "RPC endpoint returned 404"
+
+    with patch(
+        "custom_components.openwrt.flows.provisioning.translation.async_get_translations",
+        AsyncMock(return_value={}),
+    ):
+        result = await flow.async_step_diagnostics()
+    assert result["type"] == "MENU"
+    assert result["menu_options"] == ["start_repair", "login"]
+    assert result["description_placeholders"]["report"] == "RPC endpoint returned 404"
+
+    # Back to the form the failed login came from, such as the SSH one
+    flow._connection_form = flow.async_step_ssh
+    result = await flow.async_step_login()
+    assert result["step_id"] == "ssh"
+
+    result = await flow.async_step_start_repair()
+    assert result["step_id"] == "repair_credentials"
+
+    flow._data["username"] = "root"
+    with patch.object(flow, "async_step_run_repair", AsyncMock()) as run_repair:
+        await flow.async_step_start_repair()
+    run_repair.assert_awaited_once()
+    assert (flow._repair_username, flow._repair_password) == ("root", "x")
+
+
 async def test_repair_failed_step(hass, run_step) -> None:
     """A failed repair can be retried or left via the diagnostics step."""
     from custom_components.openwrt.config_flow import OpenWrtConfigFlow
@@ -677,23 +710,12 @@ async def test_repair_failed_step(hass, run_step) -> None:
     with patch(
         "custom_components.openwrt.flows.provisioning.SshClient"
     ) as mock_ssh_cls:
-        mock_ssh_cls.return_value.connect = AsyncMock(side_effect=TimeoutError())
+        mock_ssh_cls.return_value.connect = AsyncMock(side_effect=OSError("no route"))
         result = await run_step(flow, flow.async_step_run_repair())
-    assert result["type"].lower() == "form"
+    assert result["type"] == "MENU"
     assert result["step_id"] == "repair_failed"
-    assert result["data_schema"] is not None
-
-    with patch.object(
-        flow, "async_step_run_repair", new_callable=AsyncMock
-    ) as mock_run_repair:
-        await flow.async_step_repair_failed({"run_repair": True})
-        mock_run_repair.assert_awaited_once()
-
-    with patch.object(
-        flow, "async_step_diagnostics", new_callable=AsyncMock
-    ) as mock_diagnostics:
-        await flow.async_step_repair_failed({"run_repair": False})
-        mock_diagnostics.assert_awaited_once()
+    assert result["menu_options"] == ["run_repair", "diagnostics"]
+    assert "no route" in result["description_placeholders"]["error"]
 
 
 async def test_repair_retry_installs_again(hass, run_step) -> None:
@@ -727,9 +749,8 @@ async def test_repair_retry_installs_again(hass, run_step) -> None:
     ):
         result = await run_step(flow, flow.async_step_run_repair())
         assert result["step_id"] == "repair_failed"
-        result = await run_step(
-            flow, flow.async_step_repair_failed({"run_repair": True})
-        )
+        assert "run_repair" in result["menu_options"]
+        result = await run_step(flow, flow.async_step_run_repair())
 
     assert result["step_id"] == "repair_failed"
     installs = [

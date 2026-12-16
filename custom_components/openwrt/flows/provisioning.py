@@ -278,17 +278,7 @@ class ProvisioningFlowMixin:
         self,
         user_input: dict[str, Any] | None = None,
     ) -> ConfigFlowResult:
-        """Show diagnostic report after failure."""
-        if user_input is not None:
-            if user_input.get("run_repair"):
-                if self._data.get(CONF_USERNAME) == "root":
-                    self._repair_username = "root"
-                    self._repair_password = self._data.get(CONF_PASSWORD, "")
-                    self._repair_port = 22
-                    return await self.async_step_run_repair()
-                return await self.async_step_repair_credentials()
-            return await self.async_step_credentials()
-
+        """Show the diagnostic report, then offer a repair or the login again."""
         # Get translations for footer elements
         translations = await translation.async_get_translations(
             self.hass, self.hass.config.language, "config", [DOMAIN]
@@ -300,15 +290,9 @@ class ProvisioningFlowMixin:
                 return translations[full_key]
             return default
 
-        schema = vol.Schema(
-            {
-                vol.Optional("run_repair", default=False): bool,
-            }
-        )
-
-        return self.async_show_form(
+        return self.async_show_menu(
             step_id="diagnostics",
-            data_schema=schema,
+            menu_options=["start_repair", "login"],
             description_placeholders={
                 "report": self._diagnostic_report or "No diagnostic data available.",
                 "footer_title": t("diagnostics_footer_title", "How to use this report"),
@@ -322,6 +306,23 @@ class ProvisioningFlowMixin:
                 "issues_url": "https://github.com/FaserF/ha-openwrt/issues",
             },
         )
+
+    async def async_step_start_repair(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Repair right away with a root login, else ask for SSH credentials."""
+        if self._data.get(CONF_USERNAME) == "root":
+            self._repair_username = "root"
+            self._repair_password = self._data.get(CONF_PASSWORD, "")
+            self._repair_port = 22
+            return await self.async_step_run_repair()
+        return await self.async_step_repair_credentials()
+
+    async def async_step_login(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Go back to the login form the failed test came from."""
+        return await self._connection_form()
 
     async def async_step_repair_credentials(
         self,
@@ -452,18 +453,12 @@ class ProvisioningFlowMixin:
         return await self.async_step_repair_success()
 
     async def async_step_repair_failed(
-        self,
-        user_input: dict[str, Any] | None = None,
+        self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Let the user retry the repair or go back to the diagnostics."""
-        if user_input is not None:
-            if user_input.get("run_repair"):
-                return await self.async_step_run_repair()
-            return await self.async_step_diagnostics()
-
-        return self.async_show_form(
+        return self.async_show_menu(
             step_id="repair_failed",
-            data_schema=vol.Schema({vol.Optional("run_repair", default=True): bool}),
+            menu_options=["run_repair", "diagnostics"],
             description_placeholders={"error": self._repair_error or "Unknown error"},
         )
 

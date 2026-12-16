@@ -265,7 +265,12 @@ class AuthFlowMixin:
                 vol.Optional(
                     CONF_DHCP_SOFTWARE,
                     default=self._data.get(CONF_DHCP_SOFTWARE, "auto"),
-                ): vol.In(["auto", "dnsmasq", "odhcpd", "none"]),
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=["auto", "dnsmasq", "odhcpd", "none"],
+                        translation_key="dhcp_software",
+                    ),
+                ),
                 vol.Optional(
                     CONF_PORT,
                     default=self._data.get(CONF_PORT, DEFAULT_PORT_SSH),

@@ -24,13 +24,44 @@ try:
     import probatio as vol
 except ImportError:
     import voluptuous as vol
-from homeassistant import config_entries
-from homeassistant.helpers.selector import (
-    BooleanSelector,
-    NumberSelector,
-    NumberSelectorConfig,
-    NumberSelectorMode,
-)
+try:
+    from homeassistant import config_entries
+    from homeassistant.helpers.selector import (
+        BooleanSelector,
+        NumberSelector,
+        NumberSelectorConfig,
+        NumberSelectorMode,
+    )
+except ImportError:  # Standalone / test environments without Home Assistant installed
+
+    class _FallbackConfigFlow:
+        def __init_subclass__(cls, **kwargs: Any) -> None:
+            pass
+
+    class _FallbackOptionsFlow:
+        config_entry: Any = None
+
+    class _FallbackConfigEntries:
+        ConfigFlow = _FallbackConfigFlow
+        OptionsFlow = _FallbackOptionsFlow
+        ConfigFlowResult = dict
+        SOURCE_IMPORT = "import"
+
+    class _FallbackSelector:
+        def __init__(self, config: Any = None) -> None:
+            self.config = config
+
+        def __call__(self, value: Any) -> Any:
+            return value
+
+    class _FallbackNumberSelectorMode:
+        BOX = "box"
+
+    config_entries = _FallbackConfigEntries()  # type: ignore[assignment]
+    BooleanSelector = _FallbackSelector
+    NumberSelector = _FallbackSelector
+    NumberSelectorConfig = dict
+    NumberSelectorMode = _FallbackNumberSelectorMode
 
 _LOGGER = logging.getLogger(__name__)
 
