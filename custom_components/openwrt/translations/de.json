@@ -29,7 +29,7 @@
           "connection_type": "Verbindungstyp"
         },
         "data_description": {
-          "connection_type": "ubus ist am schnellsten und braucht uhttpd-mod-ubus. LuCI RPC braucht luci-mod-rpc. SSH kommt ohne Webserver aus, ist aber langsamer und belastet den Router mehr."
+          "connection_type": "ubus ist am schnellsten und braucht uhttpd-mod-ubus. LuCI RPC braucht luci-mod-rpc. SSH kommt ohne Webserver aus, ist aber langsamer und belastet den Router mehr. uapi meldet sich mit einem API-Token statt eines Passworts an, bietet aber keine Client-Listen, keinen Neustart und keine Backups."
         }
       },
       "credentials": {
@@ -294,9 +294,6 @@
     },
     "abort": {
       "already_configured": "Dieser Router ist bereits konfiguriert.",
-      "already_in_progress": "Ein Einrichtungs-Vorgang für diesen Router läuft bereits.",
-      "reauth_successful": "Die erneute Authentifizierung war erfolgreich.",
-      "reconfigure_successful": "Die Neukonfiguration war erfolgreich.",
       "unique_id_mismatch": "Der Router unter dieser Adresse ist nicht der, mit dem dieser Eintrag eingerichtet wurde. Wenn der Router eine neue Adresse hat, ändere sie über **Neu konfigurieren**.",
       "mqtt_remove_failed": "Die MQTT-Präsenzerkennung konnte nicht vom Router entfernt werden, daher wurde nichts geändert. Prüfe die Verbindung zum Router und versuche es erneut.\n\n**Fehler:** {error}",
       "no_host": "Das entdeckte Gerät hat keine gültige Host-Adresse.",

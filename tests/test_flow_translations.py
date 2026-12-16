@@ -522,6 +522,19 @@ def test_en_matches_strings() -> None:
 
 
 @pytest.mark.parametrize("path", TRANSLATION_FILES, ids=lambda p: p.name)
+def test_same_keys_as_strings(path: Path) -> None:
+    """A translation has every text strings.json has, and nothing else."""
+    strings = _leaves(
+        json.loads((INTEGRATION_DIR / "strings.json").read_text(encoding="utf-8"))
+    ).keys()
+    translated = _leaves(json.loads(path.read_text(encoding="utf-8"))).keys()
+    assert strings == translated, (
+        f"{path.name} lacks {sorted(strings - translated)} "
+        f"and has extra {sorted(translated - strings)}"
+    )
+
+
+@pytest.mark.parametrize("path", TRANSLATION_FILES, ids=lambda p: p.name)
 def test_same_placeholders_as_strings(path: Path) -> None:
     """A translation fills the same {placeholders} as the English text."""
     strings = _leaves(
@@ -539,19 +552,8 @@ def test_same_placeholders_as_strings(path: Path) -> None:
 
 
 # Abort reasons Home Assistant raises itself, inside the helper that names them.
-# Since 2026.10 it translates all but already_configured itself, but older
-# versions show the key raw without these strings.
-# TODO: drop already_in_progress, reauth_successful and reconfigure_successful
-# once the integration supports only Home Assistant 2026.10 and newer
-# (https://github.com/home-assistant/core/pull/181147,
-# https://github.com/home-assistant/core/pull/181154,
-# https://github.com/home-assistant/core/pull/180723).
-HA_REASONS = {
-    "already_configured": "_abort_if_unique_id_configured",
-    "already_in_progress": "async_set_unique_id",
-    "reauth_successful": "async_update_reload_and_abort",
-    "reconfigure_successful": "async_update_reload_and_abort",
-}
+# Core translates all of them except already_configured.
+HA_REASONS = {"already_configured": "_abort_if_unique_id_configured"}
 
 
 @pytest.mark.parametrize("path", TRANSLATION_FILES, ids=lambda p: p.name)
@@ -573,7 +575,6 @@ def test_no_unused_error_or_abort(path: Path) -> None:
         if key not in names and HA_REASONS.get(key) not in names
     ]
     assert not unused, f"{path.name} has reasons nothing raises: {unused}"
-    # Kept for releases before 2026.10, see the TODO above
     assert HA_REASONS.keys() <= translations["config"]["abort"].keys()
 
 
