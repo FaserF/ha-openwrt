@@ -9,7 +9,6 @@ from typing import Any
 from homeassistant.config_entries import (
     SOURCE_RECONFIGURE,
     ConfigEntry,
-    ConfigFlow,
     ConfigFlowResult,
 )
 from homeassistant.const import CONF_HOST
@@ -18,6 +17,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import selector, translation
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .config_flow_base import BaseConfigFlow
 from .const import (
     CONF_ASU_URL,
     CONF_CONSIDER_HOME,
@@ -76,7 +76,7 @@ class OpenWrtConfigFlow(
     AuthFlowMixin,
     ProvisioningFlowMixin,
     FeaturesFlowMixin,
-    ConfigFlow,
+    BaseConfigFlow,
     domain=DOMAIN,
 ):  # type: ignore[call-arg]
     """Handle a config flow for OpenWrt."""
@@ -228,7 +228,7 @@ class OpenWrtConfigFlow(
             )
 
         title = hostname if hostname else host
-        return self.async_create_entry(title=title, data=data, options=options)
+        return await self.async_finish_with_privacy(title=title, data=data, options=options)
 
 
 __all__ = [
