@@ -221,8 +221,9 @@ async def _begin(client: OpenWrtClient) -> dict[str, Any]:
     """Start a change under entry_lock: read the dhcp config, unless it is not clean.
 
     A commit and a revert act on the whole config, so nothing may be written (or even
-    compared with) while it has staged changes: an open LuCI session, or a write that
-    was interrupted. The read shows those changes as if they were saved.
+    compared with) while it has staged changes, such as a write that was interrupted.
+    The read shows those changes as if they were saved. Over ubus only the changes of
+    this client's own rpcd session are visible; over SSH and LuCI RPC all are.
     """
     try:
         staged = await client.uci_changes(DHCP_CONFIG)
