@@ -1,0 +1,4 @@
+type: ha-integration
+frontend:
+  enabled: true
+  mode: ha-panel

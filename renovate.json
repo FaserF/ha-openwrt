@@ -15,9 +15,55 @@
       "enabled": true
     },
     {
-      "matchUpdateTypes": ["minor", "patch"],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
       "matchCurrentVersion": "!/^0/",
       "automerge": true
+    },
+    {
+      "description": "Keep GitHub Actions at @Major or @Major.Minor (disable patch & digest PRs to reduce runner/review load)",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchUpdateTypes": [
+        "patch",
+        "pin",
+        "digest"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Pin FaserF/repo-template reusable workflows to @major only (e.g. @v1); skip minor/patch PRs",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchPackageNames": [
+        "/^FaserF\\/repo-template/"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "pin",
+        "digest"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Group FaserF/repo-template script & template sync updates into one PR per release",
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "matchPackageNames": [
+        "/^FaserF\\/repo-template/"
+      ],
+      "groupName": "FaserF/repo-template",
+      "pinDigests": false,
+      "automerge": false,
+      "addLabels": [
+        "template-sync"
+      ]
     }
   ],
   "github-actions": {
@@ -29,8 +75,22 @@
       "managerFilePatterns": [
         "//custom_components/openwrt/helpers/mqtt_presence.py//"
       ],
-      "matchStrings": ["# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+REPO_URL = \"https://raw.githubusercontent.com/[^/]+/[^/]+/(?<currentDigest>[a-f0-9]+)\""],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+REPO_URL = \"https://raw.githubusercontent.com/[^/]+/[^/]+/(?<currentDigest>[a-f0-9]+)\""
+      ],
       "currentValueTemplate": "main"
+    },
+    {
+      "customType": "regex",
+      "description": "Track FaserF/repo-template release version in .github/template-sync.json",
+      "managerFilePatterns": [
+        "/^\\.github/template-sync\\.json$/"
+      ],
+      "matchStrings": [
+        "\"template_ref\":\\s*\"(?<currentValue>v[^\"]+)\""
+      ],
+      "depNameTemplate": "FaserF/repo-template",
+      "datasourceTemplate": "github-releases"
     }
   ]
 }

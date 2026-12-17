@@ -1,90 +1,191 @@
-import { LitElement, css, html } from "lit";
+import { LitElement, html, nothing, svg } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { haUiTokens } from "../../shared/ha-ui/tokens.css";
+import repoMeta from "virtual:ha-repo-meta";
+import {
+  type AboutViewState,
+  type ConfigHassApi,
+  type ConfigViewState,
+  type HaNavItem,
+  fetchOpenGitHubIssues,
+  haAboutStyles,
+  haConfigStyles,
+  haControlStyles,
+  haPanelShellStyles,
+  haUiPrimitiveStyles,
+  haUiTokens,
+  loadIntegrationOptionsFlow,
+  renderAboutView,
+  renderConfigView,
+  renderConnectionPulse,
+  renderHaNav,
+  renderHaTopBar,
+  renderSkeletonCards,
+  renderToast,
+  submitIntegrationOptionsFlow,
+} from "../../shared/ha-ui";
 import type { HassLike, XraySnapshot } from "../../shared/types";
+import { renderOpenWrtClients } from "./clients-view";
+import { renderOpenWrtOverview } from "./overview-view";
+
+type TabId = "overview" | "clients" | "system";
 
 @customElement("openwrt-xray-panel")
 export class OpenWrtXrayPanel extends LitElement {
-  @property({ attribute: false }) public hass?: HassLike;
+  static styles = [haUiTokens, haPanelShellStyles, haUiPrimitiveStyles, haControlStyles, haAboutStyles, haConfigStyles];
+
+  @property({ attribute: false }) public hass?: HassLike & ConfigHassApi;
+  @state() private _tab: TabId = "overview";
+  @state() private _sysTab: "config" | "about" = "config";
   @state() private _snap?: XraySnapshot;
   @state() private _filter = "";
-  @state() private _error = "";
+  @state() private _band = "all";
+  @state() private _busy = false;
+  @state() private _err = "";
+  @state() private _about: AboutViewState = {
+    subTab: "overview",
+    readmeSectionId: repoMeta.readmeSections[0]?.id ?? "overview",
+  };
+  @state() private _cfg: ConfigViewState = { values: {} };
 
-  static styles = [haUiTokens, css`
-    :host { display: block; min-height: 100vh; background: var(--primary-background-color); color: var(--primary-text-color); font-family: var(--paper-font-body1_-_font-family, sans-serif); }
-    .wrap { max-width: 1120px; margin: 0 auto; padding: 20px; animation: ha-tab-enter 240ms var(--ha-ui-spring) both; }
-    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
-    h1 { margin: 0; font-size: 1.4rem; letter-spacing: -0.015em; }
-    .routers { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 18px; }
-    .card {
-      background: var(--ha-ui-glass-bg);
-      backdrop-filter: var(--ha-ui-glass-blur); -webkit-backdrop-filter: var(--ha-ui-glass-blur);
-      border: 1px solid var(--ha-ui-glass-border);
-      box-shadow: var(--ha-ui-glass-highlight), var(--ha-ui-shadow-soft);
-      border-radius: 16px; padding: 14px;
-      transition: transform var(--ha-ui-spring-fast), border-color 160ms ease;
+  willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has("hass") && this.hass && !this._snap && !this._busy) {
+      void this._load();
     }
-    .card:hover { border-color: color-mix(in srgb, var(--primary-color, #03a9f4) 40%, var(--ha-ui-glass-border)); }
-    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; background: var(--success-color, #16a34a); color: #fff; }
-    .badge.off { background: var(--error-color, #dc2626); }
-    input { padding: 7px 11px; border-radius: 10px; border: 1px solid var(--ha-ui-glass-border); background: var(--ha-ui-glass-bg); color: var(--primary-text-color); }
-    button { border: 1px solid var(--ha-ui-glass-border); border-radius: 10px; padding: 7px 14px; cursor: pointer; background: var(--primary-color); color: var(--text-primary-color, #fff); font-weight: 600; transition: transform var(--ha-ui-spring-fast), opacity 160ms ease; }
-    button:hover { transform: translate3d(0, -1px, 0); opacity: 0.92; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--ha-ui-glass-border); }
-    .err { color: var(--error-color, #dc2626); margin-bottom: 12px; }
-  `];
-
-  protected updated(changed: Map<string, unknown>): void {
-    if (changed.has("hass") && this.hass && !this._snap) void this._load();
   }
 
   private async _load(): Promise<void> {
     if (!this.hass) return;
-    this._error = "";
+    this._busy = true;
+    this._err = "";
     try {
       this._snap = await this.hass.callWS<XraySnapshot>({ type: "openwrt/xray_snapshot" });
     } catch (err) {
-      this._error = err instanceof Error ? err.message : String(err);
+      this._err = err instanceof Error ? err.message : String(err);
+    } finally {
+      this._busy = false;
+    }
+  }
+
+  private _openSystem(sub: "config" | "about" = "config"): void {
+    this._tab = "system";
+    this._sysTab = sub;
+    if (sub === "config" && this.hass && !this._cfg.entries && !this._cfg.loading) {
+      void this._loadConfig();
+    }
+    if (sub === "about" && this._about.subTab === "issues" && !this._about.issues && !this._about.issuesLoading) {
+      void this._loadIssues();
+    }
+  }
+
+  private async _loadConfig(entryId?: string): Promise<void> {
+    if (!this.hass) return;
+    this._cfg = { ...this._cfg, loading: true, error: "", savedMsg: "" };
+    try {
+      const patch = await loadIntegrationOptionsFlow(this.hass, repoMeta.domain, entryId);
+      this._cfg = { ...this._cfg, ...patch };
+    } catch (err) {
+      this._cfg = { ...this._cfg, loading: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+
+  private async _saveConfig(): Promise<void> {
+    const flowId = this._cfg.flow?.flow_id;
+    if (!this.hass || !flowId) return;
+    this._cfg = { ...this._cfg, saving: true, error: "", savedMsg: "" };
+    try {
+      await submitIntegrationOptionsFlow(this.hass, flowId, this._cfg.values);
+      this._cfg = { ...this._cfg, saving: false, savedMsg: "Options saved." };
+    } catch (err) {
+      this._cfg = { ...this._cfg, saving: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+
+  private async _loadIssues(): Promise<void> {
+    this._about = { ...this._about, issuesLoading: true, issuesError: "" };
+    try {
+      const issues = await fetchOpenGitHubIssues(repoMeta.githubRepo);
+      this._about = { ...this._about, issues, issuesLoading: false };
+    } catch (err) {
+      this._about = { ...this._about, issuesLoading: false, issuesError: err instanceof Error ? err.message : String(err) };
     }
   }
 
   protected render() {
-    const q = this._filter.trim().toLowerCase();
-    const clients = (this._snap?.clients ?? []).filter(
-      (c) => !q || c.hostname.toLowerCase().includes(q) || c.ip.includes(q) || c.mac.toLowerCase().includes(q) || c.ssid.toLowerCase().includes(q)
-    );
+    const routers = this._snap?.routers ?? [];
+    const anyOnline = routers.some((r) => r.online);
+    const tabs: HaNavItem<"overview" | "clients">[] = [
+      { id: "overview", label: "Overview", badge: routers.length || undefined, icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>` },
+      { id: "clients", label: "Clients", badge: this._snap?.clients?.length || undefined, icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 6h18V4H4c-1.1 0-2 .9-2 2v11H0v3h14v-3H4V6zm19 2h-6c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h6c.55 0 1-.45 1-1V9c0-.55-.45-1-1-1zm-1 9h-4v-7h4v7z"/></svg>` },
+    ];
+    const icon = svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/></svg>`;
+    const actions = html`
+      ${this._snap ? renderConnectionPulse(anyOnline, anyOnline ? "Mesh Online" : "Offline") : nothing}
+      <button class="ha-icon-btn" ?disabled=${this._busy} title="Refresh" aria-label="Refresh" @click=${() => this._load()}>
+        <svg class=${this._busy ? "ha-spin" : ""} width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
+        </svg>
+      </button>
+    `;
+
     return html`
-      <div class="wrap">
-        <header>
-          <h1>OpenWrt Network X-Ray</h1>
-          <div style="display:flex;gap:8px;">
-            <input placeholder="Filter host, IP, MAC, SSID..." .value=${this._filter} @input=${(e: Event) => (this._filter = (e.target as HTMLInputElement).value)} />
-            <button @click=${this._load}>Refresh</button>
-          </div>
-        </header>
-        ${this._error ? html`<div class="err">${this._error}</div>` : ""}
-        <div class="routers">
-          ${(this._snap?.routers ?? []).map((r) => html`
-            <div class="card">
-              <div style="display:flex;justify-content:space-between;align-items:center;">
-                <strong>${r.host}</strong>
-                <span class="badge ${r.online ? "" : "off"}">${r.online ? "Online" : "Offline"}</span>
-              </div>
-              <div style="font-size:0.82rem;color:var(--secondary-text-color);margin:6px 0;">${r.model} · ${r.firmware}</div>
-              <div style="font-size:0.85rem;">Clients: <b>${r.client_count}</b> · CPU: <b>${r.cpu_load}%</b> · RAM: <b>${r.mem_pct}%</b></div>
-            </div>
-          `)}
-        </div>
-        <div class="card">
-          <table>
-            <thead><tr><th>Hostname</th><th>IP</th><th>MAC</th><th>SSID</th><th>Signal</th><th>Router</th></tr></thead>
-            <tbody>
-              ${clients.map((c) => html`<tr><td>${c.hostname || "—"}</td><td>${c.ip}</td><td>${c.mac}</td><td>${c.ssid || "Wired"}</td><td>${c.signal ?? "—"}</td><td>${c.router_host}</td></tr>`)}
-            </tbody>
-          </table>
-        </div>
+      ${renderHaTopBar({
+        host: this,
+        title: "OpenWrt Network X-Ray",
+        icon,
+        actions,
+        showBack: this._tab !== "overview",
+        onBack: () => (this._tab = "overview"),
+      })}
+      <div class="ha-content">
+        ${!this._snap
+          ? renderSkeletonCards(3, 96)
+          : this._tab === "overview"
+            ? renderOpenWrtOverview(this._snap, this._busy, () => void this._load())
+            : this._tab === "clients"
+              ? renderOpenWrtClients(
+                  this._snap.clients ?? [],
+                  this._filter,
+                  this._band,
+                  (q) => (this._filter = q),
+                  (b) => (this._band = b),
+                )
+              : html`
+                  <div class="ha-subtabs">
+                    <button class="ha-subtab ${this._sysTab === "config" ? "active" : ""}" @click=${() => this._openSystem("config")}>
+                      Integration Config
+                    </button>
+                    <button class="ha-subtab ${this._sysTab === "about" ? "active" : ""}" @click=${() => this._openSystem("about")}>
+                      About & README
+                    </button>
+                  </div>
+                  ${this._sysTab === "config"
+                    ? renderConfigView(
+                        repoMeta.domain,
+                        this._cfg,
+                        (k, v) => (this._cfg = { ...this._cfg, values: { ...this._cfg.values, [k]: v } }),
+                        () => void this._saveConfig(),
+                        (eid) => void this._loadConfig(eid),
+                        this,
+                      )
+                    : renderAboutView(
+                        repoMeta,
+                        this._about,
+                        (patch) => {
+                          this._about = { ...this._about, ...patch };
+                          if (patch.subTab === "issues" && !this._about.issues && !this._about.issuesLoading) {
+                            void this._loadIssues();
+                          }
+                        },
+                        () => void this._loadIssues(),
+                      )}
+                `}
       </div>
+      ${renderHaNav(tabs, this._tab === "system" ? "overview" : this._tab, (id) => (this._tab = id), "OpenWrt sections", {
+        active: this._tab === "system",
+        label: "Config & About",
+        onClick: () => this._openSystem(this._sysTab),
+      })}
+      ${renderToast(this._err, "err", undefined, undefined, () => (this._err = ""))}
     `;
   }
 }
