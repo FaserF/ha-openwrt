@@ -89,7 +89,7 @@ Creates a static lease, or updates the one that shares a MAC address with `mac`.
 
 How it writes:
 
-- It does nothing while the router has unsaved DHCP changes, from an open LuCI session or an interrupted write, and says so. Revert them in LuCI or with `uci revert dhcp` on the router.
+- It does nothing while the dhcp config has changes that are not committed, and says so (`uci revert dhcp` on the router drops them, `uci commit dhcp` keeps them). Which changes it can see depends on the connection, see [Applying changes](#applying-changes).
 - A change that fails before it is saved is discarded, and so is one that is cancelled.
 - Once the change is saved it reloads dnsmasq, and odhcpd first when that is the main DHCP server (`maindhcp` set), because the names of the leases are served by dnsmasq either way. A change the router rejects reloads nothing. If a reload fails, the change stays saved and the action reports it.
 - A reload that did not finish (it failed, was cancelled, or the commit's answer was lost) is remembered, and the next `set_static_lease` or `delete_static_lease` does it: after its own change, or alone when it changes nothing. Deleting the entry that broke the reload is a way to recover. The memory is in Home Assistant only: reloading the integration or restarting Home Assistant forgets it, and the router then picks the change up with its next reload.
@@ -110,12 +110,21 @@ Deprecated: use `openwrt.set_static_lease`. It is the same action: it takes the 
 
 ## `openwrt.delete_static_lease`
 
-Deletes every static lease that has one of the given MAC addresses. A MAC address without a lease does nothing, and a MAC address that two leases share (LuCI allows it for different interfaces) is refused, because it is not clear which to delete. Like `set_static_lease`, it does not run while the router has unsaved DHCP changes, and it reloads the DHCP server afterwards in the same way.
+Deletes every static lease that has one of the given MAC addresses. A MAC address without a lease does nothing, and a MAC address that two leases share (LuCI allows it for different interfaces) is refused, because it is not clear which to delete. Like `set_static_lease`, it does not run while the dhcp config has uncommitted changes, and it reloads the DHCP server afterwards in the same way.
 
 - **`config_entry_id`**: The router (the deprecated `entry_id` is still accepted).
 - **`mac`**: MAC address of the device. A list deletes the leases of all its addresses.
 
 These four actions are only available to administrators.
+
+### Applying changes
+
+- Every write that changes the config restarts dnsmasq, as LuCI's Save and Apply does. On the tested router DNS and DHCP are unavailable for about 3 to 5 seconds. A call that repeats the stored values changes nothing and reloads nothing.
+- Uncommitted changes in the dhcp config are refused, but what the integration can see depends on the connection. Over ubus, uncommitted changes belong to the rpcd session that made them: the integration sees only what its own interrupted write left behind, not changes staged from a shell and not the unsaved edits of an open LuCI page, and a LuCI page does not see the integration's either. Over SSH and LuCI RPC the staging area (`/tmp/.uci`) is shared, so changes staged from a shell or by another client are refused too.
+
+### What was tested
+
+On a real router, with OpenWrt 25.12.6 and dnsmasq 2.93 over ubus HTTP. The case where odhcpd is the main DHCP server and the SSH and LuCI RPC connections have not been tried on a real router.
 
 ## `openwrt.list_dns_records`
 
@@ -198,3 +207,7 @@ Deletes every record with the given `type` and `name` (and `rrnumber` for a raw 
 - **`rrnumber`**: `RR`: the record type number.
 
 These three actions are only available to administrators.
+
+### Tested on a real router
+
+A, HTTPS, raw and CNAME records were written, answered by dnsmasq and deleted on OpenWrt 25.12.6 with dnsmasq 2.93 over ubus HTTP. Every write restarts dnsmasq, as described under Applying changes.
