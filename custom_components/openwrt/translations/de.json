@@ -29,7 +29,7 @@
           "connection_type": "Verbindungstyp"
         },
         "data_description": {
-          "connection_type": "ubus ist am schnellsten und braucht uhttpd-mod-ubus. LuCI RPC braucht luci-mod-rpc. SSH kommt ohne Webserver aus, ist aber langsamer und belastet den Router mehr."
+          "connection_type": "ubus ist am schnellsten und braucht uhttpd-mod-ubus. LuCI RPC braucht luci-mod-rpc. SSH kommt ohne Webserver aus, ist aber langsamer und belastet den Router mehr. uapi meldet sich mit einem API-Token statt eines Passworts an, erkennt Geräte nur über DHCP-Leases und bietet keinen Neustart und keine Backups."
         }
       },
       "credentials": {
@@ -294,9 +294,6 @@
     },
     "abort": {
       "already_configured": "Dieser Router ist bereits konfiguriert.",
-      "already_in_progress": "Ein Einrichtungs-Vorgang für diesen Router läuft bereits.",
-      "reauth_successful": "Die erneute Authentifizierung war erfolgreich.",
-      "reconfigure_successful": "Die Neukonfiguration war erfolgreich.",
       "unique_id_mismatch": "Der Router unter dieser Adresse ist nicht der, mit dem dieser Eintrag eingerichtet wurde. Wenn der Router eine neue Adresse hat, ändere sie über **Neu konfigurieren**.",
       "mqtt_remove_failed": "Die MQTT-Präsenzerkennung konnte nicht vom Router entfernt werden, daher wurde nichts geändert. Prüfe die Verbindung zum Router und versuche es erneut.\n\n**Fehler:** {error}",
       "no_host": "Das entdeckte Gerät hat keine gültige Host-Adresse.",
@@ -1291,9 +1288,49 @@
         }
       }
     },
+    "list_static_leases": {
+      "name": "Statische Leases auflisten",
+      "description": "Gibt den Zustand des DHCP-Servers und die statischen Leases (Reservierungen) des Routers zurück, jeweils mit dem aktuellen Live-Lease.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Gerät",
+          "description": "Der OpenWrt-Router, der DHCP bereitstellt."
+        }
+      }
+    },
+    "set_static_lease": {
+      "name": "Statischen Lease setzen",
+      "description": "Erstellt einen statischen DHCP-Lease oder aktualisiert den, der eine MAC-Adresse teilt.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Gerät",
+          "description": "Der OpenWrt-Router, der DHCP bereitstellt."
+        },
+        "mac": {
+          "name": "MAC-Adresse",
+          "description": "Alle MAC-Adressen des Geräts, die den Lease identifizieren (eine bei den meisten Geräten, mehrere bei einem Gerät mit mehreren Netzwerkkarten). Der Lease behält genau diese."
+        },
+        "ip": {
+          "name": "IP-Adresse",
+          "description": "Die zuzuweisende IPv4-Adresse."
+        },
+        "name": {
+          "name": "Hostname",
+          "description": "Hostname des Geräts. Beim Aktualisieren bleibt er erhalten, wenn er fehlt."
+        },
+        "dns": {
+          "name": "In DNS veröffentlichen",
+          "description": "Ob der Hostname zusätzlich als lokaler DNS-Name veröffentlicht wird. Ein neuer Lease mit Hostname wird veröffentlicht, außer dies ist false; beim Aktualisieren bleibt der Wert erhalten, wenn er fehlt."
+        },
+        "leasetime": {
+          "name": "Lease-Dauer",
+          "description": "Lease-Dauer in Sekunden oder mit der Einheit m, h, d oder w, oder infinite. Beim Aktualisieren bleibt der Wert erhalten, wenn er fehlt."
+        }
+      }
+    },
     "add_static_lease": {
-      "name": "Statischen DHCP-Lease hinzufügen",
-      "description": "Fügt einen statischen DHCP-Lease hinzu und ersetzt einen vorhandenen Lease für dieselbe MAC-Adresse.",
+      "name": "Statischen DHCP-Lease hinzufügen (veraltet)",
+      "description": "Veraltet, stattdessen Statischen Lease setzen verwenden. Tut dasselbe, mit denselben Feldern (im YAML-Modus auch dns und leasetime) und entry_id statt config_entry_id, und aktualisiert den Lease, der eine MAC-Adresse teilt, an Ort und Stelle.",
       "fields": {
         "entry_id": {
           "name": "Gerät",
@@ -1309,23 +1346,195 @@
         },
         "name": {
           "name": "Hostname",
-          "description": "Optionaler Hostname für den Lease."
+          "description": "Optionaler Hostname für den Lease. Beim Aktualisieren bleibt er erhalten, wenn er fehlt."
         }
       }
     },
     "delete_static_lease": {
       "name": "Statischen DHCP-Lease löschen",
-      "description": "Löscht den statischen DHCP-Lease für eine MAC-Adresse.",
+      "description": "Löscht jeden statischen DHCP-Lease mit einer dieser MAC-Adressen.",
       "fields": {
-        "entry_id": {
+        "config_entry_id": {
           "name": "Gerät",
-          "description": "Der OpenWrt-Router."
+          "description": "Der OpenWrt-Router, der DHCP bereitstellt."
         },
         "mac": {
           "name": "MAC-Adresse",
-          "description": "Die MAC-Adresse des Geräts."
+          "description": "Die MAC-Adressen des Geräts. Jeder Lease mit einer davon wird gelöscht."
         }
       }
+    },
+    "list_dns_records": {
+      "name": "DNS-Einträge auflisten",
+      "description": "Gibt die lokalen DNS-Einträge des Routers zurück (A, AAAA, CNAME, HTTPS und andere Resource Records), jeweils mit der Angabe, ob sie bearbeitet werden können.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Gerät",
+          "description": "Der OpenWrt-Router, der DNS bereitstellt."
+        }
+      }
+    },
+    "set_dns_record": {
+      "name": "DNS-Eintrag setzen",
+      "description": "Erstellt einen lokalen DNS-Eintrag oder aktualisiert den mit diesem Typ und Namen. Eine Aktualisierung ersetzt alle Felder dieses Eintrags.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Gerät",
+          "description": "Der OpenWrt-Router, der DNS bereitstellt."
+        },
+        "type": {
+          "name": "Typ",
+          "description": "Der Eintragstyp. Zusammen mit dem Namen bestimmt er, welcher Eintrag aktualisiert wird."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Der DNS-Name, für den der Eintrag gilt."
+        },
+        "address": {
+          "name": "Adresse",
+          "description": "A- und AAAA-Einträge: die IPv4- oder IPv6-Adresse des Namens."
+        },
+        "target": {
+          "name": "Ziel",
+          "description": "CNAME-Einträge: der Name, auf den verwiesen wird. HTTPS-Einträge: der Name, der den Dienst bereitstellt. Ein Punkt (der Standard) steht für den Namen selbst und ist nur mit einer Priorität ab 1 erlaubt."
+        },
+        "priority": {
+          "name": "Priorität",
+          "description": "HTTPS-Einträge. Ab 1 ist es ein Dienst, und die niedrigste Zahl wird zuerst versucht. 0 ist ein Alias auf einen Zielnamen, der dann ein Ziel und keine anderen HTTPS-Felder braucht."
+        },
+        "alpn": {
+          "name": "ALPN",
+          "description": "HTTPS-Einträge: die Protokolle, die der Dienst spricht."
+        },
+        "port": {
+          "name": "Port",
+          "description": "HTTPS-Einträge: der Port des Dienstes, wenn er nicht der Standardport ist."
+        },
+        "ipv4hint": {
+          "name": "IPv4-Hinweise",
+          "description": "HTTPS-Einträge: IPv4-Adressen, die ein Client probieren kann, bevor er das Ziel auflöst."
+        },
+        "ipv6hint": {
+          "name": "IPv6-Hinweise",
+          "description": "HTTPS-Einträge: IPv6-Adressen, die ein Client probieren kann, bevor er das Ziel auflöst."
+        },
+        "rrnumber": {
+          "name": "Nummer des Eintragstyps",
+          "description": "RR-Einträge: der numerische Eintragstyp. Zusammen mit dem Namen bestimmt er, welcher Eintrag aktualisiert wird."
+        },
+        "hexdata": {
+          "name": "Daten",
+          "description": "RR-Einträge: die Daten des Eintrags als Hexadezimalziffern. Sie können leer sein."
+        }
+      }
+    },
+    "delete_dns_record": {
+      "name": "DNS-Eintrag löschen",
+      "description": "Löscht die lokalen DNS-Einträge mit diesem Typ und Namen.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Gerät",
+          "description": "Der OpenWrt-Router, der DNS bereitstellt."
+        },
+        "type": {
+          "name": "Typ",
+          "description": "Der Eintragstyp."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Der DNS-Name des Eintrags."
+        },
+        "rrnumber": {
+          "name": "Nummer des Eintragstyps",
+          "description": "RR-Einträge: der numerische Eintragstyp."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "invalid_mac": {
+      "message": "{mac} ist keine gültige MAC-Adresse."
+    },
+    "invalid_ip": {
+      "message": "{ip} ist keine IPv4-Adresse, die ein Gerät erhalten kann."
+    },
+    "invalid_hostname": {
+      "message": "{name} ist kein gültiger Hostname. Erlaubt sind durch Punkte getrennte Labels aus Buchstaben, Ziffern, Bindestrichen und Unterstrichen, bis zu 253 Zeichen."
+    },
+    "invalid_leasetime": {
+      "message": "{leasetime} ist keine gültige Lease-Dauer. Erlaubt sind Sekunden, eine Zahl mit m, h, d oder w, oder infinite."
+    },
+    "mac_in_use": {
+      "message": "{mac} gehört bereits zu einem anderen statischen Lease."
+    },
+    "ip_in_use": {
+      "message": "{ip} ist bereits für ein anderes Gerät reserviert."
+    },
+    "router_error": {
+      "message": "Der Router meldete einen Fehler: {error}"
+    },
+    "reload_failed": {
+      "message": "Die Änderung wurde gespeichert, aber der DHCP-Server wurde nicht neu geladen: {error}"
+    },
+    "staged_changes": {
+      "message": "Der Router hat nicht übernommene Änderungen in seiner dhcp-Konfiguration, von einem unterbrochenen Schreibvorgang oder aus einer Shell. Verwirf sie mit `uci revert dhcp` oder übernimm sie, und versuche es dann erneut."
+    },
+    "no_mac": {
+      "message": "Gib mindestens eine MAC-Adresse an."
+    },
+    "ip_outside_pools": {
+      "message": "{ip} liegt außerhalb aller DHCP-Pools des Routers, eine Reservierung dafür würde ignoriert."
+    },
+    "mac_in_several_leases": {
+      "message": "{mac} ist in mehr als einem statischen Lease enthalten, daher ist unklar, welcher gelöscht werden soll. Entferne das Duplikat in LuCI."
+    },
+    "reserved_hostname": {
+      "message": "{name} würde von dnsmasq als Option oder Adresse gelesen, nicht als Hostname."
+    },
+    "lease_not_editable": {
+      "message": "Der Lease mit {mac} kann nicht über die MAC-Adresse geändert werden, da er Platzhalter-MAC-Adressen oder keine hat. Bearbeite ihn in LuCI."
+    },
+    "invalid_dns_name": {
+      "message": "{name} ist kein gültiger DNS-Name. Erlaubt sind durch Punkte getrennte Labels aus Buchstaben, Ziffern, Bindestrichen und Unterstrichen, je bis zu 63 Zeichen und insgesamt 253."
+    },
+    "invalid_dns_address": {
+      "message": "{address} ist keine gültige {family}-Adresse."
+    },
+    "missing_field": {
+      "message": "Ein {type}-Eintrag braucht {field}."
+    },
+    "out_of_range": {
+      "message": "{field} muss eine ganze Zahl von {min} bis {max} sein."
+    },
+    "invalid_alpn": {
+      "message": "{alpn} ist keine gültige ALPN-Protokoll-ID. Gib jedes Protokoll einzeln an (h2, h3), mit druckbaren Zeichen ohne Leerzeichen und Kommas."
+    },
+    "reserved_rrnumber": {
+      "message": "dnsmasq beantwortet den Eintragstyp {rrnumber} selbst, deshalb wird ein Roheintrag dieses Typs nicht angenommen."
+    },
+    "invalid_hexdata": {
+      "message": "Die Daten müssen aus Hexadezimalziffern in Paaren bestehen, z. B. 0a1b2c."
+    },
+    "cname_conflict": {
+      "message": "{name} kann nicht zugleich ein CNAME und ein Adresseintrag sein."
+    },
+    "cname_loop": {
+      "message": "{name} mit dem Ziel {target} würde eine CNAME-Schleife bilden."
+    },
+    "record_too_long": {
+      "message": "Dieser Eintrag ist zu lang: dnsmasq liest von der Zeile eines Eintrags in seiner Konfiguration höchstens etwa {max} Zeichen. Nimm weniger Werte oder kürzere Daten."
+    },
+    "alias_needs_target": {
+      "message": "Ein HTTPS-Eintrag mit Priorität 0 ist ein Alias und braucht einen Zielnamen, der kein Punkt ist. Verwende für einen Dienst Priorität 1 oder höher."
+    },
+    "alias_has_parameters": {
+      "message": "Ein HTTPS-Eintrag mit Priorität 0 ist ein Alias, und Clients ignorieren seine ALPN-, Port- und Hinweis-Angaben. Entferne sie, oder verwende für einen Dienst Priorität 1 oder höher."
+    },
+    "rr_is_https": {
+      "message": "Diese Daten sind ein HTTPS-Eintrag. Verwende den Typ HTTPS, damit er in Feldern bearbeitet werden kann."
+    },
+    "dns_record_not_editable": {
+      "message": "Der Eintrag {name} kann hier nicht geändert werden: Er hat mehrere Namen oder ist in den dnsmasq-Optionen gesetzt. Bearbeite ihn in LuCI."
     }
   }
 }

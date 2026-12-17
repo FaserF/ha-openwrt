@@ -23,6 +23,7 @@ from .features import LuciRpcFeaturesMixin
 from .network import LuciRpcNetworkMixin
 from .packages import LuciRpcPackagesMixin
 from .system import LuciRpcSystemMixin
+from .uci import LuciRpcUciMixin
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -33,6 +34,7 @@ class LuciRpcClient(
     LuciRpcDevicesMixin,
     LuciRpcFeaturesMixin,
     LuciRpcPackagesMixin,
+    LuciRpcUciMixin,
     OpenWrtClient,
 ):
     """Client for OpenWrt LuCI RPC API."""
