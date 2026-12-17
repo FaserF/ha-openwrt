@@ -17,7 +17,7 @@ from custom_components.openwrt.services import register_services
 def _reboot_handler(hass):
     registered = {}
     hass.services = MagicMock()
-    hass.services.async_register = lambda domain, service, handler, **_: (
+    hass.services.async_register = lambda domain, service, handler, *_, **__: (
         registered.__setitem__(service, handler)
     )
     register_services(hass)

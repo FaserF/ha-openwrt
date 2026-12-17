@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import abc
+import json
 import logging
 import re
 import shlex
@@ -99,6 +100,7 @@ __all__ = [
     "NetworkInterface",
     "NlbwmonTraffic",
     "OpenWrtClient",
+    "OpenWrtCommandError",
     "OpenWrtData",
     "OpenWrtPackages",
     "OpenWrtPermissions",
@@ -123,6 +125,10 @@ __all__ = [
     "classify_service",
     "parse_mwan_track_metrics",
 ]
+
+
+class OpenWrtCommandError(Exception):
+    """A command or UCI call on the router failed."""
 
 
 class OpenWrtClient(
@@ -354,6 +360,72 @@ class OpenWrtClient(
     async def read_file(self, path: str) -> str | None:
         """Read a file's contents. None if unsupported by this client or on error."""
         return None
+
+    async def _run_checked(self, command: str, params: list[str]) -> str:
+        """Run a binary through file_exec and return its stdout, raising if it failed."""
+        res = await self.file_exec(command, params)
+        if not res:
+            msg = f"{command} cannot be run over this connection"
+            raise OpenWrtCommandError(msg)
+        if res.get("code", 0) != 0:
+            call = shlex.join([command, *params[:3]])
+            detail = res.get("stderr") or res.get("stdout")
+            msg = f"{call} failed (exit {res['code']}): {detail}"
+            raise OpenWrtCommandError(msg)
+        return str(res.get("stdout") or "")
+
+    async def _uci_cli(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
+        """Call the rpcd `uci` object with `ubus call`, the JSON as one argument."""
+        out = await self._run_checked(
+            "ubus", ["call", "uci", method, json.dumps(params)]
+        )
+        return json.loads(out) if out.strip() else {}
+
+    # UCI primitives. This default runs the ubus CLI on the router (SSH, LuCI shell);
+    # UbusClient and LuciRpcClient override them with their native calls.
+    # A caller wraps a change as: ops -> uci_commit -> service_reload, and calls
+    # uci_revert when anything fails before the commit.
+
+    async def uci_get_all(self, config: str) -> dict[str, dict[str, Any]]:
+        """Return every section of a UCI config by id; each holds its ".type"."""
+        return (await self._uci_cli("get", {"config": config})).get("values", {})
+
+    async def uci_add(
+        self, config: str, section_type: str, values: dict[str, Any]
+    ) -> str:
+        """Add an anonymous section and return its id."""
+        result = await self._uci_cli(
+            "add", {"config": config, "type": section_type, "values": values}
+        )
+        return str(result["section"])
+
+    async def uci_set(
+        self, config: str, section_id: str, values: dict[str, Any]
+    ) -> None:
+        """Set options of a section."""
+        await self._uci_cli(
+            "set", {"config": config, "section": section_id, "values": values}
+        )
+
+    async def uci_delete(self, config: str, section_id: str) -> None:
+        """Delete a section."""
+        await self._uci_cli("delete", {"config": config, "section": section_id})
+
+    async def uci_changes(self, config: str) -> list[Any]:
+        """Return the staged, not yet committed changes of a config."""
+        return (await self._uci_cli("changes", {"config": config})).get("changes", [])
+
+    async def uci_commit(self, config: str) -> None:
+        """Commit the staged changes of a config."""
+        await self._uci_cli("commit", {"config": config})
+
+    async def uci_revert(self, config: str) -> None:
+        """Discard the staged changes of a config."""
+        await self._uci_cli("revert", {"config": config})
+
+    async def service_reload(self, name: str) -> None:
+        """Reload an init.d service, raising if the router could not."""
+        await self._run_checked(f"/etc/init.d/{name}", ["reload"])
 
     async def _fetch_conntrack(self, resources: SystemResources) -> None:
         """Populate nf_conntrack count/max from /proc."""

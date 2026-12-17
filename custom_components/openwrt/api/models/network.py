@@ -222,6 +222,35 @@ class DhcpLease:
 
 
 @dataclass
+class StaticLease:
+    """Static DHCP lease: a `host` section of the dnsmasq config in /etc/config/dhcp.
+
+    The MAC addresses identify it: UCI ids of anonymous sections shift whenever an
+    earlier section changes, so they never leave the client.
+    """
+
+    macs: list[str] = field(default_factory=list)
+    ip: str = ""
+    name: str = ""
+    dns: bool = False
+    leasetime: str | None = None
+
+    @classmethod
+    def from_uci(cls, values: dict[str, Any]) -> StaticLease:
+        """Build a lease from a UCI section; `mac` is a string or a list of them."""
+        macs = values.get("mac") or []
+        if isinstance(macs, str):
+            macs = macs.split()
+        return cls(
+            macs=[mac.lower() for mac in macs],
+            ip=values.get("ip", ""),
+            name=values.get("name", ""),
+            dns=values.get("dns") == "1",
+            leasetime=values.get("leasetime") or None,
+        )
+
+
+@dataclass
 class IpNeighbor:
     """IP neighbor (ARP/NDP) information."""
 
