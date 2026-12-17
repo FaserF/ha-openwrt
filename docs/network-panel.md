@@ -8,34 +8,36 @@ Every router with its status, model, firmware, CPU and memory, and a table of al
 
 ## DHCP reservations and DNS records
 
-These two tabs manage one router at a time. Pick it in the **Router** list at the top of the panel; the choice is kept while the panel is open. Only the router that serves DHCP and DNS has reservations and records, usually the main router. On an access point the DHCP reservations tab says that the router does not serve DHCP.
+These two tabs manage one router at a time. Pick it in the **Router** list at the top of the panel; the choice is kept while the panel is open. Only the router that serves DHCP and DNS has reservations and records, usually the main router. On an access point with none, the DHCP reservations tab says that the router does not serve DHCP.
 
 Both tabs call the [actions](services.md) of the integration, so everything you can do there you can also automate. If an action fails, its message is shown in the dialog and nothing is changed. A change is refused while the router has unsaved DHCP changes, for example from an open LuCI session: save or discard them first.
 
 ### DHCP reservations
 
-A table of the static leases with the name, MAC addresses, IP address, and whether the device is on the network right now. When the device holds a different address than its reservation, the live address is shown too. Above it you see the subnet and the dynamic pool of the router, which helps to pick a free address. The filter box searches names, IP addresses and MAC addresses.
+A table of the static leases with the name, MAC addresses, IP address, and whether the device is on the network right now. When the device holds a different address than its reservation, the live address is shown too. Above it you see the subnet and the dynamic pool of the router when it reports them, which helps to pick a free address. If the DHCP server is off for the `lan` interface but reservations exist (for another interface), they are listed with a note. The filter box searches names, IP addresses and MAC addresses. An address is shown as stored, so it can also be `ignore`.
 
-- **Add reservation** asks for a name (optional), the MAC address (several, separated by commas, for a device with more than one network card) and the IP address. A MAC address that already has a reservation is refused: edit that reservation instead.
+- **Add reservation** asks for a name (optional), the MAC address (several, separated by commas, for a device with more than one network card) and the IP address. A MAC address that already has a reservation is refused: edit that reservation instead. A new reservation with a name is also published as a local DNS name, as LuCI does, and an address outside every DHCP pool of the router is refused, because dnsmasq would ignore it.
 - **Edit** changes the IP address and the name. The MAC address is the key of a reservation and is read-only: to use another one, delete the reservation and add it again. A name can be changed but not removed, because the router keeps the stored name when none is sent.
-- **Delete** asks for confirmation first.
+- **Delete** asks for confirmation first. A MAC address that two reservations share (LuCI allows that for different interfaces) cannot be deleted here: remove the duplicate in LuCI.
+- A host that a MAC address cannot identify (it is keyed by a DUID or only a name, or has wildcard MAC addresses) is shown with **Read-only: edit in LuCI** and has no buttons.
 
 These use [`openwrt.list_static_leases`](services.md#openwrtlist_static_leases), [`openwrt.set_static_lease`](services.md#openwrtset_static_lease) and [`openwrt.delete_static_lease`](services.md#openwrtdelete_static_lease).
 
 ### DNS records
 
-A table of the local DNS records of the router, with a filter box and a type selector. The value column shows the address, the target, or for an `HTTPS` record its priority, target and parameters. A record that is not one of the types below is listed as `RR` with its type number and data in hex.
+A table of the local DNS records of the router, with a filter box and a type selector. The value column shows the address, the target, or for an `HTTPS` record its priority, target and parameters. A record that is not one of the types below is listed as `RR` with its type number and data in hex, and one whose type is not a number is listed with the text as stored.
 
 | Type | Fields in the form |
 |:--- |:--- |
 | `A`, `AAAA` | Name, address |
 | `CNAME` | Name, target host name |
 | `HTTPS` | Name, priority, target (`.` means the name itself), ALPN (`h2` and `h3`, both on for a new record), port, IPv4 hints, IPv6 hints |
-| `RR` | Name, record type number, data in hex |
+| `RR` | Name, record type number (1 to 65535, not 65: use `HTTPS` for that), data in hex |
 
 - **Add record** refuses a record whose type and name (and type number for `RR`) already exist: edit that record instead. Names are compared without regard to case or a trailing dot.
 - **Edit** changes the other fields and replaces the record as a whole. The type, the name and the type number of an `RR` are the key of a record and are read-only: to change them, delete the record and add it again.
 - **Delete** asks for confirmation first.
-- A record that cannot be edited here is shown with **Read-only: edit in LuCI** and has no buttons. These are the entries of the `dns_rr` option of dnsmasq and a `domain` section that holds several names.
+- The router refuses what would stop dnsmasq from starting or what it answers itself: a raw record of a type dnsmasq answers (such as 16), data that are an HTTPS record (use the `HTTPS` type), a record whose config line would be over 1000 characters, a `CNAME` that clashes with an address or loops. The reason is shown in the dialog.
+- A record that cannot be edited here is shown with **Read-only: edit in LuCI** and has no buttons. These are the `hostrecord` sections, the `address` and `dns_rr` entries of the dnsmasq options, a section with several names (one row per name) and a raw record whose type is not a number.
 
 These use [`openwrt.list_dns_records`](services.md#openwrtlist_dns_records), [`openwrt.set_dns_record`](services.md#openwrtset_dns_record) and [`openwrt.delete_dns_record`](services.md#openwrtdelete_dns_record).
