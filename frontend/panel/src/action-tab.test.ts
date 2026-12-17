@@ -170,3 +170,40 @@ describe("a write in flight", () => {
     expect(nativeDialog(el).open).toBe(false);
   });
 });
+
+describe("a failed write", () => {
+  const reloadFailed = { code: "home_assistant_error", message: "The change was saved, but the DHCP server did not reload: timeout" };
+
+  async function addThatFails(error: unknown) {
+    let saved = false;
+    const callWS = vi.fn(async (msg: Record<string, any>) => {
+      if (msg.service === "set_static_lease") {
+        saved = true;
+        throw error;
+      }
+      return saved ? list("saved") : list();
+    });
+    const el = await mount<OpenWrtDhcpTab>("openwrt-dhcp-tab", { hass: hassOf(callWS), entryId: "e1" });
+    click(button(el, "Add reservation"));
+    await settle(el);
+    type($<HTMLInputElement>(el, "input[name=macs]")!, "02:00:00:00:00:01");
+    type($<HTMLInputElement>(el, "input[name=ip]")!, "192.0.2.20");
+    submit($<HTMLFormElement>(el, "form")!);
+    await settle(el);
+    return { el, callWS };
+  }
+
+  it("lists again, because the change may have been saved, and keeps the error in the dialog", async () => {
+    const { el, callWS } = await addThatFails(reloadFailed);
+    expect(callWS.mock.calls.filter(([m]) => m.service === "list_static_leases")).toHaveLength(2);
+    expect(names(el)).toEqual(["saved"]);
+    expect(alerts(el)).toEqual([reloadFailed.message]);
+    expect(nativeDialog(el).open).toBe(true);
+  });
+
+  it("says the connection was lost when that is what rejected, and lists again", async () => {
+    const { el, callWS } = await addThatFails(3);
+    expect(callWS.mock.calls.filter(([m]) => m.service === "list_static_leases")).toHaveLength(2);
+    expect($(el, "form [role=alert]")!.textContent).toBe("Connection to Home Assistant lost (code 3)");
+  });
+});

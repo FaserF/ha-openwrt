@@ -6,12 +6,16 @@ import { panelStyles } from "./styles";
 
 /**
  * `editing`: an existing reservation, whose MAC addresses (its identity) cannot change.
- * `hadName`: it has a name, which the router keeps when none is sent, so it cannot be removed.
+ * `origName`: its stored name, which the router keeps when none is sent, so it cannot be removed.
  */
-interface Draft { editing: boolean; hadName: boolean; name: string; macs: string; ip: string }
+interface Draft { editing: boolean; origName: string; name: string; macs: string; ip: string }
 
 const label = (l: StaticLease) => l.name || l.macs.join(", ");
-const normMac = (m: string) => m.toLowerCase().replace(/-/g, ":");
+/** Like Home Assistant's format_mac: aa:bb:cc:dd:ee:ff from 12 hex digits with any of `:` `-` `.` or spaces, else as typed. */
+const normMac = (m: string) => {
+  const hex = m.toLowerCase().replace(/[:.\-\s]/g, "");
+  return /^[0-9a-f]{12}$/.test(hex) ? hex.replace(/(..)(?!$)/g, "$1:") : m.toLowerCase();
+};
 const macList = (s: string) => s.split(/[\s,]+/).filter(Boolean).map(normMac);
 
 @customElement("openwrt-dhcp-tab")
@@ -25,16 +29,21 @@ export class OpenWrtDhcpTab extends ActionTab<StaticLeases, StaticLease, Draft> 
   protected _submit(): void {
     const f = this._form!;
     const macs = macList(f.macs);
-    const clash = f.editing ? undefined : this._data?.leases.find((l) => l.editable && l.macs.some((m) => macs.includes(normMac(m))));
+    // Read-only hosts count too: the router matches them by MAC address and would overwrite them.
+    const clash = f.editing ? undefined : this._data?.leases.find((l) => l.macs.some((m) => macs.includes(normMac(m))));
     if (clash) {
-      this._dialogError = `A reservation for ${label(clash)} already exists. Edit it instead of adding it again.`;
+      this._dialogError = `A reservation for ${label(clash)} already exists` + (clash.editable
+        ? ". Edit it instead of adding it again."
+        : " and cannot be changed here. Change it in LuCI instead.");
       return;
     }
-    void this._write("set_static_lease", { mac: macs, ip: f.ip.trim(), ...(f.name.trim() ? { name: f.name.trim() } : {}) });
+    // The name is only sent when it changed: the router keeps the stored one otherwise.
+    const name = f.name.trim();
+    void this._write("set_static_lease", { mac: macs, ip: f.ip.trim(), ...(name && name !== f.origName ? { name } : {}) });
   }
 
   private _open(l?: StaticLease): void {
-    this._openForm({ editing: !!l, hadName: !!l?.name, name: l?.name ?? "", macs: l?.macs.join(", ") ?? "", ip: l?.ip ?? "" });
+    this._openForm({ editing: !!l, origName: l?.name ?? "", name: l?.name ?? "", macs: l?.macs.join(", ") ?? "", ip: l?.ip ?? "" });
   }
 
   private _active(l: StaticLease): string {
@@ -60,7 +69,7 @@ export class OpenWrtDhcpTab extends ActionTab<StaticLeases, StaticLease, Draft> 
         <label class="grow">Filter reservations
           <input type="search" placeholder="Name, IP or MAC" .value=${this._filter} @input=${(e: Event) => (this._filter = (e.target as HTMLInputElement).value)} />
         </label>
-        ${nothingToManage ? nothing : html`<button type="button" ?disabled=${!d} @click=${() => this._open()}>Add reservation</button>`}
+        ${nothingToManage ? nothing : html`<button type="button" id="add" ?disabled=${!d} @click=${() => this._open()}>Add reservation</button>`}
         <button type="button" class="secondary" @click=${this._load}>Refresh</button>
       </div>
       ${nothingToManage ? html`
@@ -77,7 +86,7 @@ export class OpenWrtDhcpTab extends ActionTab<StaticLeases, StaticLease, Draft> 
                 <td class="actions">${l.editable ? html`
                   <button type="button" class="secondary" aria-label="Edit ${label(l)}" @click=${() => this._open(l)}>Edit</button>
                   <button type="button" class="secondary" aria-label="Delete ${label(l)}" @click=${() => this._askDelete(l)}>Delete</button>`
-                  : readOnlyNote("This host has no plain MAC address (it is identified by a DUID or only a name, or uses wildcard MAC addresses): edit it in LuCI.")}</td>
+                  : readOnlyNote("this host has no plain MAC address (it is identified by a DUID or only a name, or uses wildcard MAC addresses).")}</td>
               </tr>`)}
             </tbody>
           </table>
@@ -85,20 +94,18 @@ export class OpenWrtDhcpTab extends ActionTab<StaticLeases, StaticLease, Draft> 
         </div>` : nothing}
 
       ${this._formDialog(this._form?.editing ? "Edit reservation" : "Add reservation", (f) => html`
-        <label>Name${f.hadName ? "" : " (optional)"}
-          <input name="name" autocomplete="off" autofocus ?required=${f.hadName} .value=${f.name} @input=${this._field("name")} />
-          ${f.hadName ? html`<span class="muted">The router keeps the stored name when this is empty, so it can be changed but not removed.</span>` : nothing}
-        </label>
-        <label>MAC address
-          <input name="macs" required autocomplete="off" ?readonly=${f.editing} .value=${f.macs} @input=${this._field("macs")} />
-          <span class="muted">${f.editing ? "The MAC address identifies the reservation. To change it, delete the reservation and add it again." : "Separate several MAC addresses with commas."}</span>
-        </label>
-        <label>IP address
-          <input name="ip" required autocomplete="off" inputmode="decimal" .value=${f.ip} @input=${this._field("ip")} />
-        </label>`)}
+        ${this._input(f, "name", "Name" + (f.origName ? "" : " (optional)"), {
+          autofocus: true, required: !!f.origName,
+          hint: f.origName ? "The router keeps the stored name when this is empty, so it can be changed but not removed." : undefined
+        })}
+        ${this._input(f, "macs", "MAC address", {
+          required: true, readonly: f.editing,
+          hint: f.editing ? "The MAC address identifies the reservation. To change it, delete the reservation and add it again." : "Separate several MAC addresses with commas."
+        })}
+        ${this._input(f, "ip", "IP address", { required: true, inputmode: "decimal" })}`)}
 
       ${this._confirmDialog("Delete reservation?", this._confirm ? `Delete the reservation of ${label(this._confirm)} (${this._confirm.ip})?` : "",
-        () => void this._write("delete_static_lease", { mac: this._confirm!.macs[0] }, false))}
+        () => void this._write("delete_static_lease", { mac: this._confirm!.macs[0] }))}
     `;
   }
 }

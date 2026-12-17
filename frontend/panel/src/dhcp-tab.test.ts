@@ -61,10 +61,10 @@ describe("DHCP reservations tab", () => {
     type(field(el, "ip"), " 192.0.2.20 ");
     submit($<HTMLFormElement>(el, "form")!);
     await settle(el);
-    expect(calls(callWS, "set_static_lease")).toEqual([expect.objectContaining({
-      domain: "openwrt", return_response: true,
-      service_data: { config_entry_id: "e1", mac: ["02:00:00:00:00:01", "02:00:00:00:00:02"], ip: "192.0.2.20", name: "printer" }
-    })]);
+    const [call] = calls(callWS, "set_static_lease");
+    expect(call.domain).toBe("openwrt");
+    expect(call.service_data).toEqual({ config_entry_id: "e1", mac: ["02:00:00:00:00:01", "02:00:00:00:00:02"], ip: "192.0.2.20", name: "printer" });
+    expect(call).not.toHaveProperty("return_response");
     expect(calls(callWS, "list_static_leases")).toHaveLength(2);
     expect(dialogOpen(el)).toBe(false);
   });
@@ -79,8 +79,18 @@ describe("DHCP reservations tab", () => {
     submit($<HTMLFormElement>(el, "form")!);
     await settle(el);
     expect(calls(callWS, "set_static_lease")[0].service_data).toEqual({
-      config_entry_id: "e1", mac: ["11:22:33:44:55:66", "00:11:22:33:44:67"], ip: "192.0.2.61", name: "tv"
+      config_entry_id: "e1", mac: ["11:22:33:44:55:66", "00:11:22:33:44:67"], ip: "192.0.2.61"
     });
+  });
+
+  it("sends the name of an edit only when it changed", async () => {
+    const { el, callWS } = await open(() => data([TV]));
+    click($<HTMLButtonElement>(el, 'button[aria-label="Edit tv"]'));
+    await settle(el);
+    type(field(el, "name"), "living-room-tv");
+    submit($<HTMLFormElement>(el, "form")!);
+    await settle(el);
+    expect(calls(callWS, "set_static_lease")[0].service_data).toMatchObject({ name: "living-room-tv" });
   });
 
   it("lets the MAC be typed when adding", async () => {
@@ -116,7 +126,7 @@ describe("DHCP reservations tab", () => {
     type(field(el, "ip"), "192.0.2.20");
     submit($<HTMLFormElement>(el, "form")!);
     await settle(el);
-    expect($(el, "form [role=alert]")!.textContent).toBe("Validation error: IP already used");
+    expect($(el, "form [role=alert]")!.textContent).toBe("IP already used");
     expect(dialogOpen(el)).toBe(true);
   });
 
@@ -216,21 +226,23 @@ describe("DHCP reservations tab with the final actions", () => {
     const { el } = await open(() => data([TV, duid]));
     const row = $$(el, "tbody tr")[1];
     expect(row.querySelector("button")).toBeNull();
-    expect(row.textContent).toContain("Read-only: edit in LuCI");
-    expect(row.querySelector("[title]")!.getAttribute("title")).toContain("DUID");
+    expect(row.textContent).toContain("Read-only: this host has no plain MAC address");
+    expect(row.textContent).toContain("DUID");
+    expect(row.textContent).toContain("Edit it in LuCI.");
     expect($$(el, "tbody tr")[0].querySelectorAll("button")).toHaveLength(2);
   });
 
-  it("does not count a read-only host as an existing reservation when adding", async () => {
-    const wildcard = lease({ name: "any", macs: ["02:00:00:00:00:77"], editable: false });
-    const { el, callWS } = await open(() => data([wildcard]));
+  it("refuses to add a MAC that a read-only host holds and says to change it in LuCI", async () => {
+    const mixed = lease({ name: "mixed", macs: ["00:11:22:33:44:01", "*:*:*:*:*:55"], editable: false });
+    const { el, callWS } = await open(() => data([mixed]));
     click(button(el, "Add reservation"));
     await settle(el);
-    type(field(el, "macs"), "02:00:00:00:00:77");
+    type(field(el, "macs"), "00:11:22:33:44:01");
     type(field(el, "ip"), "192.0.2.80");
     submit($<HTMLFormElement>(el, "form")!);
     await settle(el);
-    expect(calls(callWS, "set_static_lease")).toHaveLength(1);
+    expect($(el, "form [role=alert]")!.textContent).toBe("A reservation for mixed already exists and cannot be changed here. Change it in LuCI instead.");
+    expect(calls(callWS, "set_static_lease")).toHaveLength(0);
   });
 
   it("shows an IP that is not an address as stored", async () => {
@@ -270,7 +282,7 @@ describe("DHCP reservations tab with the final actions", () => {
     type(field(el, "ip"), "192.0.2.99");
     submit($<HTMLFormElement>(el, "form")!);
     await settle(el);
-    expect($(el, "form [role=alert]")!.textContent).toBe("Validation error: " + message);
+    expect($(el, "form [role=alert]")!.textContent).toBe(message);
   });
 
   it("shows why a MAC in several reservations cannot be deleted", async () => {
@@ -283,6 +295,84 @@ describe("DHCP reservations tab with the final actions", () => {
     await settle(el);
     click($(el, "button.danger"));
     await settle(el);
-    expect($$(el, "openwrt-dialog")[1].querySelector("[role=alert]")!.textContent).toBe("Validation error: " + message);
+    expect($$(el, "openwrt-dialog")[1].querySelector("[role=alert]")!.textContent).toBe(message);
+  });
+});
+
+describe("DHCP reservations tab review fixes", () => {
+  it.each(["001122334455", "0011.2233.4455", "00-11-22-33-44-55", "00:11:22:33:44:55", "0011.2233.44AB"])(
+    "recognises the listed MAC when you type it as %s",
+    async (typed) => {
+      const listed = typed.toLowerCase().endsWith("ab") ? "00:11:22:33:44:ab" : "00:11:22:33:44:55";
+      const { el, callWS } = await open(() => data([lease({ name: "tv", macs: [listed] })]));
+      click(button(el, "Add reservation"));
+      await settle(el);
+      type(field(el, "macs"), typed);
+      type(field(el, "ip"), "192.0.2.80");
+      submit($<HTMLFormElement>(el, "form")!);
+      await settle(el);
+      expect($(el, "form [role=alert]")!.textContent).toContain("A reservation for tv already exists");
+      expect(calls(callWS, "set_static_lease")).toHaveLength(0);
+    }
+  );
+
+  it("sends a MAC that is not one of the listed ones normalised", async () => {
+    const { el, callWS } = await open(() => data([TV]));
+    click(button(el, "Add reservation"));
+    await settle(el);
+    type(field(el, "macs"), "0011.2233.4499");
+    type(field(el, "ip"), "192.0.2.80");
+    submit($<HTMLFormElement>(el, "form")!);
+    await settle(el);
+    expect(calls(callWS, "set_static_lease")[0].service_data.mac).toEqual(["00:11:22:33:44:99"]);
+  });
+
+  it("asks for a response when listing", async () => {
+    const { callWS } = await open(() => data([]));
+    expect(calls(callWS, "list_static_leases")[0].return_response).toBe(true);
+  });
+
+  it("puts the hint of a field outside its label and links it with aria-describedby", async () => {
+    const { el } = await open(() => data([TV]));
+    click($<HTMLButtonElement>(el, 'button[aria-label="Edit tv"]'));
+    await settle(el);
+    const input = field(el, "macs");
+    const hint = $(el, "#" + input.getAttribute("aria-describedby"))!;
+    expect(hint.textContent).toContain("identifies the reservation");
+    expect(input.closest("label")!.contains(hint)).toBe(false);
+    expect(field(el, "ip").hasAttribute("aria-describedby")).toBe(false);
+  });
+
+  it("starts an edit on the name, not on the read-only MAC", async () => {
+    const { el } = await open(() => data([TV]));
+    click($<HTMLButtonElement>(el, 'button[aria-label="Edit tv"]'));
+    await settle(el);
+    expect(field(el, "name").hasAttribute("autofocus")).toBe(true);
+    expect(field(el, "macs").hasAttribute("autofocus")).toBe(false);
+  });
+
+  it("describes the delete question to assistive technology", async () => {
+    const { el } = await open(() => data([TV]));
+    click($<HTMLButtonElement>(el, 'button[aria-label="Delete tv"]'));
+    await settle(el);
+    const root = $$(el, "openwrt-dialog")[1].shadowRoot!;
+    const dialog = root.querySelector("dialog")!;
+    expect(root.querySelector("#" + dialog.getAttribute("aria-describedby"))!.textContent).toBe(
+      "Delete the reservation of tv (192.0.2.60)?"
+    );
+  });
+
+  it("moves the focus to Add after a delete, when the row that had it is gone", async () => {
+    let leases = [TV];
+    const { el } = await open((m) => {
+      if (m.service === "delete_static_lease") leases = [];
+      return data(leases);
+    });
+    click($<HTMLButtonElement>(el, 'button[aria-label="Delete tv"]'));
+    await settle(el);
+    click($(el, "button.danger"));
+    await settle(el);
+    expect(cells(el)).toHaveLength(0);
+    expect(el.shadowRoot!.activeElement?.id).toBe("add");
   });
 });

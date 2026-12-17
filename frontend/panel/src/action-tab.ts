@@ -4,8 +4,8 @@ import type { HassLike } from "../../shared/types";
 import { callAction, errMsg } from "./actions";
 import "./dialog";
 
-/** Shown in place of the buttons of a row that can only be edited in LuCI; `why` is the tooltip. */
-export const readOnlyNote = (why: string) => html`<span class="muted" title=${why}>Read-only: edit in LuCI</span>`;
+/** Shown in place of the buttons of a row that can only be changed in LuCI; `why` is the reason. */
+export const readOnlyNote = (why: string) => html`<span class="muted note">Read-only: ${why} Edit it in LuCI.</span>`;
 
 /**
  * What the DHCP and DNS tabs share: list the items of one router through an openwrt action
@@ -62,20 +62,31 @@ export abstract class ActionTab<TData, TItem, TDraft> extends LitElement {
     }
   }
 
-  /** Run a write; on success close the dialogs and re-list, on failure keep them open with the message. */
-  protected async _write(service: string, data: Record<string, unknown>, response = true): Promise<void> {
+  /**
+   * Run a write, then list again. On success the dialogs close; on failure they stay open with the
+   * message, and the list is still refreshed: a failed reload or a lost connection can leave the
+   * change saved on the router.
+   */
+  protected async _write(service: string, data: Record<string, unknown>): Promise<void> {
+    const deleting = !!this._confirm;
     this._busy = true;
     this._dialogError = "";
+    let saved = true;
     try {
-      await callAction(this.hass!, service, this.entryId, data, response);
+      await callAction(this.hass!, service, this.entryId, data, false);
     } catch (err) {
       this._dialogError = errMsg(err);
-      return;
+      saved = false;
     } finally {
       this._busy = false;
     }
-    this._closeDialogs();
+    if (saved) this._closeDialogs();
     await this._load();
+    if (saved && deleting) {
+      // The row that had the focus is gone: continue from the button that adds one.
+      await this.updateComplete;
+      this.renderRoot.querySelector<HTMLElement>("#add")?.focus();
+    }
   }
 
   protected _openForm(draft: TDraft): void {
@@ -108,6 +119,23 @@ export abstract class ActionTab<TData, TItem, TDraft> extends LitElement {
       ${this._loading && !this._data ? html`<p class="muted" role="status">Loading…</p>` : nothing}`;
   }
 
+  /** A labelled input; its hint sits outside the label and is linked with aria-describedby. */
+  protected _input(
+    f: TDraft,
+    key: keyof TDraft & string,
+    text: string,
+    o: { required?: boolean; readonly?: boolean; autofocus?: boolean; hint?: string; placeholder?: string; type?: string; inputmode?: string } = {}
+  ) {
+    return html`<div class="field">
+      <label>${text}
+        <input name=${key} type=${o.type ?? "text"} autocomplete="off" inputmode=${o.inputmode ?? nothing} placeholder=${o.placeholder ?? nothing}
+          ?autofocus=${o.autofocus} ?required=${o.required} ?readonly=${o.readonly}
+          aria-describedby=${o.hint ? "hint-" + key : nothing} .value=${f[key] as string} @input=${this._field(key)} />
+      </label>
+      ${o.hint ? html`<span id=${"hint-" + key} class="muted">${o.hint}</span>` : nothing}
+    </div>`;
+  }
+
   protected _formDialog(heading: string, fields: (form: TDraft) => TemplateResult) {
     const f = this._form;
     return html`
@@ -126,9 +154,8 @@ export abstract class ActionTab<TData, TItem, TDraft> extends LitElement {
   /** Delete confirmation; Cancel has the initial focus so Enter does not delete by accident. */
   protected _confirmDialog(heading: string, message: string, onConfirm: () => void) {
     return html`
-      <openwrt-dialog alert .open=${!!this._confirm} .busy=${this._busy} heading=${heading} @close=${this._closeDialogs}>
+      <openwrt-dialog alert .open=${!!this._confirm} .busy=${this._busy} heading=${heading} description=${message} @close=${this._closeDialogs}>
         ${this._confirm ? html`
-          <p>${message}</p>
           ${this._dialogError ? html`<div class="err" role="alert">${this._dialogError}</div>` : nothing}
           <div class="buttons">
             <button type="button" class="secondary" autofocus ?disabled=${this._busy} @click=${this._closeDialogs}>Cancel</button>

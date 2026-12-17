@@ -63,7 +63,7 @@ describe("DNS records tab", () => {
     const { el } = await open();
     const last = $$(el, "tbody tr").slice(-1)[0];
     expect(last.querySelector("button")).toBeNull();
-    expect(last.querySelector("[title]")!.getAttribute("title")).toContain("several names or is set in the dnsmasq options");
+    expect(last.textContent).toContain("several names or is set in the dnsmasq options");
     expect($$(el, "tbody tr")[0].querySelectorAll("button")).toHaveLength(2);
   });
 
@@ -151,7 +151,7 @@ describe("DNS records tab", () => {
       return { records: [] };
     });
     await add(el, "A", { name: "a.lan", address: "10.0.0.1" });
-    expect($(el, "form [role=alert]")!.textContent).toBe("Validation error: edit it in LuCI");
+    expect($(el, "form [role=alert]")!.textContent).toBe("edit it in LuCI");
     expect(dialogOpen(el)).toBe(true);
   });
 });
@@ -159,16 +159,26 @@ describe("DNS records tab", () => {
 describe("DNS records tab safeguards", () => {
   it("says why a record is read-only in visible text and names the actions column", async () => {
     const { el } = await open();
-    expect($$(el, "tbody tr").slice(-1)[0].textContent).toContain("Read-only: edit in LuCI");
+    expect($$(el, "tbody tr").slice(-1)[0].textContent).toContain("Read-only: this record has several names or is set in the dnsmasq options. Edit it in LuCI.");
     expect($(el, "thead th:last-child .sr-only")!.textContent).toBe("Actions");
   });
 
   it("refuses to add a record whose type and name exist, ignoring case and a trailing dot", async () => {
     const { el, callWS } = await open();
     await add(el, "A", { name: "NAS.lan.", address: "192.0.2.77" });
-    expect($(el, "form [role=alert]")!.textContent).toBe("A A record for nas.lan already exists. Edit it instead of adding it again.");
+    expect($(el, "form [role=alert]")!.textContent).toBe("nas.lan already has a record of type A. Edit it instead of adding it again.");
     expect(calls(callWS, "set_dns_record")).toHaveLength(0);
     expect(dialogOpen(el)).toBe(true);
+  });
+
+  it.each([
+    ["AAAA", { name: "nas6.lan", address: "2001:db8::77" }, "nas6.lan already has a record of type AAAA."],
+    ["CNAME", { name: "files.lan", target: "other.lan" }, "files.lan already has a record of type CNAME."]
+  ])("names the type of the existing %s record", async (type_, values, message) => {
+    const { el, callWS } = await open();
+    await add(el, type_, values);
+    expect($(el, "form [role=alert]")!.textContent).toContain(message);
+    expect(calls(callWS, "set_dns_record")).toHaveLength(0);
   });
 
   it("allows the same name with another type", async () => {
@@ -202,7 +212,7 @@ describe("DNS records tab with the final actions", () => {
       ["A", "a.lan", "192.0.2.21"], ["A", "b.lan", "192.0.2.21"], ["AAAA", "c.lan", "2001:db8::21"]
     ]);
     expect($$(el, "tbody button")).toHaveLength(0);
-    expect($$(el, "tbody tr").every((r) => r.textContent!.includes("Read-only: edit in LuCI"))).toBe(true);
+    expect($$(el, "tbody tr").every((r) => r.textContent!.includes("Read-only: this record"))).toBe(true);
   });
 
   it("shows a raw record whose type is not a number as stored, read-only", async () => {
@@ -211,15 +221,11 @@ describe("DNS records tab with the final actions", () => {
     expect($$(el, "tbody button")).toHaveLength(0);
   });
 
-  it("lets the backend refuse a name that a read-only record already holds", async () => {
-    const message = "The record nas.lan cannot be changed here: it has several names or is set in the dnsmasq options. Edit it in LuCI.";
-    const { el, callWS } = await open([readOnly({})], (m) => {
-      if (m.service === "set_dns_record") throw { code: "service_validation_error", message: "Validation error: " + message };
-      return { records: [readOnly({})] };
-    });
+  it("refuses to add over a read-only record and says to change it in LuCI", async () => {
+    const { el, callWS } = await open([readOnly({})]);
     await add(el, "A", { name: "nas.lan", address: "192.0.2.77" });
-    expect(calls(callWS, "set_dns_record")).toHaveLength(1);
-    expect($(el, "form [role=alert]")!.textContent).toBe("Validation error: " + message);
+    expect($(el, "form [role=alert]")!.textContent).toBe("nas.lan already has a record of type A that cannot be changed here. Change it in LuCI instead.");
+    expect(calls(callWS, "set_dns_record")).toHaveLength(0);
   });
 
   it("does not suggest type 65 for a raw record", async () => {
@@ -241,7 +247,53 @@ describe("DNS records tab with the final actions", () => {
       return { records: [] };
     });
     await add(el, "RR", { name: "c.lan", rrnumber: "99", hexdata: "0a0b" });
-    expect($(el, "form [role=alert]")!.textContent).toBe("Validation error: " + message);
+    expect($(el, "form [role=alert]")!.textContent).toBe(message);
     expect(dialogOpen(el)).toBe(true);
+  });
+});
+
+describe("DNS records tab review fixes", () => {
+  it.each([
+    ["A nas.lan", "address"],
+    ["CNAME files.lan", "target"],
+    ["HTTPS www.example.com", "priority"],
+    ["RR odd.lan", "hexdata"]
+  ])("starts an edit of %s on its first editable field, %s", async (label, first) => {
+    const { el } = await open();
+    click($<HTMLButtonElement>(el, 'button[aria-label="Edit ' + label + '"]'));
+    await settle(el);
+    expect($$(el, "form [autofocus]").map((i) => i.getAttribute("name"))).toEqual([first]);
+  });
+
+  it("starts an add on the name", async () => {
+    const { el } = await open([]);
+    click(button(el, "Add record"));
+    await settle(el);
+    expect($$(el, "form [autofocus]").map((i) => i.getAttribute("name"))).toEqual(["name"]);
+  });
+
+  it("links the hint of a field to it with aria-describedby, outside the label", async () => {
+    const { el } = await open();
+    click($<HTMLButtonElement>(el, 'button[aria-label="Edit RR odd.lan"]'));
+    await settle(el);
+    const input = field(el, "rrnumber");
+    const hint = $(el, "#" + input.getAttribute("aria-describedby"))!;
+    expect(hint.textContent).toContain("1 to 65535");
+    expect(input.closest("label")!.contains(hint)).toBe(false);
+  });
+
+  it("sends a record without asking for a response and moves the focus to Add after a delete", async () => {
+    let records = RECORDS;
+    const { el, callWS } = await open(RECORDS, (m) => {
+      if (m.service === "delete_dns_record") records = records.filter((r) => r.name !== "files.lan");
+      return { records };
+    });
+    await add(el, "A", { name: "new.lan", address: "192.0.2.78" });
+    expect(calls(callWS, "set_dns_record")[0]).not.toHaveProperty("return_response");
+    click($<HTMLButtonElement>(el, 'button[aria-label="Delete CNAME files.lan"]'));
+    await settle(el);
+    click($(el, "button.danger"));
+    await settle(el);
+    expect(el.shadowRoot!.activeElement?.id).toBe("add");
   });
 });

@@ -15,6 +15,8 @@ export class OpenWrtDialog extends LitElement {
   /** Role "alertdialog", for a question the user has to answer. */
   @property({ type: Boolean }) public alert = false;
   @property() public heading = "";
+  /** Text under the heading, linked with aria-describedby (the slot cannot be, it is in another tree). */
+  @property() public description = "";
   @query("dialog") private _dialog!: HTMLDialogElement;
 
   static styles = [haUiTokens, css`
@@ -22,6 +24,7 @@ export class OpenWrtDialog extends LitElement {
     dialog[open] { animation: ha-modal-in 200ms var(--ha-ui-spring) both; }
     dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
     h2 { margin: 0 0 14px; font-size: 1.1rem; }
+    p { margin: 0 0 12px; }
     @media (prefers-reduced-motion: reduce) { dialog[open] { animation: none; } }
   `];
 
@@ -46,8 +49,9 @@ export class OpenWrtDialog extends LitElement {
   };
 
   protected render() {
-    return html`<dialog role=${this.alert ? "alertdialog" : nothing} aria-labelledby="title" @cancel=${this._onCancel} @close=${this._onClose}>
+    return html`<dialog role=${this.alert ? "alertdialog" : nothing} aria-labelledby="title" aria-describedby=${this.description ? "description" : nothing} @cancel=${this._onCancel} @close=${this._onClose}>
       <h2 id="title">${this.heading}</h2>
+      ${this.description ? html`<p id="description">${this.description}</p>` : nothing}
       <slot></slot>
     </dialog>`;
   }

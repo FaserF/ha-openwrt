@@ -82,11 +82,14 @@ export class OpenWrtDnsTab extends ActionTab<{ records: DnsRecord[] }, DnsRecord
 
   protected _submit(): void {
     const f = this._form!;
+    // Read-only records count too: the router would refuse the name, or overwrite what it holds.
     const clash = f.editing ? undefined : this._data?.records.find(
-      (r) => r.editable && r.type === f.type && normName(r.name) === normName(f.name) && (f.type !== "RR" || r.rrnumber === Number(f.rrnumber))
+      (r) => r.type === f.type && normName(r.name) === normName(f.name) && (f.type !== "RR" || r.rrnumber === Number(f.rrnumber))
     );
     if (clash) {
-      this._dialogError = `A ${clash.type} record for ${clash.name} already exists. Edit it instead of adding it again.`;
+      this._dialogError = `${clash.name} already has a record of type ${clash.type}` + (clash.editable
+        ? ". Edit it instead of adding it again."
+        : " that cannot be changed here. Change it in LuCI instead.");
       return;
     }
     void this._write("set_dns_record", payload(f));
@@ -97,36 +100,29 @@ export class OpenWrtDnsTab extends ActionTab<{ records: DnsRecord[] }, DnsRecord
     this._form = { ...f, alpn: f.alpn.includes(value) ? f.alpn.filter((a) => a !== value) : [...f.alpn, value] };
   }
 
-  private _text(f: Draft, key: keyof Draft, text: string, extra: { required?: boolean; readonly?: boolean; hint?: string; placeholder?: string; type?: string } = {}) {
-    return html`<label>${text}
-      <input name=${key} type=${extra.type ?? "text"} autocomplete="off" ?autofocus=${key === "name" && !extra.readonly} ?required=${extra.required} ?readonly=${extra.readonly} placeholder=${extra.placeholder ?? ""} .value=${f[key] as string} @input=${this._field(key)} />
-      ${extra.hint ? html`<span class="muted">${extra.hint}</span>` : nothing}
-    </label>`;
-  }
-
   private _fields(f: Draft) {
     switch (f.type) {
       case "A":
       case "AAAA":
-        return this._text(f, "address", "Address", { required: true });
+        return this._input(f, "address", "Address", { required: true, autofocus: f.editing });
       case "CNAME":
-        return this._text(f, "target", "Target host name", { required: true });
+        return this._input(f, "target", "Target host name", { required: true, autofocus: f.editing });
       case "HTTPS":
         return html`
           <div class="row">
-            ${this._text(f, "priority", "Priority", { required: true, type: "number" })}
-            ${this._text(f, "port", "Port (optional)", { type: "number" })}
+            ${this._input(f, "priority", "Priority", { required: true, type: "number", autofocus: f.editing })}
+            ${this._input(f, "port", "Port (optional)", { type: "number" })}
           </div>
-          ${this._text(f, "target", "Target", { placeholder: ".", hint: "Leave as . to use the record's own name." })}
+          ${this._input(f, "target", "Target", { placeholder: ".", hint: "Leave as . to use the record's own name." })}
           <fieldset><legend>ALPN</legend>
             <div class="row">${ALPN.map((a) => html`<label class="inline"><input type="checkbox" name="alpn-${a}" .checked=${f.alpn.includes(a)} @change=${() => this._toggleAlpn(a)} />${a}</label>`)}</div>
           </fieldset>
-          ${this._text(f, "ipv4hint", "IPv4 hints (optional)", { placeholder: "192.0.2.9, 192.0.2.10" })}
-          ${this._text(f, "ipv6hint", "IPv6 hints (optional)", { placeholder: "2001:db8::9" })}`;
+          ${this._input(f, "ipv4hint", "IPv4 hints (optional)", { placeholder: "192.0.2.9, 192.0.2.10" })}
+          ${this._input(f, "ipv6hint", "IPv6 hints (optional)", { placeholder: "2001:db8::9" })}`;
       default:
         return html`
-          ${this._text(f, "rrnumber", "Record type number", { required: true, readonly: f.editing, type: "number", hint: "A number from 1 to 65535, for example 99. Use the HTTPS type for HTTPS records." })}
-          ${this._text(f, "hexdata", "Data (hex)", { required: true })}`;
+          ${this._input(f, "rrnumber", "Record type number", { required: true, readonly: f.editing, type: "number", hint: "A number from 1 to 65535, for example 99. Use the HTTPS type for HTTPS records." })}
+          ${this._input(f, "hexdata", "Data (hex)", { required: true, autofocus: f.editing })}`;
     }
   }
 
@@ -148,7 +144,7 @@ export class OpenWrtDnsTab extends ActionTab<{ records: DnsRecord[] }, DnsRecord
             ${TYPES.map((t) => html`<option value=${t} ?selected=${this._type === t}>${t}</option>`)}
           </select>
         </label>
-        <button type="button" ?disabled=${!d} @click=${() => this._openForm(blank())}>Add record</button>
+        <button type="button" id="add" ?disabled=${!d} @click=${() => this._openForm(blank())}>Add record</button>
         <button type="button" class="secondary" @click=${this._load}>Refresh</button>
       </div>
       ${d ? html`
@@ -161,7 +157,7 @@ export class OpenWrtDnsTab extends ActionTab<{ records: DnsRecord[] }, DnsRecord
                 <td class="actions">${r.editable ? html`
                   <button type="button" class="secondary" aria-label="Edit ${r.type} ${r.name}" @click=${() => this._openForm(toDraft(r))}>Edit</button>
                   <button type="button" class="secondary" aria-label="Delete ${r.type} ${r.name}" @click=${() => this._askDelete(r)}>Delete</button>`
-                  : readOnlyNote("This record has several names or is set in the dnsmasq options: edit it in LuCI.")}</td>
+                  : readOnlyNote("this record has several names or is set in the dnsmasq options.")}</td>
               </tr>`)}
             </tbody>
           </table>
@@ -174,12 +170,14 @@ export class OpenWrtDnsTab extends ActionTab<{ records: DnsRecord[] }, DnsRecord
             ${TYPES.map((t) => html`<option value=${t} ?selected=${f.type === t}>${t}</option>`)}
           </select>
         </label>
-        ${this._text(f, "name", "Name", { required: true, readonly: f.editing, placeholder: "host.example.com" })}
-        ${f.editing ? html`<p class="muted">The type and name identify the record. To change them, delete the record and add it again.</p>` : nothing}
+        ${this._input(f, "name", "Name", {
+          required: true, readonly: f.editing, autofocus: !f.editing, placeholder: "host.example.com",
+          hint: f.editing ? "The type and name identify the record. To change them, delete the record and add it again." : undefined
+        })}
         ${this._fields(f)}`)}
 
       ${this._confirmDialog("Delete DNS record?", this._confirm ? `Delete the ${this._confirm.type} record ${this._confirm.name}?` : "",
-        () => void this._write("delete_dns_record", recordKey(this._confirm!), false))}
+        () => void this._write("delete_dns_record", recordKey(this._confirm!)))}
     `;
   }
 }

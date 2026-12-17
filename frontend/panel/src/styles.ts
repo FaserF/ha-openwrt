@@ -33,8 +33,10 @@ export const panelStyles = css`
   form p { margin: 0; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .row { display: flex; gap: 12px; }
-  .row > label { flex: 1; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .row > .field { flex: 1; }
   .row > label.inline { flex: none; }
+  .note { display: inline-block; max-width: 28ch; white-space: normal; text-align: right; }
   fieldset { border: 0; margin: 0; padding: 0; }
   legend { padding: 0; margin-bottom: 4px; font-size: 0.85rem; }
   form { display: flex; flex-direction: column; gap: 12px; }

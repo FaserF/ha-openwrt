@@ -1,9 +1,9 @@
 import type { HassLike } from "../../shared/types";
 
 /**
- * Call an openwrt action over the WebSocket and return its response.
- * Actions without a response (delete_*) must pass `response = false`: Home Assistant
- * rejects `return_response` for them.
+ * Call an openwrt action over the WebSocket and return its response (`response`: ask for it).
+ * Only the list actions need one. delete_* have none and Home Assistant rejects `return_response`
+ * for them; set_* have an optional one the panel does not use, since it lists again anyway.
  */
 export async function callAction<T = unknown>(
   hass: HassLike,
@@ -25,11 +25,14 @@ export async function callAction<T = unknown>(
 /**
  * A message for whatever a call rejected with. WebSocket errors are plain `{code, message}`
  * objects, and a lost connection rejects with a bare number (home-assistant-js-websocket's
- * ERR_CONNECTION_LOST is 3).
+ * ERR_CONNECTION_LOST is 3). Home Assistant prefixes the text of a refused input with
+ * "Validation error: ", which only gets in the way here.
  */
 export function errMsg(err: unknown): string {
-  const message = (err as { message?: unknown } | null)?.message;
-  if (typeof message === "string" && message) return message;
+  const { message, code } = (err ?? {}) as { message?: unknown; code?: unknown };
+  if (typeof message === "string" && message) {
+    return code === "service_validation_error" ? message.replace(/^Validation error: /, "") : message;
+  }
   if (typeof err === "number") return `Connection to Home Assistant lost (code ${err})`;
   if (typeof err === "string" && err) return err;
   return "Unexpected error while talking to Home Assistant";

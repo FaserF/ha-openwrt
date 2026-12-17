@@ -20,12 +20,17 @@ describe("action client", () => {
   });
 
   it("reads the message of WebSocket error objects", () => {
-    expect(errMsg({ code: "service_validation_error", message: "Validation error: bad ip" })).toBe("Validation error: bad ip");
+    expect(errMsg({ code: "home_assistant_error", message: "Router unreachable" })).toBe("Router unreachable");
     expect(errMsg(new Error("boom"))).toBe("boom");
   });
 });
 
 describe("error messages", () => {
+  it("drops the Validation error prefix Home Assistant puts before a refused input", () => {
+    expect(errMsg({ code: "service_validation_error", message: "Validation error: bad ip" })).toBe("bad ip");
+    expect(errMsg({ code: "home_assistant_error", message: "Validation error: bad ip" })).toBe("Validation error: bad ip");
+  });
+
   it("explains a lost connection, which rejects with a bare number", () => {
     expect(errMsg(3)).toBe("Connection to Home Assistant lost (code 3)");
   });
