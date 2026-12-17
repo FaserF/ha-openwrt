@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Final
 from homeassistant.components import frontend, panel_custom
 from homeassistant.core import callback
 
+from ..const import DOMAIN
 from . import static_files
 
 if TYPE_CHECKING:
@@ -45,6 +46,9 @@ async def async_setup_panel(
         hass,
         webcomponent_name=PANEL_ELEMENT,
         frontend_url_path=PANEL_URL_PATH,
+        # The gear on the integration's card in Settings > Devices & services
+        # opens the panel, also after somebody hides its sidebar item.
+        config_panel_domain=DOMAIN,
         sidebar_title=PANEL_TITLE if show_in_sidebar else None,
         sidebar_icon=PANEL_ICON if show_in_sidebar else None,
         module_url=module_url,
