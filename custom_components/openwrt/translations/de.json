@@ -1291,9 +1291,53 @@
         }
       }
     },
+    "list_static_leases": {
+      "name": "Statische Leases auflisten",
+      "description": "Gibt den Zustand des DHCP-Servers und die statischen Leases (Reservierungen) des Routers zurück, jeweils mit dem aktuellen Live-Lease.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Gerät",
+          "description": "Der OpenWrt-Router, der DHCP bereitstellt."
+        }
+      }
+    },
+    "set_static_lease": {
+      "name": "Statischen Lease setzen",
+      "description": "Erstellt einen statischen DHCP-Lease oder aktualisiert den mit dieser ID oder mit gemeinsamer MAC-Adresse.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Gerät",
+          "description": "Der OpenWrt-Router, der DHCP bereitstellt."
+        },
+        "mac": {
+          "name": "MAC-Adresse",
+          "description": "Die MAC-Adresse des Geräts. Im YAML-Modus setzt eine Liste mehrere MAC-Adressen und ersetzt die gespeicherten."
+        },
+        "ip": {
+          "name": "IP-Adresse",
+          "description": "Die zuzuweisende IPv4-Adresse."
+        },
+        "name": {
+          "name": "Hostname",
+          "description": "Hostname des Geräts. Beim Aktualisieren bleibt er erhalten, wenn er fehlt."
+        },
+        "id": {
+          "name": "Lease-ID",
+          "description": "Die ID des zu aktualisierenden Leases, wie list_static_leases sie liefert."
+        },
+        "dns": {
+          "name": "In DNS veröffentlichen",
+          "description": "Ob der Hostname zusätzlich als lokaler DNS-Name veröffentlicht wird. Beim Aktualisieren bleibt der Wert erhalten, wenn er fehlt."
+        },
+        "leasetime": {
+          "name": "Lease-Dauer",
+          "description": "Lease-Dauer in Sekunden oder mit der Einheit m, h, d oder w, oder infinite. Beim Aktualisieren bleibt der Wert erhalten, wenn er fehlt."
+        }
+      }
+    },
     "add_static_lease": {
-      "name": "Statischen DHCP-Lease hinzufügen",
-      "description": "Fügt einen statischen DHCP-Lease hinzu und ersetzt einen vorhandenen Lease für dieselbe MAC-Adresse.",
+      "name": "Statischen DHCP-Lease hinzufügen (veraltet)",
+      "description": "Veraltet, stattdessen Statischen Lease setzen verwenden. Fügt einen statischen DHCP-Lease hinzu und ersetzt einen vorhandenen Lease für dieselbe MAC-Adresse.",
       "fields": {
         "entry_id": {
           "name": "Gerät",
@@ -1315,17 +1359,53 @@
     },
     "delete_static_lease": {
       "name": "Statischen DHCP-Lease löschen",
-      "description": "Löscht den statischen DHCP-Lease für eine MAC-Adresse.",
+      "description": "Löscht den statischen DHCP-Lease mit dieser ID oder alle für eine MAC-Adresse.",
       "fields": {
-        "entry_id": {
+        "config_entry_id": {
           "name": "Gerät",
-          "description": "Der OpenWrt-Router."
+          "description": "Der OpenWrt-Router, der DHCP bereitstellt."
         },
         "mac": {
           "name": "MAC-Adresse",
-          "description": "Die MAC-Adresse des Geräts."
+          "description": "Die MAC-Adresse des Geräts. Entweder diese oder eine ID angeben."
+        },
+        "id": {
+          "name": "Lease-ID",
+          "description": "Die ID des Leases, wie list_static_leases sie liefert. Entweder diese oder eine MAC-Adresse angeben."
         }
       }
+    }
+  },
+  "exceptions": {
+    "entry_not_found": {
+      "message": "Kein geladener OpenWrt-Router mit der ID {config_entry_id}."
+    },
+    "invalid_mac": {
+      "message": "{mac} ist keine gültige MAC-Adresse."
+    },
+    "invalid_ip": {
+      "message": "{ip} ist keine gültige IPv4-Adresse."
+    },
+    "invalid_hostname": {
+      "message": "{name} ist kein gültiger Hostname. Erlaubt sind Buchstaben, Ziffern und Bindestriche, bis zu 63 Zeichen."
+    },
+    "invalid_leasetime": {
+      "message": "{leasetime} ist keine gültige Lease-Dauer. Erlaubt sind Sekunden, eine Zahl mit m, h, d oder w, oder infinite."
+    },
+    "lease_not_found": {
+      "message": "Es gibt keinen statischen Lease mit der ID {id}."
+    },
+    "mac_in_use": {
+      "message": "{mac} gehört bereits zu einem anderen statischen Lease ({id})."
+    },
+    "ip_in_use": {
+      "message": "{ip} ist bereits durch einen anderen statischen Lease ({id}) reserviert."
+    },
+    "router_error": {
+      "message": "Der Router meldete einen Fehler: {error}"
+    },
+    "reload_failed": {
+      "message": "Die Änderung wurde gespeichert, aber dnsmasq wurde nicht neu geladen: {error}"
     }
   }
 }

@@ -1291,9 +1291,53 @@
         }
       }
     },
+    "list_static_leases": {
+      "name": "List Static Leases",
+      "description": "Returns the DHCP server state and the static leases (reservations) of the router, each with its current live lease.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Device",
+          "description": "The OpenWrt router that serves DHCP."
+        }
+      }
+    },
+    "set_static_lease": {
+      "name": "Set Static Lease",
+      "description": "Creates a static DHCP lease, or updates the one with this ID or sharing a MAC address.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Device",
+          "description": "The OpenWrt router that serves DHCP."
+        },
+        "mac": {
+          "name": "MAC Address",
+          "description": "The MAC address of the device. In YAML mode a list sets several MAC addresses, replacing the ones stored."
+        },
+        "ip": {
+          "name": "IP Address",
+          "description": "The IPv4 address to assign."
+        },
+        "name": {
+          "name": "Hostname",
+          "description": "Hostname of the device. When updating, it is kept if omitted."
+        },
+        "id": {
+          "name": "Lease ID",
+          "description": "The ID of the lease to update, as list_static_leases returns it."
+        },
+        "dns": {
+          "name": "Publish in DNS",
+          "description": "Whether to also publish the hostname as a local DNS name. When updating, it is kept if omitted."
+        },
+        "leasetime": {
+          "name": "Lease Time",
+          "description": "Lease time, as seconds or with a unit of m, h, d or w, or infinite. When updating, it is kept if omitted."
+        }
+      }
+    },
     "add_static_lease": {
-      "name": "Add Static Lease",
-      "description": "Adds a static DHCP lease, replacing any existing lease for the same MAC address.",
+      "name": "Add Static Lease (deprecated)",
+      "description": "Deprecated, use Set Static Lease. Adds a static DHCP lease, replacing any existing lease for the same MAC address.",
       "fields": {
         "entry_id": {
           "name": "Device",
@@ -1315,17 +1359,53 @@
     },
     "delete_static_lease": {
       "name": "Delete Static Lease",
-      "description": "Deletes the static DHCP lease for a MAC address.",
+      "description": "Deletes the static DHCP lease with this ID, or every one for a MAC address.",
       "fields": {
-        "entry_id": {
+        "config_entry_id": {
           "name": "Device",
-          "description": "The OpenWrt router."
+          "description": "The OpenWrt router that serves DHCP."
         },
         "mac": {
           "name": "MAC Address",
-          "description": "The MAC address of the device."
+          "description": "The MAC address of the device. Give this or an ID."
+        },
+        "id": {
+          "name": "Lease ID",
+          "description": "The ID of the lease, as list_static_leases returns it. Give this or a MAC address."
         }
       }
+    }
+  },
+  "exceptions": {
+    "entry_not_found": {
+      "message": "No loaded OpenWrt router with ID {config_entry_id}."
+    },
+    "invalid_mac": {
+      "message": "{mac} is not a valid MAC address."
+    },
+    "invalid_ip": {
+      "message": "{ip} is not a valid IPv4 address."
+    },
+    "invalid_hostname": {
+      "message": "{name} is not a valid hostname. Use letters, digits and hyphens, up to 63 characters."
+    },
+    "invalid_leasetime": {
+      "message": "{leasetime} is not a valid lease time. Use seconds, a number with m, h, d or w, or infinite."
+    },
+    "lease_not_found": {
+      "message": "There is no static lease with ID {id}."
+    },
+    "mac_in_use": {
+      "message": "{mac} already belongs to another static lease ({id})."
+    },
+    "ip_in_use": {
+      "message": "{ip} is already reserved by another static lease ({id})."
+    },
+    "router_error": {
+      "message": "The router reported an error: {error}"
+    },
+    "reload_failed": {
+      "message": "The change was saved, but dnsmasq did not reload: {error}"
     }
   }
 }
