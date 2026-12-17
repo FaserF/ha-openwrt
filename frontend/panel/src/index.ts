@@ -26,6 +26,7 @@ export class OpenWrtXrayPanel extends LitElement {
     h1 { margin: 0; font-size: 1.4rem; letter-spacing: -0.015em; }
     [role="tablist"] { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--ha-ui-glass-border); overflow-x: auto; }
     [role="tab"] { background: none; color: var(--secondary-text-color); border: 0; border-bottom: 2px solid transparent; border-radius: 0; white-space: nowrap; }
+    [role="tab"]:focus-visible { outline-offset: -2px; } /* the tablist clips overflow */
     [role="tab"][aria-selected="true"] { color: var(--primary-text-color); border-bottom-color: var(--primary-color); }
   `];
 

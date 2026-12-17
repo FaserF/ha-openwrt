@@ -22,5 +22,15 @@ export async function callAction<T = unknown>(
   return res.response as T;
 }
 
-/** WebSocket errors are plain `{code, message}` objects, not Error instances. */
-export const errMsg = (err: unknown): string => (err as { message?: string } | null)?.message ?? String(err);
+/**
+ * A message for whatever a call rejected with. WebSocket errors are plain `{code, message}`
+ * objects, and a lost connection rejects with a bare number (home-assistant-js-websocket's
+ * ERR_CONNECTION_LOST is 3).
+ */
+export function errMsg(err: unknown): string {
+  const message = (err as { message?: unknown } | null)?.message;
+  if (typeof message === "string" && message) return message;
+  if (typeof err === "number") return `Connection to Home Assistant lost (code ${err})`;
+  if (typeof err === "string" && err) return err;
+  return "Unexpected error while talking to Home Assistant";
+}

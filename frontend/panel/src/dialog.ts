@@ -6,10 +6,14 @@ import { haUiTokens } from "../../shared/ha-ui/tokens.css";
  * Modal built on the native <dialog>: showModal() traps focus, closes on Escape and
  * returns focus to the opener. `open` is the source of truth; a native close
  * (Escape) is reported with a `close` event so the owner can reset its state.
+ * While `busy` (a write is in flight) it refuses to close, so the result stays visible.
  */
 @customElement("openwrt-dialog")
 export class OpenWrtDialog extends LitElement {
   @property({ type: Boolean }) public open = false;
+  @property({ type: Boolean }) public busy = false;
+  /** Role "alertdialog", for a question the user has to answer. */
+  @property({ type: Boolean }) public alert = false;
   @property() public heading = "";
   @query("dialog") private _dialog!: HTMLDialogElement;
 
@@ -26,30 +30,25 @@ export class OpenWrtDialog extends LitElement {
     else if (!this.open && this._dialog.open) this._dialog.close();
   }
 
+  /** Escape. */
+  private _onCancel = (e: Event): void => {
+    if (this.busy) e.preventDefault();
+  };
+
   private _onClose = (): void => {
+    if (this.busy) {
+      // Browsers can close a dialog whose cancel was refused (Chrome on a second Escape): reopen it.
+      if (!this._dialog.open) this._dialog.showModal();
+      return;
+    }
     this.open = false;
     this.dispatchEvent(new Event("close"));
   };
 
   protected render() {
-    return html`<dialog aria-labelledby="title" @close=${this._onClose}>
+    return html`<dialog role=${this.alert ? "alertdialog" : nothing} aria-labelledby="title" @cancel=${this._onCancel} @close=${this._onClose}>
       <h2 id="title">${this.heading}</h2>
       <slot></slot>
     </dialog>`;
   }
 }
-
-/** Delete confirmation; Cancel has the initial focus so Enter does not delete by accident. */
-export const confirmDialog = (o: {
-  open: boolean; heading: string; message: string; error: string; busy: boolean;
-  onConfirm: () => void; onClose: () => void;
-}) => html`
-  <openwrt-dialog .open=${o.open} heading=${o.heading} @close=${o.onClose}>
-    ${o.open ? html`
-      <p>${o.message}</p>
-      ${o.error ? html`<div class="err" role="alert">${o.error}</div>` : nothing}
-      <div class="buttons">
-        <button type="button" class="secondary" autofocus @click=${o.onClose}>Cancel</button>
-        <button type="button" class="danger" ?disabled=${o.busy} @click=${o.onConfirm}>Delete</button>
-      </div>` : nothing}
-  </openwrt-dialog>`;

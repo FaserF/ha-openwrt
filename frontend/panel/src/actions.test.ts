@@ -24,3 +24,15 @@ describe("action client", () => {
     expect(errMsg(new Error("boom"))).toBe("boom");
   });
 });
+
+describe("error messages", () => {
+  it("explains a lost connection, which rejects with a bare number", () => {
+    expect(errMsg(3)).toBe("Connection to Home Assistant lost (code 3)");
+  });
+
+  it("falls back to something readable for other rejections", () => {
+    expect(errMsg({ code: "unknown" })).toBe("Unexpected error while talking to Home Assistant");
+    expect(errMsg(undefined)).toBe("Unexpected error while talking to Home Assistant");
+    expect(errMsg("boom")).toBe("boom");
+  });
+});

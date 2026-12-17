@@ -43,3 +43,13 @@ export function type(input: HTMLInputElement | HTMLSelectElement, value: string)
 export const submit = (form: HTMLFormElement) => form.dispatchEvent(new Event("submit", { cancelable: true }));
 
 export const click = (b: Element | null | undefined) => (b as HTMLElement).click();
+
+/** A promise settled by hand, to hold a call in flight. */
+export function defer<T = unknown>() {
+  let resolve!: (v: T) => void;
+  let reject!: (e: unknown) => void;
+  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
+
+export const hassOf = (callWS: (msg: Record<string, any>) => unknown) => ({ callWS } as unknown as HassLike);

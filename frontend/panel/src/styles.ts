@@ -29,6 +29,9 @@ export const panelStyles = css`
   label.inline { flex-direction: row; align-items: center; gap: 6px; }
   .muted { color: var(--secondary-text-color); font-size: 0.82rem; }
   .err { color: var(--error-color, #dc2626); margin-bottom: 12px; }
+  p { margin: 0 0 12px; }
+  form p { margin: 0; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .row { display: flex; gap: 12px; }
   .row > label { flex: 1; }
   .row > label.inline { flex: none; }

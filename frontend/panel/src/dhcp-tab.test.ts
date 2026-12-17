@@ -149,3 +149,63 @@ describe("dialog dismissal", () => {
     expect(dialogOpen(el)).toBe(false);
   });
 });
+
+describe("DHCP reservations tab safeguards", () => {
+  it("refuses to add a MAC that already has a reservation", async () => {
+    const { el, callWS } = await open(() => data([TV]));
+    click(button(el, "Add reservation"));
+    await settle(el);
+    type(field(el, "macs"), "02:00:00:00:00:05, 00:11:22:33:44:67");
+    type(field(el, "ip"), "192.0.2.80");
+    submit($<HTMLFormElement>(el, "form")!);
+    await settle(el);
+    expect($(el, "form [role=alert]")!.textContent).toBe("A reservation for tv already exists. Edit it instead of adding it again.");
+    expect(calls(callWS, "set_static_lease")).toHaveLength(0);
+    expect(dialogOpen(el)).toBe(true);
+  });
+
+  it("recognises an existing MAC written with dashes", async () => {
+    const { el, callWS } = await open(() => data([TV]));
+    click(button(el, "Add reservation"));
+    await settle(el);
+    type(field(el, "macs"), "11-22-33-44-55-66");
+    type(field(el, "ip"), "192.0.2.80");
+    submit($<HTMLFormElement>(el, "form")!);
+    await settle(el);
+    expect(calls(callWS, "set_static_lease")).toHaveLength(0);
+  });
+
+  it("requires the name of a reservation that has one, because the router keeps it when none is sent", async () => {
+    const { el } = await open(() => data([TV, lease({ name: "", macs: ["02:00:00:00:00:07"] })]));
+    click($<HTMLButtonElement>(el, 'button[aria-label="Edit tv"]'));
+    await settle(el);
+    expect(field(el, "name").required).toBe(true);
+    expect($(el, "form")!.textContent).toContain("can be changed but not removed");
+    click(button(el, "Cancel"));
+    await settle(el);
+    click($<HTMLButtonElement>(el, 'button[aria-label="Edit 02:00:00:00:00:07"]'));
+    await settle(el);
+    expect(field(el, "name").required).toBe(false);
+  });
+
+  it("asks for confirmation in an alert dialog and keeps it open when the delete fails", async () => {
+    const { el } = await open((m) => {
+      if (m.service === "delete_static_lease") throw { code: "home_assistant_error", message: "Router has unsaved changes" };
+      return data([TV]);
+    });
+    click($<HTMLButtonElement>(el, 'button[aria-label="Delete tv"]'));
+    await settle(el);
+    const confirm = $$(el, "openwrt-dialog")[1].shadowRoot!.querySelector("dialog")!;
+    expect(confirm.getAttribute("role")).toBe("alertdialog");
+    expect($$(el, "openwrt-dialog")[0].shadowRoot!.querySelector("dialog")!.getAttribute("role")).toBeNull();
+    click($(el, "button.danger"));
+    await settle(el);
+    expect($$(el, "openwrt-dialog")[1].querySelector("[role=alert]")!.textContent).toBe("Router has unsaved changes");
+    expect(dialogOpen(el, 1)).toBe(true);
+  });
+
+  it("names the actions column for screen readers", async () => {
+    const { el } = await open(() => data([TV]));
+    expect($(el, "thead th:last-child .sr-only")!.textContent).toBe("Actions");
+  });
+});

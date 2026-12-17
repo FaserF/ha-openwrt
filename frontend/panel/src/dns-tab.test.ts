@@ -23,6 +23,16 @@ const button = (el: OpenWrtDnsTab, text: string) => $$(el, "button").find((b) =>
 const field = (el: OpenWrtDnsTab, name: string) => $<HTMLInputElement>(el, `form [name=${name}]`)!;
 const dialogOpen = (el: OpenWrtDnsTab, i = 0) => !!$$(el, "openwrt-dialog")[i].shadowRoot!.querySelector<HTMLDialogElement>("dialog")!.open;
 
+const add = async (el: OpenWrtDnsTab, recordType: string, values: Record<string, string>) => {
+  click(button(el, "Add record"));
+  await settle(el);
+  type(field(el, "type") as unknown as HTMLSelectElement, recordType);
+  await settle(el);
+  for (const [name, value] of Object.entries(values)) type(field(el, name), value);
+  submit($<HTMLFormElement>(el, "form")!);
+  await settle(el);
+};
+
 beforeEach(() => { document.body.innerHTML = ""; });
 
 describe("DNS records tab", () => {
@@ -56,16 +66,6 @@ describe("DNS records tab", () => {
     expect(last.querySelector("[title]")!.getAttribute("title")).toBe("Edit it in LuCI");
     expect($$(el, "tbody tr")[0].querySelectorAll("button")).toHaveLength(2);
   });
-
-  const add = async (el: OpenWrtDnsTab, recordType: string, values: Record<string, string>) => {
-    click(button(el, "Add record"));
-    await settle(el);
-    type(field(el, "type") as unknown as HTMLSelectElement, recordType);
-    await settle(el);
-    for (const [name, value] of Object.entries(values)) type(field(el, name), value);
-    submit($<HTMLFormElement>(el, "form")!);
-    await settle(el);
-  };
 
   it.each([
     ["A", { name: "a.lan", address: "10.0.0.1" }, { type: "A", name: "a.lan", address: "10.0.0.1" }],
@@ -153,5 +153,37 @@ describe("DNS records tab", () => {
     await add(el, "A", { name: "a.lan", address: "10.0.0.1" });
     expect($(el, "form [role=alert]")!.textContent).toBe("Validation error: edit it in LuCI");
     expect(dialogOpen(el)).toBe(true);
+  });
+});
+
+describe("DNS records tab safeguards", () => {
+  it("says why a record is read-only in visible text and names the actions column", async () => {
+    const { el } = await open();
+    expect($$(el, "tbody tr").slice(-1)[0].textContent).toContain("Read-only: edit in LuCI");
+    expect($(el, "thead th:last-child .sr-only")!.textContent).toBe("Actions");
+  });
+
+  it("refuses to add a record whose type and name exist, ignoring case and a trailing dot", async () => {
+    const { el, callWS } = await open();
+    await add(el, "A", { name: "NAS.lan.", address: "192.0.2.77" });
+    expect($(el, "form [role=alert]")!.textContent).toBe("A A record for nas.lan already exists. Edit it instead of adding it again.");
+    expect(calls(callWS, "set_dns_record")).toHaveLength(0);
+    expect(dialogOpen(el)).toBe(true);
+  });
+
+  it("allows the same name with another type", async () => {
+    const { el, callWS } = await open();
+    await add(el, "AAAA", { name: "nas.lan", address: "2001:db8::77" });
+    expect(calls(callWS, "set_dns_record")).toHaveLength(1);
+  });
+
+  it("tells raw records of one name apart by their type number", async () => {
+    const { el, callWS } = await open();
+    await add(el, "RR", { name: "odd.lan", rrnumber: "99", hexdata: "0a0b" });
+    expect(calls(callWS, "set_dns_record")).toHaveLength(0);
+    click(button(el, "Cancel"));
+    await settle(el);
+    await add(el, "RR", { name: "odd.lan", rrnumber: "100", hexdata: "0a0b" });
+    expect(calls(callWS, "set_dns_record")).toHaveLength(1);
   });
 });
