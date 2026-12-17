@@ -236,11 +236,12 @@ set_static_lease:
         config_entry:
           integration: openwrt
     mac:
-      description: The MAC address of the device, which identifies the lease. In YAML mode a list sets all MAC addresses of a device with several network cards.
+      description: All MAC addresses of the device, which identify the lease (one for most devices, several for a device with several network cards). The lease keeps exactly these.
       example: "AA:BB:CC:DD:EE:FF"
       required: true
       selector:
-        text: {}
+        text:
+          multiple: true
     ip:
       description: The IPv4 address to assign.
       example: "192.0.2.100"
@@ -254,7 +255,7 @@ set_static_lease:
       selector:
         text: {}
     dns:
-      description: Whether to also publish the hostname as a local DNS name. When updating, it is kept if omitted.
+      description: Whether to also publish the hostname as a local DNS name. A new lease with a hostname is published unless this is false; when updating, it is kept if omitted.
       required: false
       selector:
         boolean: {}
@@ -266,7 +267,7 @@ set_static_lease:
         text: {}
 
 add_static_lease:
-  description: Deprecated, use set_static_lease. Adds a static DHCP lease on the OpenWrt router, replacing any existing lease for the same MAC address.
+  description: Deprecated, use set_static_lease. Does the same, with the same fields (dns and leasetime too, in YAML mode) and entry_id for config_entry_id, and updates the lease that shares a MAC address in place.
   fields:
     entry_id:
       description: The config entry ID of the OpenWrt router.
@@ -288,14 +289,14 @@ add_static_lease:
       selector:
         text: {}
     name:
-      description: Optional hostname for the lease.
+      description: Optional hostname for the lease. When updating, it is kept if omitted.
       example: "my-laptop"
       required: false
       selector:
         text: {}
 
 delete_static_lease:
-  description: Deletes every static DHCP lease that has this MAC address on the OpenWrt router.
+  description: Deletes every static DHCP lease that has one of these MAC addresses on the OpenWrt router.
   fields:
     config_entry_id:
       description: The OpenWrt router that serves DHCP.
@@ -305,11 +306,12 @@ delete_static_lease:
         config_entry:
           integration: openwrt
     mac:
-      description: The MAC address of the device.
+      description: The MAC addresses of the device. Every lease that has one of them is deleted.
       example: "AA:BB:CC:DD:EE:FF"
       required: true
       selector:
-        text: {}
+        text:
+          multiple: true
 
 list_dns_records:
   description: Returns the local DNS records of the OpenWrt router (A, AAAA, CNAME, HTTPS and other resource records), each with whether it can be edited.

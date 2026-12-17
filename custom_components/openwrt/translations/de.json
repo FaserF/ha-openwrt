@@ -1311,7 +1311,7 @@
         },
         "mac": {
           "name": "MAC-Adresse",
-          "description": "Die MAC-Adresse des Geräts, die den Lease identifiziert. Im YAML-Modus setzt eine Liste alle MAC-Adressen eines Geräts mit mehreren Netzwerkkarten."
+          "description": "Alle MAC-Adressen des Geräts, die den Lease identifizieren (eine bei den meisten Geräten, mehrere bei einem Gerät mit mehreren Netzwerkkarten). Der Lease behält genau diese."
         },
         "ip": {
           "name": "IP-Adresse",
@@ -1323,7 +1323,7 @@
         },
         "dns": {
           "name": "In DNS veröffentlichen",
-          "description": "Ob der Hostname zusätzlich als lokaler DNS-Name veröffentlicht wird. Beim Aktualisieren bleibt der Wert erhalten, wenn er fehlt."
+          "description": "Ob der Hostname zusätzlich als lokaler DNS-Name veröffentlicht wird. Ein neuer Lease mit Hostname wird veröffentlicht, außer dies ist false; beim Aktualisieren bleibt der Wert erhalten, wenn er fehlt."
         },
         "leasetime": {
           "name": "Lease-Dauer",
@@ -1333,7 +1333,7 @@
     },
     "add_static_lease": {
       "name": "Statischen DHCP-Lease hinzufügen (veraltet)",
-      "description": "Veraltet, stattdessen Statischen Lease setzen verwenden. Fügt einen statischen DHCP-Lease hinzu und ersetzt einen vorhandenen Lease für dieselbe MAC-Adresse.",
+      "description": "Veraltet, stattdessen Statischen Lease setzen verwenden. Tut dasselbe, mit denselben Feldern (im YAML-Modus auch dns und leasetime) und entry_id statt config_entry_id, und aktualisiert den Lease, der eine MAC-Adresse teilt, an Ort und Stelle.",
       "fields": {
         "entry_id": {
           "name": "Gerät",
@@ -1349,13 +1349,13 @@
         },
         "name": {
           "name": "Hostname",
-          "description": "Optionaler Hostname für den Lease."
+          "description": "Optionaler Hostname für den Lease. Beim Aktualisieren bleibt er erhalten, wenn er fehlt."
         }
       }
     },
     "delete_static_lease": {
       "name": "Statischen DHCP-Lease löschen",
-      "description": "Löscht jeden statischen DHCP-Lease mit dieser MAC-Adresse.",
+      "description": "Löscht jeden statischen DHCP-Lease mit einer dieser MAC-Adressen.",
       "fields": {
         "config_entry_id": {
           "name": "Gerät",
@@ -1363,7 +1363,7 @@
         },
         "mac": {
           "name": "MAC-Adresse",
-          "description": "Die MAC-Adresse des Geräts."
+          "description": "Die MAC-Adressen des Geräts. Jeder Lease mit einer davon wird gelöscht."
         }
       }
     },
@@ -1477,10 +1477,19 @@
       "message": "Der Router meldete einen Fehler: {error}"
     },
     "reload_failed": {
-      "message": "Die Änderung wurde gespeichert, aber dnsmasq wurde nicht neu geladen: {error}"
+      "message": "Die Änderung wurde gespeichert, aber der DHCP-Server wurde nicht neu geladen: {error}"
     },
     "staged_changes": {
-      "message": "Der Router hat ungespeicherte DHCP-Änderungen, wahrscheinlich aus einer offenen LuCI-Sitzung. Speichere oder verwirf sie zuerst."
+      "message": "Der Router hat ungespeicherte DHCP-Änderungen, aus einer offenen LuCI-Sitzung oder einem unterbrochenen Schreibvorgang. Verwirf sie in LuCI oder mit `uci revert dhcp` auf dem Router und versuche es dann erneut."
+    },
+    "no_mac": {
+      "message": "Gib mindestens eine MAC-Adresse an."
+    },
+    "ip_outside_pools": {
+      "message": "{ip} liegt außerhalb aller DHCP-Pools des Routers, eine Reservierung dafür würde ignoriert."
+    },
+    "mac_in_several_leases": {
+      "message": "{mac} ist in mehr als einem statischen Lease enthalten, daher ist unklar, welcher gelöscht werden soll. Entferne das Duplikat in LuCI."
     },
     "invalid_dns_name": {
       "message": "{name} ist kein gültiger DNS-Name. Erlaubt sind durch Punkte getrennte Labels aus Buchstaben, Ziffern, Bindestrichen und Unterstrichen, je bis zu 63 Zeichen und insgesamt 253."

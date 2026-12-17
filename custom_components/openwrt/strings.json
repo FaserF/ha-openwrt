@@ -1311,7 +1311,7 @@
         },
         "mac": {
           "name": "MAC Address",
-          "description": "The MAC address of the device, which identifies the lease. In YAML mode a list sets all MAC addresses of a device with several network cards."
+          "description": "All MAC addresses of the device, which identify the lease (one for most devices, several for a device with several network cards). The lease keeps exactly these."
         },
         "ip": {
           "name": "IP Address",
@@ -1323,7 +1323,7 @@
         },
         "dns": {
           "name": "Publish in DNS",
-          "description": "Whether to also publish the hostname as a local DNS name. When updating, it is kept if omitted."
+          "description": "Whether to also publish the hostname as a local DNS name. A new lease with a hostname is published unless this is false; when updating, it is kept if omitted."
         },
         "leasetime": {
           "name": "Lease Time",
@@ -1333,7 +1333,7 @@
     },
     "add_static_lease": {
       "name": "Add Static Lease (deprecated)",
-      "description": "Deprecated, use Set Static Lease. Adds a static DHCP lease, replacing any existing lease for the same MAC address.",
+      "description": "Deprecated, use Set Static Lease. Does the same, with the same fields (dns and leasetime too, in YAML mode) and entry_id for config_entry_id, and updates the lease that shares a MAC address in place.",
       "fields": {
         "entry_id": {
           "name": "Device",
@@ -1349,13 +1349,13 @@
         },
         "name": {
           "name": "Hostname",
-          "description": "Optional hostname for the lease."
+          "description": "Optional hostname for the lease. When updating, it is kept if omitted."
         }
       }
     },
     "delete_static_lease": {
       "name": "Delete Static Lease",
-      "description": "Deletes every static DHCP lease that has this MAC address.",
+      "description": "Deletes every static DHCP lease that has one of these MAC addresses.",
       "fields": {
         "config_entry_id": {
           "name": "Device",
@@ -1363,7 +1363,7 @@
         },
         "mac": {
           "name": "MAC Address",
-          "description": "The MAC address of the device."
+          "description": "The MAC addresses of the device. Every lease that has one of them is deleted."
         }
       }
     },
@@ -1477,10 +1477,19 @@
       "message": "The router reported an error: {error}"
     },
     "reload_failed": {
-      "message": "The change was saved, but dnsmasq did not reload: {error}"
+      "message": "The change was saved, but the DHCP server did not reload: {error}"
     },
     "staged_changes": {
-      "message": "The router has unsaved DHCP changes, probably from an open LuCI session. Save or discard them first."
+      "message": "The router has unsaved DHCP changes, from an open LuCI session or an interrupted write. Revert them in LuCI or with `uci revert dhcp` on the router, then try again."
+    },
+    "no_mac": {
+      "message": "Give at least one MAC address."
+    },
+    "ip_outside_pools": {
+      "message": "{ip} is outside every DHCP pool of the router, so a reservation for it would be ignored."
+    },
+    "mac_in_several_leases": {
+      "message": "{mac} is in more than one static lease, so it is not clear which to delete. Remove the duplicate in LuCI."
     },
     "invalid_dns_name": {
       "message": "{name} is not a valid DNS name. Use dot-separated labels of letters, digits, hyphens and underscores, up to 63 characters each and 253 in all."

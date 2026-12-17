@@ -58,7 +58,7 @@ Returns recent log lines from the router as a service response.
 
 ## `openwrt.list_static_leases`
 
-Returns the DHCP server state and the static leases (reservations) of the router as a service response. Only the router that serves DHCP has any: on an access point `dhcp.enabled` is `false` and `leases` is empty.
+Returns the DHCP server state and the static leases (reservations) of the router as a service response. `dhcp.enabled` only says whether the router's own `lan` interface is served by dnsmasq or odhcpd; the leases are always listed, because another interface can serve DHCP while `lan` does not.
 
 - **`config_entry_id`**: The router.
 
@@ -74,30 +74,42 @@ leases:
     name: nas
     dns: false
     leasetime: null # or e.g. "12h"
+    editable: true # false for a host that has no (plain) MAC address, see below
     active: # the live lease for one of the MACs, or null
       ip: 192.0.2.50
       hostname: nas.lan
-      expires: 1781000000
+      expires: 1781000000 # seconds since the epoch, null for an infinite lease
 ```
+
+Hosts that LuCI allows but a MAC address cannot identify (keyed by DUID or hostname, or with wildcard MAC addresses) are listed with `editable: false`. `set_static_lease` and `delete_static_lease` never match or change them; edit them in LuCI. `ip` is shown as stored, so it can be `ignore` or empty.
 
 ## `openwrt.set_static_lease`
 
-Creates a static lease, or updates the one that shares a MAC address with `mac`. The MAC address is the key of a lease: changing it means deleting the lease and adding a new one. It validates the input, rejects an IP address or MAC address that belongs to another lease, and reloads the DHCP server once the change is saved. A change that fails before it is saved is discarded, and an update that changes nothing saves and reloads nothing. It does not write while the router has unsaved DHCP changes, for example from an open LuCI session: save or discard them first. Optionally returns the lease, in the shape of `list_static_leases`.
+Creates a static lease, or updates the one that shares a MAC address with `mac`. The MAC address is the key of a lease: changing it means deleting the lease and adding a new one. It validates the input and rejects an IP address or MAC address that belongs to another lease. Optionally returns the lease, in the shape of `list_static_leases`.
+
+How it writes:
+
+- It does nothing while the router has unsaved DHCP changes, from an open LuCI session or an interrupted write, and says so. Revert them in LuCI or with `uci revert dhcp` on the router.
+- A change that fails before it is saved is discarded, and so is one that is cancelled.
+- After it saved the change it reloads the DHCP server: odhcpd when it is the main DHCP server (`maindhcp` set), else dnsmasq. If the reload fails, the change stays saved and the action reports it. Any later `set_static_lease` or `delete_static_lease`, even one that changes nothing, reloads first; deleting the entry that broke the reload is a way to recover.
+- An update that changes nothing saves nothing.
+
+Fields:
 
 - **`config_entry_id`**: The router.
 - **`mac`**: MAC address of the device. A list sets several MAC addresses (one device with several network cards). It is always the complete set: the MAC addresses of the lease that are not in it are removed.
-- **`ip`**: IPv4 address to assign. Unspecified, loopback, multicast, link-local and reserved addresses are refused.
+- **`ip`**: IPv4 address to assign. Unspecified, loopback, multicast, link-local and reserved addresses are refused, and so is an address that lies in the network of none of the router's DHCP pools, because dnsmasq ignores such a reservation. That check is skipped when a pool's network cannot be told (for example a pool on an interface that gets its address by DHCP) or the network config cannot be read, and when an update leaves the address as it is.
 - **`name`**: (Optional) Hostname of the device. When updating, it is kept if omitted.
-- **`dns`**: (Optional) Also publish the hostname as a local DNS name. When updating, it is kept if omitted.
+- **`dns`**: (Optional) Also publish the hostname as a local DNS name. A new lease with a `name` is published unless this is `false`, as LuCI does; when updating, it is kept if omitted.
 - **`leasetime`**: (Optional) Lease time in seconds, with a unit of `m`, `h`, `d` or `w` (`12h`), or `infinite`. When updating, it is kept if omitted.
 
 ## `openwrt.add_static_lease`
 
-Deprecated: use `openwrt.set_static_lease`, which takes the same fields. It still works, accepts `entry_id` instead of `config_entry_id`, and logs a warning.
+Deprecated: use `openwrt.set_static_lease`. It is the same action: it takes the same fields (`dns` and `leasetime` too), updates the lease that shares a MAC address in place and keeps `name`, `dns` and `leasetime` when they are omitted. It also accepts `entry_id` instead of `config_entry_id`, and logs a warning.
 
 ## `openwrt.delete_static_lease`
 
-Deletes every static lease that has the given MAC address. A MAC address without a lease does nothing. Like `set_static_lease`, it does not run while the router has unsaved DHCP changes.
+Deletes every static lease that has one of the given MAC addresses. A MAC address without a lease does nothing, and a MAC address that two leases share (LuCI allows it for different interfaces) is refused, because it is not clear which to delete. Like `set_static_lease`, it does not run while the router has unsaved DHCP changes, and it reloads the DHCP server afterwards.
 
 - **`config_entry_id`**: The router (the deprecated `entry_id` is still accepted).
 - **`mac`**: MAC address of the device. A list deletes the leases of all its addresses.
