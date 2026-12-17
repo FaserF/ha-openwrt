@@ -6,6 +6,7 @@ import logging
 import os
 import shlex
 import time
+from typing import Any
 
 import voluptuous as vol
 from homeassistant.core import (
@@ -614,7 +615,7 @@ uci commit dhcp
         )
 
         # Collect detailed information about connected wireless clients.
-        wireless_clients = []
+        wireless_clients: list[Any] = []
 
         for device in connected:
             if not device.is_wireless or not device.mac:
@@ -624,7 +625,8 @@ uci commit dhcp
                 (
                     interface
                     for interface in data.wireless_interfaces
-                    if device.interface in (
+                    if device.interface
+                    in (
                         interface.name,
                         interface.section,
                         interface.ifname,
@@ -667,12 +669,10 @@ uci commit dhcp
             "latency_ms": data.latency.latency_ms if data.latency else None,
             "wireless_ssids": ", ".join(dict.fromkeys(ssids)),
             "wireless_channels": ", ".join(dict.fromkeys(channels)),
-                    "connected_devices_count": len(connected),
+            "connected_devices_count": len(connected),
             "wireless_clients_count": sum(1 for d in connected if d.is_wireless),
             "wireless_client_macs": [
-                device.mac
-                for device in connected
-                if device.is_wireless and device.mac
+                device.mac for device in connected if device.is_wireless and device.mac
             ],
             "wireless_clients": wireless_clients,
             "vpn_interfaces_count": len(data.vpn_interfaces),
