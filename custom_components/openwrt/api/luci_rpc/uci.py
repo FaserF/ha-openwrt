@@ -44,6 +44,17 @@ class LuciRpcUciMixin:
         """Delete a section."""
         await self._uci_call("delete", [config, section_id])
 
+    async def uci_changes(self, config: str) -> list[Any]:
+        """Return the staged, not yet committed changes of a config."""
+        # An empty answer is a valid "no changes", unlike the false of _uci_call.
+        result = await self._rpc_call("uci", "changes", [config])
+        if result is None:
+            msg = f"uci changes failed on {self.host}"
+            raise LuciRpcError(msg)
+        # LuCI answers a list, or a dict of lists keyed by config
+        changes = result.get(config, []) if isinstance(result, dict) else result
+        return list(changes)
+
     async def uci_commit(self, config: str) -> None:
         """Commit the staged changes of a config."""
         await self._uci_call("commit", [config])
