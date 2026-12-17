@@ -43,7 +43,17 @@ from .helpers.https_rr import (
     encode_https,
     normalize_hex,
 )
-from .services_dhcp import DHCP_CONFIG, _apply, _client, _invalid, _read, entry_lock
+from .services_dhcp import (
+    DHCP_CONFIG,
+    _apply,
+    _begin,
+    _client,
+    _invalid,
+    _read,
+    _retry_reload,
+    _server,
+    entry_lock,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -411,7 +421,8 @@ async def _handle_set(call: ServiceCall) -> ServiceResponse:
     section, name_option = _SECTION[rtype]
 
     async with entry_lock(client):
-        records = _records(await _read(client))
+        sections = await _begin(client)
+        records = _records(sections)
         matches = [(s, r) for s, r in records if _key_of(r) == key]
         if any(not r["editable"] for _, r in matches):
             raise _invalid("dns_record_not_editable", name=name)
@@ -429,9 +440,11 @@ async def _handle_set(call: ServiceCall) -> ServiceResponse:
             else:
                 await client.uci_add(DHCP_CONFIG, section, values)
 
-        # Without a difference there is nothing to commit, and no reason to reload
-        if record != existing:
-            await _apply(client, change)
+        # Without a difference there is nothing to commit; only a reload may be due
+        if record == existing:
+            await _retry_reload(client)
+        else:
+            await _apply(client, change, _server(sections))
 
     if not call.return_response:
         return None
@@ -453,11 +466,11 @@ async def _handle_delete(call: ServiceCall) -> None:
         _require(data, "rrnumber")
     key = _key(rtype, name, data.get("rrnumber"))
     async with entry_lock(client):
-        matches = [
-            (s, r) for s, r in _records(await _read(client)) if _key_of(r) == key
-        ]
+        sections = await _begin(client)
+        matches = [(s, r) for s, r in _records(sections) if _key_of(r) == key]
         if not matches:
-            return  # no such record, nothing to do
+            await _retry_reload(client)  # no such record, nothing to delete
+            return
         if any(not r["editable"] for _, r in matches):
             raise _invalid("dns_record_not_editable", name=name)
 
@@ -465,7 +478,7 @@ async def _handle_delete(call: ServiceCall) -> None:
             for sid, _ in matches:
                 await client.uci_delete(DHCP_CONFIG, sid)
 
-        await _apply(client, change)
+        await _apply(client, change, _server(sections))
 
 
 def register_dns_services(hass: HomeAssistant) -> None:

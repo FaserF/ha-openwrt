@@ -582,23 +582,52 @@ async def test_set_reverts_and_does_not_reload_when_a_change_fails(router):
     assert router.log == [("revert",)]
 
 
-async def test_set_reports_a_failed_reload_after_the_commit(router):
-    router.reload_fails = {"dnsmasq", "odhcpd"}
-    with pytest.raises(HomeAssistantError) as exc:
-        await call_action(
-            router, "set", type="A", name="new.example.com", address="192.0.2.50"
-        )
-    assert error_key(exc) == "reload_failed"
-    assert "cfgnew1" in router.committed
-    assert ("revert",) not in router.log
-
-
-async def test_set_reloads_odhcpd_when_dnsmasq_will_not(router):
-    router.reload_fails = {"dnsmasq"}
+@pytest.mark.parametrize(
+    ("sections", "service"),
+    [
+        (SECTIONS, "dnsmasq"),
+        ({**SECTIONS, "cfgodhcpd": {".type": "odhcpd", "maindhcp": "1"}}, "odhcpd"),
+    ],
+    ids=["dnsmasq", "odhcpd main"],
+)
+async def test_the_reload_goes_to_the_dhcp_server_that_is_in_charge(sections, service):
+    router = FakeRouter(sections)
     await call_action(
         router, "set", type="A", name="new.example.com", address="192.0.2.50"
     )
-    assert router.log[-2:] == [("commit",), ("reload", "odhcpd")]
+    assert [e for e in router.log if e[0] == "reload"] == [("reload", service)]
+
+
+NEW_RECORD = {"type": "A", "name": "new.example.com", "address": "192.0.2.50"}
+
+
+@pytest.mark.parametrize(
+    ("action", "data"),
+    [
+        ("set", NEW_RECORD),  # changes nothing
+        ("delete", {"type": "A", "name": "none.example.com"}),  # finds nothing
+    ],
+    ids=["no-op set", "delete of nothing"],
+)
+async def test_a_failed_reload_keeps_the_change_and_the_next_write_retries_it(
+    router, action, data
+):
+    router.reload_fails = {"dnsmasq"}
+    with pytest.raises(HomeAssistantError) as exc:
+        await call_action(router, "set", **NEW_RECORD)
+    assert error_key(exc) == "reload_failed"
+    assert "cfgnew1" in router.committed
+    assert router.log[-1] == ("commit",)  # no other server tried, no revert
+    router.log.clear()
+
+    router.reload_fails = set()
+    await call_action(router, action, **data)
+    assert router.log == [("reload", "dnsmasq")]
+
+    # reloaded: the next no-op has nothing left to do
+    router.log.clear()
+    await call_action(router, action, **data)
+    assert router.log == []
 
 
 async def test_set_still_answers_when_the_read_back_fails_after_the_commit(router):
