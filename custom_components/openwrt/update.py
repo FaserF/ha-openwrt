@@ -31,9 +31,7 @@ from .const import (
     CONF_AUTO_BACKUP,
     CONF_CHECK_FIRMWARE_UPDATES,
     CONF_CONNECTION_TYPE,
-    CONNECTION_TYPE_LUCI_RPC,
     CONNECTION_TYPE_UAPI,
-    CONNECTION_TYPE_UBUS,
     DATA_COORDINATOR,
     DEFAULT_ASU_URL,
     DEFAULT_CHECK_FIRMWARE_UPDATES,
@@ -254,15 +252,8 @@ class OpenWrtUpdateEntity(
                     "on ASU-capable devices because it would remove every "
                     "package you installed. " + MANUAL_UPGRADE_HINT
                 )
-            conn_type = self.coordinator.config_entry.data.get(CONF_CONNECTION_TYPE)
-            if (
-                conn_type in (CONNECTION_TYPE_LUCI_RPC, CONNECTION_TYPE_UBUS)
-                and not data.packages.asu
-            ):
-                return INSTALL_NONE, (
-                    "The `luci-app-attendedsysupgrade` package is not "
-                    "installed on the router."
-                )
+            # Home Assistant talks to the ASU server and the router only runs
+            # sysupgrade, so the router needs no ASU package (SSH never did).
             return INSTALL_ASU, ""
 
         if status == ASU_STATUS_TEMPORARILY_UNAVAILABLE:
