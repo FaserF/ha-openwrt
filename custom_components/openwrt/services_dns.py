@@ -32,7 +32,7 @@ from .helpers.https_rr import (
     encode_https,
     normalize_hex,
 )
-from .services_dhcp import DHCP_CONFIG, _apply, _client, _invalid, _read
+from .services_dhcp import DHCP_CONFIG, _apply, _client, _invalid, _read, entry_lock
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -306,33 +306,40 @@ async def _handle_set(call: ServiceCall) -> ServiceResponse:
     rtype, name = data["type"], _dns_name(data["name"])
     options = _options(data)
     key = _key(rtype, name, data.get("rrnumber"))
-    records = _records(await _read(client))
-
-    sid, existing = next(
-        ((s, r) for s, r in records if _key_of(r) == key), (None, None)
-    )
-    if existing and not existing["editable"]:
-        raise _invalid("dns_record_not_editable", name=existing["name"])
-    _check_cname(rtype, name, options, [r for _, r in records], existing)
-
-    # an update keeps the form the name is stored in (case, trailing dot)
-    if existing:
-        name = existing["name"]
     section, name_option = _SECTION[rtype]
-    values = {name_option: name, **options}
 
-    async def change() -> None:
-        if sid:
-            await client.uci_set(DHCP_CONFIG, sid, values)
-        else:
-            await client.uci_add(DHCP_CONFIG, section, values)
+    async with entry_lock(client):
+        records = _records(await _read(client))
+        sid, existing = next(
+            ((s, r) for s, r in records if _key_of(r) == key), (None, None)
+        )
+        if existing and not existing["editable"]:
+            raise _invalid("dns_record_not_editable", name=existing["name"])
+        _check_cname(rtype, name, options, [r for _, r in records], existing)
 
-    await _apply(client, change)
+        # an update keeps the form the name is stored in (case, trailing dot)
+        values = {name_option: existing["name"] if existing else name, **options}
+        record = _records({"new": {".type": section, **values}})[0][1]
+
+        async def change() -> None:
+            if sid:
+                await client.uci_set(DHCP_CONFIG, sid, values)
+            else:
+                await client.uci_add(DHCP_CONFIG, section, values)
+
+        # Without a difference there is nothing to commit, and no reason to reload
+        if record != existing:
+            await _apply(client, change)
+
     if not call.return_response:
         return None
-    # The id of a new section may differ after the commit, so find it by its key.
-    records = _records(await _read(client))
-    return {"record": next((r for _, r in records if _key_of(r) == key), None)}
+    # The read-back is a courtesy: the change is saved, so it never raises.
+    try:
+        records = _records(await _read(client))
+        record = next((r for _, r in records if _key_of(r) == key), record)
+    except Exception as err:
+        _LOGGER.debug("Could not read back the saved DNS record: %s", err)
+    return {"record": record}
 
 
 async def _handle_delete(call: ServiceCall) -> None:
@@ -343,18 +350,21 @@ async def _handle_delete(call: ServiceCall) -> None:
     if rtype == "RR":
         _require(data, "rrnumber")
     key = _key(rtype, name, data.get("rrnumber"))
-    matches = [(s, r) for s, r in _records(await _read(client)) if _key_of(r) == key]
-    if not matches:
-        raise _invalid("dns_record_not_found", type=rtype, name=name)
-    sids = [s for s, r in matches if r["editable"]]
-    if not sids:
-        raise _invalid("dns_record_not_editable", name=name)
+    async with entry_lock(client):
+        matches = [
+            (s, r) for s, r in _records(await _read(client)) if _key_of(r) == key
+        ]
+        if not matches:
+            return  # no such record, nothing to do
+        sids = [s for s, r in matches if r["editable"]]
+        if not sids:
+            raise _invalid("dns_record_not_editable", name=name)
 
-    async def change() -> None:
-        for sid in sids:
-            await client.uci_delete(DHCP_CONFIG, sid)
+        async def change() -> None:
+            for sid in sids:
+                await client.uci_delete(DHCP_CONFIG, sid)
 
-    await _apply(client, change)
+        await _apply(client, change)
 
 
 def register_dns_services(hass: HomeAssistant) -> None:

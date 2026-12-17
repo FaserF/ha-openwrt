@@ -1509,9 +1509,6 @@
     "cname_loop": {
       "message": "{name} pointing to {target} would make a CNAME loop: dnsmasq would not start."
     },
-    "dns_record_not_found": {
-      "message": "There is no {type} record for {name}."
-    },
     "dns_record_not_editable": {
       "message": "The record {name} cannot be changed here: it has several names or is set in the dnsmasq options. Edit it in LuCI."
     }

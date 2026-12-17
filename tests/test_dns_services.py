@@ -1,5 +1,6 @@
 """Tests for the OpenWrt local DNS record actions."""
 
+import asyncio
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -9,9 +10,9 @@ from homeassistant.core import SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from custom_components.openwrt import services_dns
-from custom_components.openwrt.const import DATA_CLIENT, DOMAIN
 from custom_components.openwrt.helpers.https_rr import HttpsRecord, encode_https
-from tests.test_dhcp_services import ENTRY, FakeRouter
+from custom_components.openwrt.services import register_services
+from tests.test_dhcp_services import ENTRY, FakeRouter, make_hass
 
 # www.example.com, priority 1, alpn h2 and h3, ipv4hint 192.0.2.10
 WWW_HEX = "000103777777076578616d706c6503636f6d000001000602683202683300040004c000020a"
@@ -98,9 +99,8 @@ def call_action(router: FakeRouter, action: str, return_response=True, **data):
         "set": services_dns._handle_set,
         "delete": services_dns._handle_delete,
     }[action]
-    hass = SimpleNamespace(data={DOMAIN: {ENTRY: {DATA_CLIENT: router}}})
     call = SimpleNamespace(
-        hass=hass,
+        hass=make_hass(router),
         data={"config_entry_id": ENTRY, **data},
         return_response=return_response,
     )
@@ -126,6 +126,18 @@ def test_actions_are_registered_for_admins_with_their_response_support():
         "set_dns_record": SupportsResponse.OPTIONAL,
         "delete_dns_record": SupportsResponse.NONE,
     }
+
+
+def test_register_services_registers_the_dns_actions(hass):
+    with patch("custom_components.openwrt.services.register_dns_services") as dns:
+        register_services(hass)
+    dns.assert_called_once_with(hass)
+
+
+@pytest.mark.parametrize("fields", [services_dns._SET_FIELDS, services_dns._RECORD_KEY])
+def test_the_actions_take_no_section_id(fields):
+    """The id of an anonymous section moves when an earlier section changes."""
+    assert "id" not in {getattr(key, "schema", key) for key in fields}
 
 
 async def test_list_describes_every_kind_of_record(router):
@@ -396,13 +408,104 @@ async def test_set_reverts_and_does_not_reload_when_a_change_fails(router):
 
 
 async def test_set_reports_a_failed_reload_after_the_commit(router):
-    router.fail_at = "reload"
+    router.reload_fails = {"dnsmasq", "odhcpd"}
     with pytest.raises(HomeAssistantError) as exc:
         await call_action(
             router, "set", type="A", name="new.example.com", address="192.0.2.50"
         )
     assert error_key(exc) == "reload_failed"
     assert "cfgnew1" in router.committed
+    assert ("revert",) not in router.log
+
+
+async def test_set_reloads_odhcpd_when_dnsmasq_will_not(router):
+    router.reload_fails = {"dnsmasq"}
+    await call_action(
+        router, "set", type="A", name="new.example.com", address="192.0.2.50"
+    )
+    assert router.log[-2:] == [("commit",), ("reload", "odhcpd")]
+
+
+async def test_set_still_answers_when_the_read_back_fails_after_the_commit(router):
+    router.fail_after_commit = True
+    result = await call_action(
+        router, "set", type="A", name="new.example.com", address="192.0.2.50"
+    )
+    assert "cfgnew1" in router.committed
+    assert result["record"]["address"] == "192.0.2.50"
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"type": "A", "name": "NAS.example.com", "address": "192.0.2.10"},
+        {
+            "type": "HTTPS",
+            "name": "www.example.com",
+            "target": "www.example.com",
+            "alpn": ["h2", "h3"],
+            "ipv4hint": ["192.0.2.10"],
+        },
+    ],
+    ids=["A", "HTTPS"],
+)
+async def test_a_set_that_changes_nothing_saves_and_reloads_nothing(router, data):
+    result = await call_action(router, "set", **data)
+
+    assert router.log == []
+    assert result["record"]["name"] in {"Nas.example.com.", "www.example.com"}
+
+
+async def test_concurrent_sets_of_one_record_write_it_once(router):
+    """The second action reads after the first committed, so it updates the record."""
+    await asyncio.gather(
+        call_action(
+            router, "set", type="A", name="new.example.com", address="192.0.2.50"
+        ),
+        call_action(
+            router, "set", type="A", name="NEW.example.com.", address="192.0.2.51"
+        ),
+    )
+
+    sections = [v for v in router.committed.values() if "new.example.com" in v.values()]
+    assert len(sections) == 1 and sections[0]["ip"] == "192.0.2.51"
+    assert [e[0] for e in router.log if e[0] in ("add", "set")] == ["add", "set"]
+
+
+async def test_set_refuses_to_publish_somebody_elses_staged_changes(router):
+    router.staged["cfgluci"] = {
+        ".type": "domain",
+        "name": "x.example.com",
+        "ip": "192.0.2.9",
+    }
+    with pytest.raises(ServiceValidationError) as exc:
+        await call_action(
+            router, "set", type="A", name="new.example.com", address="192.0.2.50"
+        )
+
+    assert error_key(exc) == "staged_changes"
+    # no write, and no revert that would throw the other edit away
+    assert router.log == []
+    assert "cfgluci" in router.staged
+
+
+async def test_cancelling_a_set_reverts_the_staged_change(router):
+    router.block_at = "set"
+    task = asyncio.create_task(
+        call_action(
+            router, "set", type="A", name="nas.example.com", address="192.0.2.99"
+        )
+    )
+    await router.blocked.wait()
+    assert router.staged != router.committed
+
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert router.staged == router.committed
+    assert router.log[-1] == ("revert",)
+    assert ("commit",) not in router.log
 
 
 async def test_set_without_a_response_does_not_read_the_router_back(router):
@@ -443,12 +546,23 @@ async def test_delete_removes_every_record_with_the_key():
 
 
 @pytest.mark.parametrize(
+    "data",
+    [
+        {"type": "A", "name": "none.example.com"},
+        # the type tells records of one name apart, and so does the number of a raw RR
+        {"type": "AAAA", "name": "nas.example.com"},
+        {"type": "RR", "name": "raw.example.com", "rrnumber": 98},
+    ],
+    ids=["unknown name", "other type", "other number"],
+)
+async def test_delete_of_a_record_that_does_not_exist_is_a_no_op(router, data):
+    assert await call_action(router, "delete", **data) is None
+    assert router.log == []
+
+
+@pytest.mark.parametrize(
     ("data", "key"),
     [
-        ({"type": "A", "name": "none.example.com"}, "dns_record_not_found"),
-        # the type tells records of one name apart, and so does the number of a raw RR
-        ({"type": "AAAA", "name": "nas.example.com"}, "dns_record_not_found"),
-        ({"type": "RR", "name": "raw.example.com", "rrnumber": 98}, "dns_record_not_found"),
         ({"type": "RR", "name": "raw.example.com"}, "missing_field"),
         ({"type": "A", "name": "a.example.com b.example.com"}, "dns_record_not_editable"),
         ({"type": "HTTPS", "name": "list.example.com"}, "dns_record_not_editable"),
@@ -458,6 +572,14 @@ async def test_delete_refuses_what_it_cannot_remove(router, data, key):
     with pytest.raises(ServiceValidationError) as exc:
         await call_action(router, "delete", **data)
     assert error_key(exc) == key
+    assert router.log == []
+
+
+async def test_delete_refuses_while_somebody_has_staged_changes(router):
+    router.staged["cfgluci"] = {".type": "domain"}
+    with pytest.raises(ServiceValidationError) as exc:
+        await call_action(router, "delete", type="A", name="nas.example.com")
+    assert error_key(exc) == "staged_changes"
     assert router.log == []
 
 

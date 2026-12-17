@@ -1509,9 +1509,6 @@
     "cname_loop": {
       "message": "{name} mit dem Ziel {target} würde eine CNAME-Schleife bilden: dnsmasq würde nicht starten."
     },
-    "dns_record_not_found": {
-      "message": "Es gibt keinen {type}-Eintrag für {name}."
-    },
     "dns_record_not_editable": {
       "message": "Der Eintrag {name} kann hier nicht geändert werden: Er hat mehrere Namen oder ist in den dnsmasq-Optionen gesetzt. Bearbeite ihn in LuCI."
     }
