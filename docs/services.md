@@ -146,7 +146,7 @@ An `HTTPS` record is a `dnsrr` of type 65 whose data holds nothing but `alpn`, `
 
 ## `openwrt.set_dns_record`
 
-Creates a DNS record, or updates the first one with the same `type` and `name` (and `rrnumber` for a raw `RR`). An update replaces all the fields of that record and keeps the form the name is stored in. To change the type or the name, delete the record and add a new one. After the change is saved, dnsmasq reloads; a change that fails before it is saved is discarded. Optionally returns the record, in the shape of `list_dns_records`.
+Creates a DNS record, or updates the first one with the same `type` and `name` (and `rrnumber` for a raw `RR`). An update replaces all the fields of that record and keeps the form the name is stored in. To change the type or the name, delete the record and add a new one. After the change is saved, the DHCP server reloads; a change that fails before it is saved is discarded, and an update that changes nothing saves and reloads nothing. Like the static lease actions, it does not write while the router has unsaved DHCP changes, for example from an open LuCI session: save or discard them first. Optionally returns the record, in the shape of `list_dns_records`.
 
 The fields depend on the `type`:
 
@@ -175,7 +175,7 @@ data:
 
 ## `openwrt.delete_dns_record`
 
-Deletes every record with the given `type` and `name` (and `rrnumber` for a raw `RR`). It is an error when there is none, or when the only ones are not editable.
+Deletes every record with the given `type` and `name` (and `rrnumber` for a raw `RR`). A record that does not exist is ignored, and one that is not editable is an error. Like `set_dns_record`, it does not run while the router has unsaved DHCP changes.
 
 - **`config_entry_id`**: The router.
 - **`type`**: `A`, `AAAA`, `CNAME`, `HTTPS` or `RR`.
