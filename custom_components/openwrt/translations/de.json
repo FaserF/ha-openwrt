@@ -1376,7 +1376,7 @@
       "message": "{ip} ist keine IPv4-Adresse, die ein Gerät erhalten kann."
     },
     "invalid_hostname": {
-      "message": "{name} ist kein gültiger Hostname. Erlaubt sind Buchstaben, Ziffern und Bindestriche, bis zu 63 Zeichen."
+      "message": "{name} ist kein gültiger Hostname. Erlaubt sind durch Punkte getrennte Labels aus Buchstaben, Ziffern, Bindestrichen und Unterstrichen, bis zu 253 Zeichen."
     },
     "invalid_leasetime": {
       "message": "{leasetime} ist keine gültige Lease-Dauer. Erlaubt sind Sekunden, eine Zahl mit m, h, d oder w, oder infinite."
@@ -1404,6 +1404,12 @@
     },
     "mac_in_several_leases": {
       "message": "{mac} ist in mehr als einem statischen Lease enthalten, daher ist unklar, welcher gelöscht werden soll. Entferne das Duplikat in LuCI."
+    },
+    "reserved_hostname": {
+      "message": "{name} würde von dnsmasq als Option oder Adresse gelesen, nicht als Hostname."
+    },
+    "lease_not_editable": {
+      "message": "Der Lease mit {mac} kann nicht über die MAC-Adresse geändert werden, da er Platzhalter-MAC-Adressen oder keine hat. Bearbeite ihn in LuCI."
     }
   }
 }

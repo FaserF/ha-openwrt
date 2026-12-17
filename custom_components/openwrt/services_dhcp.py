@@ -47,24 +47,33 @@ _LOGGER = logging.getLogger(__name__)
 
 DHCP_CONFIG = "dhcp"
 _MAC = re.compile(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}")
-_HOSTNAME = re.compile(r"(?!-)[A-Za-z0-9-]{1,63}(?<!-)")
+# As LuCI: dot-separated labels, each starting with a letter, digit or underscore
+_LABEL = r"[A-Za-z0-9_](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+_HOSTNAME = re.compile(rf"{_LABEL}(?:\.{_LABEL})*")
+# What dnsmasq reads in a dhcp-host line as something other than a name
+_NOT_A_NAME = re.compile(
+    r"ignore|infinite|[0-9]+[wdhms]?|[0-9]+(?:\.[0-9]+){3}", re.IGNORECASE
+)
 # dnsmasq: seconds, or minutes/hours/days/weeks with a unit, or infinite
 _LEASETIME = re.compile(r"infinite|[0-9]+[mhdw]?")
 
 
 @dataclass
 class _Guard:
-    """What the actions share per router: a lock and a reload that did not happen."""
+    """What the actions share per router: a lock, and the reloads still to do."""
 
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
-    pending_reload: str | None = None
+    # In memory only: a reload of the config entry or a restart forgets it
+    pending_reload: tuple[str, ...] = ()
 
 
 _GUARDS: weakref.WeakKeyDictionary[OpenWrtClient, _Guard] = weakref.WeakKeyDictionary()
 
 
 def _guard(client: OpenWrtClient) -> _Guard:
-    return _GUARDS.setdefault(client, _Guard())
+    if (guard := _GUARDS.get(client)) is None:
+        guard = _GUARDS[client] = _Guard()
+    return guard
 
 
 def entry_lock(client: OpenWrtClient) -> asyncio.Lock:
@@ -131,6 +140,14 @@ def _ipv4(value: str) -> str:
     return ip
 
 
+def _check_hostname(name: str) -> None:
+    """Raise unless dnsmasq and LuCI take this for a hostname."""
+    if len(name) > 253 or not _HOSTNAME.fullmatch(name):
+        raise _invalid("invalid_hostname", name=name)
+    if _NOT_A_NAME.fullmatch(name):
+        raise _invalid("reserved_hostname", name=name)
+
+
 async def _read(client: OpenWrtClient, config: str = DHCP_CONFIG) -> dict[str, Any]:
     try:
         return await client.uci_get_all(config)
@@ -149,13 +166,27 @@ def _hosts(sections: dict[str, Any]) -> dict[str, StaticLease]:
     }
 
 
-def _server(sections: dict[str, Any]) -> str:
-    """The init script of the DHCP server: odhcpd when it is the main one, else dnsmasq."""
-    odhcpd_main = any(
+def _odhcpd_main(sections: dict[str, Any]) -> bool:
+    return any(
         v.get(".type") == "odhcpd" and v.get("maindhcp") == "1"
         for v in sections.values()
     )
-    return "odhcpd" if odhcpd_main else "dnsmasq"
+
+
+def _editable(lease: StaticLease) -> bool:
+    """A lease is edited and deleted by MAC address, so it needs plain ones only."""
+    return bool(lease.macs) and all(_MAC.fullmatch(m) for m in lease.macs)
+
+
+def _matching(hosts: dict[str, StaticLease], macs: list[str]) -> list[str]:
+    """The ids of the leases that share a MAC address; none may be a non-editable one."""
+    sids = []
+    for sid, host in hosts.items():
+        if shared := set(macs) & set(host.macs):
+            if not _editable(host):
+                raise _invalid("lease_not_editable", mac=sorted(shared)[0])
+            sids.append(sid)
+    return sids
 
 
 async def _revert(client: OpenWrtClient) -> None:
@@ -165,21 +196,25 @@ async def _revert(client: OpenWrtClient) -> None:
         _LOGGER.warning("Could not revert the dhcp config: %s", err)
 
 
-async def _reload(client: OpenWrtClient, service: str) -> None:
-    """Reload the DHCP server. A failure is remembered until a reload succeeds."""
+async def _reload(client: OpenWrtClient) -> None:
+    """Reload the init scripts that are due, in turn.
+
+    One that is done is dropped from the pending ones; a failure or a cancellation
+    leaves it, and the ones after it, pending.
+    """
     guard = _guard(client)
-    try:
-        await client.service_reload(service)
-    except Exception as err:
-        guard.pending_reload = service
-        raise _router_error("reload_failed", err) from err
-    guard.pending_reload = None
+    for service in guard.pending_reload:
+        try:
+            await client.service_reload(service)
+        except Exception as err:
+            raise _router_error("reload_failed", err) from err
+        guard.pending_reload = tuple(s for s in guard.pending_reload if s != service)
 
 
 async def _retry_reload(client: OpenWrtClient) -> None:
-    """Redo the reload that failed after an earlier change, if there is one."""
-    if service := _guard(client).pending_reload:
-        await _reload(client, service)
+    """Redo the reload that did not finish after an earlier change, if any."""
+    if _guard(client).pending_reload:
+        await _reload(client)
 
 
 async def _begin(client: OpenWrtClient) -> dict[str, Any]:
@@ -201,22 +236,37 @@ async def _begin(client: OpenWrtClient) -> dict[str, Any]:
 async def _apply(
     client: OpenWrtClient,
     change: Callable[[], Awaitable[None]],
-    server: str = "dnsmasq",
+    services: tuple[str, ...],
 ) -> None:
-    """Make a change, commit it, then reload the DHCP server.
+    """Make a change, commit it, then reload these init scripts.
 
     The caller holds entry_lock(client) and started with _begin. A failure or a
-    cancellation before the commit reverts; a failed reload keeps the commit.
+    cancellation before the commit reverts. The reload is pending from just before
+    the commit until it is done, so a commit that may have gone through, a failed
+    reload or a cancelled one is retried by the next change.
     """
+    guard = _guard(client)
     try:
         await change()
+        guard.pending_reload = tuple(dict.fromkeys((*guard.pending_reload, *services)))
         await client.uci_commit(DHCP_CONFIG)
     except (Exception, asyncio.CancelledError) as err:
         await asyncio.shield(_revert(client))
         if isinstance(err, asyncio.CancelledError):
             raise
         raise _router_error("router_error", err) from err
-    await _reload(client, server)
+    await _reload(client)
+
+
+async def _apply_lease_change(
+    client: OpenWrtClient,
+    sections: dict[str, Any],
+    change: Callable[[], Awaitable[None]],
+) -> None:
+    """Apply a static lease change. dnsmasq also serves the names of the leases and
+    reads them even when odhcpd is the main DHCP server, so it reloads either way."""
+    odhcpd = ("odhcpd",) if _odhcpd_main(sections) else ()
+    await _apply(client, change, (*odhcpd, "dnsmasq"))
 
 
 def _epoch(expires: int) -> int | None:
@@ -232,11 +282,10 @@ def _epoch(expires: int) -> int | None:
 
 
 def _describe(lease: StaticLease, current: DhcpLease | None) -> dict[str, Any]:
-    """A lease as the actions return it. Only a host whose MAC addresses are all
-    plain ones can be matched, and so edited or deleted, by MAC address."""
+    """A lease as the actions return it."""
     return {
         **asdict(lease),
-        "editable": bool(lease.macs) and all(_MAC.fullmatch(m) for m in lease.macs),
+        "editable": _editable(lease),
         "active": None
         if current is None
         else {
@@ -332,7 +381,7 @@ async def _handle_list(call: ServiceCall) -> ServiceResponse:
         (v for v in values if v.get(".type") == "dhcp" and v.get("interface") == "lan"),
         None,
     )
-    serves_dhcp = _server(sections) == "odhcpd" or any(
+    serves_dhcp = _odhcpd_main(sections) or any(
         v.get(".type") == "dnsmasq" for v in values
     )
     # Informational: another interface can serve DHCP while lan does not
@@ -359,17 +408,16 @@ async def _handle_set(call: ServiceCall) -> ServiceResponse:
     ip = _ipv4(data["ip"])
     name = (data.get("name") or "").strip()
     leasetime = (data.get("leasetime") or "").strip()
-    if name and not _HOSTNAME.fullmatch(name):
-        raise _invalid("invalid_hostname", name=name)
+    if name:
+        _check_hostname(name)
     if leasetime and not _LEASETIME.fullmatch(leasetime):
         raise _invalid("invalid_leasetime", leasetime=leasetime)
 
     async with entry_lock(client):
         sections = await _begin(client)
         hosts = _hosts(sections)
-        target = next(
-            (sid for sid, host in hosts.items() if set(macs) & set(host.macs)), None
-        )
+        matches = _matching(hosts, macs)
+        target = matches[0] if matches else None
         for sid, host in hosts.items():
             if sid == target:
                 continue
@@ -411,16 +459,17 @@ async def _handle_set(call: ServiceCall) -> ServiceResponse:
         ):
             await _retry_reload(client)
         else:
-            await _apply(client, change, _server(sections))
+            await _apply_lease_change(client, sections, change)
 
-        if not call.return_response:
-            return None
-        # The change is saved: the live lease is a courtesy and never raises
-        try:
-            return {"lease": (await _lease_items(client, {"": lease}))[0]}
-        except Exception as err:
-            _LOGGER.debug("Could not join the live lease to the saved one: %s", err)
-            return {"lease": _describe(lease, None)}
+    if not call.return_response:
+        return None
+    # The change is saved: the live lease is a courtesy and never raises. It takes
+    # several router calls, so it is read once the lock is free.
+    try:
+        return {"lease": (await _lease_items(client, {"": lease}))[0]}
+    except Exception as err:
+        _LOGGER.debug("Could not join the live lease to the saved one: %s", err)
+        return {"lease": _describe(lease, None)}
 
 
 async def _handle_add(call: ServiceCall) -> ServiceResponse:
@@ -442,10 +491,10 @@ async def _handle_delete(call: ServiceCall) -> None:
     async with entry_lock(client):
         sections = await _begin(client)
         hosts = _hosts(sections)
+        sids = _matching(hosts, list(macs))
         for mac in sorted(macs):
             if sum(mac in host.macs for host in hosts.values()) > 1:
                 raise _invalid("mac_in_several_leases", mac=mac)
-        sids = [sid for sid, host in hosts.items() if macs & set(host.macs)]
         if not sids:
             await _retry_reload(client)
             return
@@ -454,13 +503,13 @@ async def _handle_delete(call: ServiceCall) -> None:
             for sid in sids:
                 await client.uci_delete(DHCP_CONFIG, sid)
 
-        await _apply(client, change, _server(sections))
+        await _apply_lease_change(client, sections, change)
 
 
 def register_dhcp_services(hass: HomeAssistant) -> None:
     """Register the static lease actions, which only administrators may call."""
     entry = {vol.Required("config_entry_id"): cv.string}
-    mac = vol.Any(cv.string, vol.All([cv.string], vol.Length(min=1)))
+    mac = vol.All(cv.ensure_list, [cv.string])  # an empty list is no_mac, in _macs
     lease = {
         vol.Required("mac"): mac,
         vol.Required("ip"): cv.string,

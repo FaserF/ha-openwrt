@@ -1376,7 +1376,7 @@
       "message": "{ip} is not an IPv4 address a device can be given."
     },
     "invalid_hostname": {
-      "message": "{name} is not a valid hostname. Use letters, digits and hyphens, up to 63 characters."
+      "message": "{name} is not a valid hostname. Use dot-separated labels of letters, digits, hyphens and underscores, up to 253 characters."
     },
     "invalid_leasetime": {
       "message": "{leasetime} is not a valid lease time. Use seconds, a number with m, h, d or w, or infinite."
@@ -1404,6 +1404,12 @@
     },
     "mac_in_several_leases": {
       "message": "{mac} is in more than one static lease, so it is not clear which to delete. Remove the duplicate in LuCI."
+    },
+    "reserved_hostname": {
+      "message": "{name} would be read by dnsmasq as an option or an address, not as a hostname."
+    },
+    "lease_not_editable": {
+      "message": "The lease with {mac} cannot be changed by MAC address, because it has wildcard or no MAC addresses. Edit it in LuCI."
     }
   }
 }
