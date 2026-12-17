@@ -118,13 +118,13 @@ These four actions are only available to administrators.
 
 ## `openwrt.list_dns_records`
 
-Returns the local DNS records of the router as a service response: the `domain` (A and AAAA), `cname` and `dnsrr` sections of the dnsmasq config, which can be edited, and, read-only (`editable: false`), the `hostrecord` sections and the `address` and `dns_rr` entries of the dnsmasq options. An access point without dnsmasq has none.
+Returns the local DNS records of the router as a service response: the `domain` (A and AAAA), `cname` and `dnsrr` sections of the dnsmasq config, which can be edited, and, read-only (`editable: false`), the `hostrecord` sections and the `address` entries of the dnsmasq options. An access point without dnsmasq has none. OpenWrt reads `dnsrr` sections from release 24.10 on: on an older one, an `HTTPS` or raw `RR` record is accepted and saved but never served.
 
 - **`config_entry_id`**: The router.
 
 ```yaml
 records:
-  - source: section # or `list_option` for a dns_rr entry in the dnsmasq options
+  - source: section # or `list_option` for an address entry in the dnsmasq options
     editable: true # false: edit it in LuCI
     type: A # A, AAAA, CNAME, HTTPS or RR
     name: nas.example.com
@@ -139,7 +139,7 @@ records:
     type: HTTPS
     name: www.example.com
     priority: 1
-    target: . # a dot is the name itself
+    target: . # a dot is the name itself, with a priority of 1 or more
     alpn: [h2, h3]
     port: null
     ipv4hint: [192.0.2.10]
@@ -154,11 +154,11 @@ records:
 
 A record is identified by its `type` and `name`, and a raw `RR` also by its `rrnumber`. Names compare in lowercase and ignore a trailing dot. There is no record ID: the router names these sections by their position in the file, so a name given out earlier can point at another section after any other change.
 
-An `HTTPS` record is a `dnsrr` of type 65 whose data holds nothing but `alpn`, `port`, `ipv4hint` and `ipv6hint`, so you never read or write hex. A type 65 record with anything else, and every other `dnsrr`, is listed as `RR` with its number and data, so nothing is hidden. A section or entry with several names or addresses is listed as one record for each name and address, none of them editable; so is a `dnsrr` whose type is not a number, with the values as stored. An `address` entry that blocks a name, with no address, is not listed.
+An `HTTPS` record is a `dnsrr` of type 65 whose data holds nothing but `alpn`, `port`, `ipv4hint` and `ipv6hint`, so you never read or write hex. A type 65 record with anything else (`mandatory`, `no-default-alpn`, `ech` or another parameter, or an alias with a dot as its target or with parameters), and every other `dnsrr`, is listed as `RR` with its number and data, so nothing is hidden; those can only be edited as hex. A section or entry with several names or addresses is listed as one record for each name and address, none of them editable; so is a `dnsrr` whose type is not a number, with the values as stored. An `address` entry that blocks a name, with no address, is not listed.
 
 ## `openwrt.set_dns_record`
 
-Creates a DNS record, or updates the first one with the same `type` and `name` (and `rrnumber` for a raw `RR`). An update replaces all the fields of that record and keeps the form the name is stored in. To change the type or the name, delete the record and add a new one. After the change is saved, the DHCP server reloads (odhcpd when it is the main one, else dnsmasq); a change that fails before it is saved is discarded, and an update that changes nothing saves nothing. If the reload fails, the change stays saved and the action reports it; the next DNS or static lease action, even one that changes nothing, reloads first. Like the static lease actions, it does not write while the router has unsaved DHCP changes, for example from an open LuCI session: save or discard them first. Optionally returns the record, in the shape of `list_dns_records`; a record as that action returns it, with its `source` and `editable` and a `port` of `null`, is accepted back unchanged. A name that is also a record that cannot be edited (a `hostrecord`, an `address` or `dns_rr` entry, or one of several names) is refused.
+Creates a DNS record, or updates the first one with the same `type` and `name` (and `rrnumber` for a raw `RR`). An update replaces all the fields of that record and keeps the form the name is stored in. To change the type or the name, delete the record and add a new one. After the change is saved, dnsmasq reloads (it serves DNS even when odhcpd is the main DHCP server); a change that fails before it is saved is discarded, and an update that changes nothing saves nothing. If the reload fails, the change stays saved and the action reports it; the next DNS or static lease action, even one that changes nothing, reloads first. Like the static lease actions, it does not write while the router has unsaved DHCP changes, for example from an open LuCI session: save or discard them first. Optionally returns the record, in the shape of `list_dns_records`; a record as that action returns it, with its `source` and `editable` and a `port` of `null`, is accepted back unchanged. A name that is also a record that cannot be edited (a `hostrecord`, an `address` entry, or one of several names) is refused.
 
 The fields depend on the `type`:
 
@@ -166,11 +166,11 @@ The fields depend on the `type`:
 - **`type`**: `A`, `AAAA`, `CNAME`, `HTTPS` or `RR`.
 - **`name`**: The DNS name: labels of letters, digits, hyphens and underscores, up to 63 characters each and 253 in all.
 - **`address`**: `A` and `AAAA`: an IPv4 or IPv6 address.
-- **`target`**: `CNAME`: the name it points to. `HTTPS`: the target name, `.` (the default) for the name itself.
-- **`priority`**: `HTTPS`: 0 to 65535, default 1.
+- **`target`**: `CNAME`: the name it points to. `HTTPS`: the target name. `.` (the default) means the name itself, and is only allowed with a priority of 1 or more.
+- **`priority`**: `HTTPS`: 1 to 65535 for a service (default 1, the lowest is tried first), or 0 for an alias. An alias needs a target other than `.` and no `alpn`, `port` or hints, which clients ignore in alias mode (RFC 9460).
 - **`alpn`**, **`ipv4hint`**, **`ipv6hint`**: `HTTPS`: lists, all optional. List each protocol as its own item (`h2`, `h3`): a comma is refused.
 - **`port`**: `HTTPS`: 1 to 65535, optional.
-- **`rrnumber`**, **`hexdata`**: `RR`: the record type number (1 to 65535) and its data as hexadecimal digits in pairs (colons and spaces are ignored). Data that are an HTTPS record (type 65) are refused: use the `HTTPS` type.
+- **`rrnumber`**, **`hexdata`**: `RR`: the record type number (1 to 65535) and its data as hexadecimal digits in pairs (colons and spaces are ignored); the data can be empty. Data that are an HTTPS record (type 65) are refused: use the `HTTPS` type.
 
 A record of type `HTTPS` or `RR` is written as one `--dns-rr=name,number,hex` line of the dnsmasq config, and dnsmasq cannot read a line of more than about 1024 characters: a longer one makes it fail to start, and OpenWrt does not check the config before it reloads dnsmasq. So the action refuses a record whose line, counted as `--dns-rr=name,number,hex`, is over 1000 characters.
 
@@ -189,7 +189,7 @@ data:
 
 ## `openwrt.delete_dns_record`
 
-Deletes every record with the given `type` and `name` (and `rrnumber` for a raw `RR`). A record that does not exist is ignored. When the key also matches a record that cannot be edited (a `hostrecord`, an `address` or `dns_rr` entry, or one of several names), it is an error and nothing is removed. Like `set_dns_record`, it does not run while the router has unsaved DHCP changes.
+Deletes every record with the given `type` and `name` (and `rrnumber` for a raw `RR`). A record that does not exist is ignored. When the key also matches a record that cannot be edited (a `hostrecord`, an `address` entry, or one of several names), it is an error and nothing is removed. Like `set_dns_record`, it does not run while the router has unsaved DHCP changes.
 
 - **`config_entry_id`**: The router.
 - **`type`**: `A`, `AAAA`, `CNAME`, `HTTPS` or `RR`.
