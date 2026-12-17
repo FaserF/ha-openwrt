@@ -65,18 +65,18 @@ Returns the DHCP server state and the static leases (reservations) of the router
 ```yaml
 dhcp:
   enabled: true
-  subnet: 192.168.1.0/24
-  pool_start: 192.168.1.100
-  pool_end: 192.168.1.249
+  subnet: 192.0.2.0/24
+  pool_start: 192.0.2.100
+  pool_end: 192.0.2.249
 leases:
   - id: cfg0e2a1b # use it as `id` in the other actions
     macs: ["aa:bb:cc:dd:ee:ff"]
-    ip: 192.168.1.50
+    ip: 192.0.2.50
     hostname: nas
     dns: false
     leasetime: null # or e.g. "12h"
     active: # the live lease for one of the MACs, or null
-      ip: 192.168.1.50
+      ip: 192.0.2.50
       hostname: nas.lan
       expires: 1781000000
 ```

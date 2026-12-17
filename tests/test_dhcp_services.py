@@ -15,10 +15,10 @@ from custom_components.openwrt.api.models import DhcpLease
 from custom_components.openwrt.const import DATA_CLIENT, DOMAIN
 
 ENTRY = "entry1"
-NAS = "aa:bb:cc:dd:ee:01"
-TV = "aa:bb:cc:dd:ee:02"
-LAPTOP_WIFI = "aa:bb:cc:dd:ee:03"
-LAPTOP_ETH = "aa:bb:cc:dd:ee:04"
+NAS = "00:11:22:33:44:01"
+TV = "00:11:22:33:44:02"
+LAPTOP_WIFI = "00:11:22:33:44:03"
+LAPTOP_ETH = "00:11:22:33:44:04"
 
 SECTIONS: dict[str, dict[str, Any]] = {
     "cfgdns": {".type": "dnsmasq", ".index": 0},
@@ -27,7 +27,7 @@ SECTIONS: dict[str, dict[str, Any]] = {
         ".type": "host",
         ".index": 2,
         "mac": NAS.upper(),
-        "ip": "192.168.1.50",
+        "ip": "192.0.2.50",
         "name": "nas",
         "dns": "1",
         "leasetime": "12h",
@@ -36,19 +36,19 @@ SECTIONS: dict[str, dict[str, Any]] = {
         ".type": "host",
         ".index": 3,
         "mac": [TV],
-        "ip": "192.168.1.51",
+        "ip": "192.0.2.51",
         "name": "tv",
     },
     "cfg03": {
         ".type": "host",
         ".index": 4,
         "mac": f"{LAPTOP_WIFI} {LAPTOP_ETH}",
-        "ip": "192.168.1.52",
+        "ip": "192.0.2.52",
         "name": "laptop",
     },
 }
 NETWORK = {
-    "lan": {".type": "interface", "ipaddr": "192.168.1.1", "netmask": "255.255.255.0"}
+    "lan": {".type": "interface", "ipaddr": "192.0.2.1", "netmask": "255.255.255.0"}
 }
 
 
@@ -152,7 +152,7 @@ def test_actions_are_registered_for_admins_with_their_response_support():
 async def test_list_returns_pool_and_leases_joined_with_the_live_lease():
     router = FakeRouter(
         live=[
-            DhcpLease(mac=NAS, ip="192.168.1.50", hostname="nas.lan", expires=1000),
+            DhcpLease(mac=NAS, ip="192.0.2.50", hostname="nas.lan", expires=1000),
             DhcpLease(mac=NAS, ip="fd00::50", type="v6"),
         ]
     )
@@ -160,20 +160,20 @@ async def test_list_returns_pool_and_leases_joined_with_the_live_lease():
 
     assert result["dhcp"] == {
         "enabled": True,
-        "subnet": "192.168.1.0/24",
-        "pool_start": "192.168.1.100",
-        "pool_end": "192.168.1.249",
+        "subnet": "192.0.2.0/24",
+        "pool_start": "192.0.2.100",
+        "pool_end": "192.0.2.249",
     }
     nas, tv, laptop = result["leases"]
     # MAC stored upper case and as a UCI list are both normalised
     assert nas == {
         "id": "cfg01",
         "macs": [NAS],
-        "ip": "192.168.1.50",
+        "ip": "192.0.2.50",
         "hostname": "nas",
         "dns": True,
         "leasetime": "12h",
-        "active": {"ip": "192.168.1.50", "hostname": "nas.lan", "expires": 1000},
+        "active": {"ip": "192.0.2.50", "hostname": "nas.lan", "expires": 1000},
     }
     assert tv["macs"] == [TV] and tv["dns"] is False and tv["active"] is None
     assert laptop["macs"] == [LAPTOP_WIFI, LAPTOP_ETH]
@@ -204,24 +204,24 @@ async def test_set_creates_a_lease_then_commits_and_reloads(router):
     result = await call_action(
         router,
         "set_static_lease",
-        mac="AA-BB-CC-DD-EE-05",
-        ip="192.168.1.60",
+        mac="00-11-22-33-44-05",
+        ip="192.0.2.60",
         name="cam",
     )
 
     assert router.log == [
-        ("add", {"mac": "aa:bb:cc:dd:ee:05", "ip": "192.168.1.60", "name": "cam"}),
+        ("add", {"mac": "00:11:22:33:44:05", "ip": "192.0.2.60", "name": "cam"}),
         ("commit",),
         ("reload", "dnsmasq"),
     ]
-    assert result["lease"]["macs"] == ["aa:bb:cc:dd:ee:05"]
-    assert result["lease"]["ip"] == "192.168.1.60"
+    assert result["lease"]["macs"] == ["00:11:22:33:44:05"]
+    assert result["lease"]["ip"] == "192.0.2.60"
 
 
 async def test_set_updates_the_lease_sharing_a_mac_instead_of_adding(router):
-    await call_action(router, "set_static_lease", mac=NAS.upper(), ip="192.168.1.70")
+    await call_action(router, "set_static_lease", mac=NAS.upper(), ip="192.0.2.70")
 
-    assert router.log[0] == ("set", "cfg01", {"mac": NAS, "ip": "192.168.1.70"})
+    assert router.log[0] == ("set", "cfg01", {"mac": NAS, "ip": "192.0.2.70"})
     assert not any(entry[0] == "add" for entry in router.log)
     # fields left out keep their stored value
     assert router.committed["cfg01"]["name"] == "nas"
@@ -233,13 +233,13 @@ async def test_set_by_id_updates_that_lease_and_can_move_its_mac(router):
         router,
         "set_static_lease",
         id="cfg02",
-        mac="aa:bb:cc:dd:ee:09",
-        ip="192.168.1.51",
+        mac="00:11:22:33:44:09",
+        ip="192.0.2.51",
     )
     assert router.log[0] == (
         "set",
         "cfg02",
-        {"mac": "aa:bb:cc:dd:ee:09", "ip": "192.168.1.51"},
+        {"mac": "00:11:22:33:44:09", "ip": "192.0.2.51"},
     )
 
 
@@ -248,54 +248,54 @@ async def test_set_writes_dns_and_leasetime_when_given(router):
         router,
         "set_static_lease",
         mac=TV,
-        ip="192.168.1.51",
+        ip="192.0.2.51",
         dns=True,
         leasetime="infinite",
     )
     assert router.log[0][2] == {
         "mac": TV,
-        "ip": "192.168.1.51",
+        "ip": "192.0.2.51",
         "dns": "1",
         "leasetime": "infinite",
     }
 
 
 async def test_a_single_mac_keeps_the_other_macs_of_a_multi_mac_host(router):
-    await call_action(router, "set_static_lease", mac=LAPTOP_ETH, ip="192.168.1.53")
+    await call_action(router, "set_static_lease", mac=LAPTOP_ETH, ip="192.0.2.53")
     assert router.committed["cfg03"]["mac"] == f"{LAPTOP_WIFI} {LAPTOP_ETH}"
-    assert router.committed["cfg03"]["ip"] == "192.168.1.53"
+    assert router.committed["cfg03"]["ip"] == "192.0.2.53"
 
 
 async def test_a_list_of_macs_replaces_the_macs_of_the_host(router):
-    await call_action(router, "set_static_lease", mac=[LAPTOP_ETH], ip="192.168.1.52")
+    await call_action(router, "set_static_lease", mac=[LAPTOP_ETH], ip="192.0.2.52")
     assert router.committed["cfg03"]["mac"] == LAPTOP_ETH
 
 
 @pytest.mark.parametrize(
     ("data", "key"),
     [
-        ({"mac": "nope", "ip": "192.168.1.60"}, "invalid_mac"),
-        ({"mac": "aa:bb:cc:dd:ee:05", "ip": "192.168.1.256"}, "invalid_ip"),
-        ({"mac": "aa:bb:cc:dd:ee:05", "ip": "fd00::1"}, "invalid_ip"),
+        ({"mac": "nope", "ip": "192.0.2.60"}, "invalid_mac"),
+        ({"mac": "00:11:22:33:44:05", "ip": "192.0.2.256"}, "invalid_ip"),
+        ({"mac": "00:11:22:33:44:05", "ip": "fd00::1"}, "invalid_ip"),
         (
-            {"mac": "aa:bb:cc:dd:ee:05", "ip": "192.168.1.60", "name": "a_b"},
+            {"mac": "00:11:22:33:44:05", "ip": "192.0.2.60", "name": "a_b"},
             "invalid_hostname",
         ),
         (
-            {"mac": "aa:bb:cc:dd:ee:05", "ip": "192.168.1.60", "name": "-a"},
+            {"mac": "00:11:22:33:44:05", "ip": "192.0.2.60", "name": "-a"},
             "invalid_hostname",
         ),
         (
-            {"mac": "aa:bb:cc:dd:ee:05", "ip": "192.168.1.60", "leasetime": "12 hours"},
+            {"mac": "00:11:22:33:44:05", "ip": "192.0.2.60", "leasetime": "12 hours"},
             "invalid_leasetime",
         ),
         # the IP of another lease
-        ({"mac": "aa:bb:cc:dd:ee:05", "ip": "192.168.1.50"}, "ip_in_use"),
+        ({"mac": "00:11:22:33:44:05", "ip": "192.0.2.50"}, "ip_in_use"),
         # a MAC of another lease, next to one that edits a lease
-        ({"mac": [NAS, TV], "ip": "192.168.1.60"}, "mac_in_use"),
-        ({"id": "cfgnone", "mac": NAS, "ip": "192.168.1.60"}, "lease_not_found"),
+        ({"mac": [NAS, TV], "ip": "192.0.2.60"}, "mac_in_use"),
+        ({"id": "cfgnone", "mac": NAS, "ip": "192.0.2.60"}, "lease_not_found"),
         # editing by id into the MAC of another lease
-        ({"id": "cfg01", "mac": TV, "ip": "192.168.1.50"}, "mac_in_use"),
+        ({"id": "cfg01", "mac": TV, "ip": "192.0.2.50"}, "mac_in_use"),
     ],
 )
 async def test_set_rejects_a_user_mistake_before_touching_the_router(router, data, key):
@@ -306,14 +306,14 @@ async def test_set_rejects_a_user_mistake_before_touching_the_router(router, dat
 
 
 async def test_a_lease_may_keep_its_own_ip_and_mac(router):
-    await call_action(router, "set_static_lease", mac=NAS, ip="192.168.1.50")
+    await call_action(router, "set_static_lease", mac=NAS, ip="192.0.2.50")
     assert ("commit",) in router.log
 
 
 async def test_set_reverts_and_does_not_reload_when_a_change_fails(router):
     router.fail_at = "set"
     with pytest.raises(HomeAssistantError) as exc:
-        await call_action(router, "set_static_lease", mac=NAS, ip="192.168.1.70")
+        await call_action(router, "set_static_lease", mac=NAS, ip="192.0.2.70")
 
     assert error_key(exc) == "router_error"
     assert "set exploded" in exc.value.translation_placeholders["error"]
@@ -323,7 +323,7 @@ async def test_set_reverts_and_does_not_reload_when_a_change_fails(router):
 async def test_set_reverts_when_the_commit_fails(router):
     router.fail_at = "commit"
     with pytest.raises(HomeAssistantError):
-        await call_action(router, "set_static_lease", mac=NAS, ip="192.168.1.70")
+        await call_action(router, "set_static_lease", mac=NAS, ip="192.0.2.70")
     assert router.log[-1] == ("revert",)
     assert ("reload", "dnsmasq") not in router.log
 
@@ -331,9 +331,9 @@ async def test_set_reverts_when_the_commit_fails(router):
 async def test_set_reports_a_failed_reload_after_the_commit(router):
     router.fail_at = "reload"
     with pytest.raises(HomeAssistantError) as exc:
-        await call_action(router, "set_static_lease", mac=NAS, ip="192.168.1.70")
+        await call_action(router, "set_static_lease", mac=NAS, ip="192.0.2.70")
     assert error_key(exc) == "reload_failed"
-    assert router.committed["cfg01"]["ip"] == "192.168.1.70"
+    assert router.committed["cfg01"]["ip"] == "192.0.2.70"
     assert ("revert",) not in router.log
 
 
@@ -344,7 +344,7 @@ async def test_set_without_a_response_does_not_read_the_router_back(router):
             "set_static_lease",
             return_response=False,
             mac=NAS,
-            ip="192.168.1.70",
+            ip="192.0.2.70",
         )
         is None
     )
@@ -354,7 +354,7 @@ async def test_add_static_lease_is_a_deprecated_set_that_takes_entry_id(router, 
     hass = SimpleNamespace(data={DOMAIN: {ENTRY: {DATA_CLIENT: router}}})
     call = SimpleNamespace(
         hass=hass,
-        data={"entry_id": ENTRY, "mac": NAS, "ip": "192.168.1.70", "name": "nas"},
+        data={"entry_id": ENTRY, "mac": NAS, "ip": "192.0.2.70", "name": "nas"},
         return_response=False,
     )
     await services_dhcp._handle_add(call)
@@ -362,7 +362,7 @@ async def test_add_static_lease_is_a_deprecated_set_that_takes_entry_id(router, 
     assert router.log[0] == (
         "set",
         "cfg01",
-        {"mac": NAS, "ip": "192.168.1.70", "name": "nas"},
+        {"mac": NAS, "ip": "192.0.2.70", "name": "nas"},
     )
     assert "deprecated" in caplog.text
 
@@ -385,7 +385,7 @@ async def test_delete_by_id_removes_that_lease(router):
 
 
 async def test_delete_of_a_mac_without_a_lease_is_a_no_op(router):
-    await call_action(router, "delete_static_lease", mac="aa:bb:cc:dd:ee:99")
+    await call_action(router, "delete_static_lease", mac="00:11:22:33:44:99")
     assert router.log == []
 
 
