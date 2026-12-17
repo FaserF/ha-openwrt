@@ -106,7 +106,7 @@ These four actions are only available to administrators.
 
 ## `openwrt.list_dns_records`
 
-Returns the local DNS records of the router as a service response: the `domain` (A and AAAA), `cname` and `dnsrr` sections of the dnsmasq config, and the `dns_rr` entries of the dnsmasq options. An access point without dnsmasq has none.
+Returns the local DNS records of the router as a service response: the `domain` (A and AAAA), `cname` and `dnsrr` sections of the dnsmasq config, which can be edited, and, read-only (`editable: false`), the `hostrecord` sections and the `address` and `dns_rr` entries of the dnsmasq options. An access point without dnsmasq has none.
 
 - **`config_entry_id`**: The router.
 
@@ -142,11 +142,11 @@ records:
 
 A record is identified by its `type` and `name`, and a raw `RR` also by its `rrnumber`. Names compare in lowercase and ignore a trailing dot. There is no record ID: the router names these sections by their position in the file, so a name given out earlier can point at another section after any other change.
 
-An `HTTPS` record is a `dnsrr` of type 65 whose data holds nothing but `alpn`, `port`, `ipv4hint` and `ipv6hint`, so you never read or write hex. A type 65 record with anything else, and every other `dnsrr`, is listed as `RR` with its number and data, so nothing is hidden. A `domain` section with several names is listed as one record that is not editable.
+An `HTTPS` record is a `dnsrr` of type 65 whose data holds nothing but `alpn`, `port`, `ipv4hint` and `ipv6hint`, so you never read or write hex. A type 65 record with anything else, and every other `dnsrr`, is listed as `RR` with its number and data, so nothing is hidden. A section or entry with several names or addresses is listed as one record for each name and address, none of them editable; so is a `dnsrr` whose type is not a number, with the values as stored. An `address` entry that blocks a name, with no address, is not listed.
 
 ## `openwrt.set_dns_record`
 
-Creates a DNS record, or updates the first one with the same `type` and `name` (and `rrnumber` for a raw `RR`). An update replaces all the fields of that record and keeps the form the name is stored in. To change the type or the name, delete the record and add a new one. After the change is saved, the DHCP server reloads; a change that fails before it is saved is discarded, and an update that changes nothing saves and reloads nothing. Like the static lease actions, it does not write while the router has unsaved DHCP changes, for example from an open LuCI session: save or discard them first. Optionally returns the record, in the shape of `list_dns_records`.
+Creates a DNS record, or updates the first one with the same `type` and `name` (and `rrnumber` for a raw `RR`). An update replaces all the fields of that record and keeps the form the name is stored in. To change the type or the name, delete the record and add a new one. After the change is saved, the DHCP server reloads; a change that fails before it is saved is discarded, and an update that changes nothing saves and reloads nothing. Like the static lease actions, it does not write while the router has unsaved DHCP changes, for example from an open LuCI session: save or discard them first. Optionally returns the record, in the shape of `list_dns_records`; a record as that action returns it, with its `source` and `editable` and a `port` of `null`, is accepted back unchanged. A name that is also a record that cannot be edited (a `hostrecord`, an `address` or `dns_rr` entry, or one of several names) is refused.
 
 The fields depend on the `type`:
 
@@ -156,11 +156,13 @@ The fields depend on the `type`:
 - **`address`**: `A` and `AAAA`: an IPv4 or IPv6 address.
 - **`target`**: `CNAME`: the name it points to. `HTTPS`: the target name, `.` (the default) for the name itself.
 - **`priority`**: `HTTPS`: 0 to 65535, default 1.
-- **`alpn`**, **`ipv4hint`**, **`ipv6hint`**: `HTTPS`: lists, all optional.
+- **`alpn`**, **`ipv4hint`**, **`ipv6hint`**: `HTTPS`: lists, all optional. List each protocol as its own item (`h2`, `h3`): a comma is refused.
 - **`port`**: `HTTPS`: 1 to 65535, optional.
-- **`rrnumber`**, **`hexdata`**: `RR`: the record type number (1 to 65535) and its data as hexadecimal digits in pairs (colons and spaces are ignored).
+- **`rrnumber`**, **`hexdata`**: `RR`: the record type number (1 to 65535) and its data as hexadecimal digits in pairs (colons and spaces are ignored). Data that are an HTTPS record (type 65) are refused: use the `HTTPS` type.
 
-Besides the format of every field, the action refuses what would stop dnsmasq from starting, because OpenWrt does not check the config before it reloads dnsmasq: a `CNAME` and an `A` or `AAAA` record with the same name, a `CNAME` loop (including one pointing at itself), and a raw `RR` of a type dnsmasq answers itself (1, 2, 5, 6, 12, 15, 16, 28 and 33). It cannot see names that come from static leases or `/etc/hosts`.
+A record of type `HTTPS` or `RR` is written as one `--dns-rr=name,number,hex` line of the dnsmasq config, and dnsmasq cannot read a line of more than about 1024 characters: a longer one makes it fail to start, and OpenWrt does not check the config before it reloads dnsmasq. So the action refuses a record whose line, counted as `--dns-rr=name,number,hex`, is over 1000 characters.
+
+Three more rules are input policy, not protection: a name cannot be both a `CNAME` and an `A` or `AAAA` record, a `CNAME` cannot lead back to itself (a loop, including a `CNAME` that points at itself), and a raw `RR` cannot have a type dnsmasq answers itself (1, 2, 5, 6, 12, 15, 16, 28 and 33). They look at all the records listed, and cannot see names that come from static leases or `/etc/hosts`.
 
 ```yaml
 action: openwrt.set_dns_record
@@ -175,7 +177,7 @@ data:
 
 ## `openwrt.delete_dns_record`
 
-Deletes every record with the given `type` and `name` (and `rrnumber` for a raw `RR`). A record that does not exist is ignored, and one that is not editable is an error. Like `set_dns_record`, it does not run while the router has unsaved DHCP changes.
+Deletes every record with the given `type` and `name` (and `rrnumber` for a raw `RR`). A record that does not exist is ignored. When the key also matches a record that cannot be edited (a `hostrecord`, an `address` or `dns_rr` entry, or one of several names), it is an error and nothing is removed. Like `set_dns_record`, it does not run while the router has unsaved DHCP changes.
 
 - **`config_entry_id`**: The router.
 - **`type`**: `A`, `AAAA`, `CNAME`, `HTTPS` or `RR`.
