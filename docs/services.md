@@ -58,7 +58,7 @@ Returns recent log lines from the router as a service response.
 
 ## `openwrt.list_static_leases`
 
-Returns the DHCP server state and the static leases (reservations) of the router as a service response. Only the router that serves DHCP has any: on an access point `dhcp.enabled` is `false` and `leases` is empty.
+Returns the DHCP server state and the static leases (reservations) of the router as a service response. `dhcp.enabled` only says whether the router's own `lan` interface is served by dnsmasq or odhcpd; the leases are always listed, because another interface can serve DHCP while `lan` does not.
 
 - **`config_entry_id`**: The router.
 
@@ -74,30 +74,42 @@ leases:
     name: nas
     dns: false
     leasetime: null # or e.g. "12h"
+    editable: true # false for a host that has no (plain) MAC address, see below
     active: # the live lease for one of the MACs, or null
       ip: 192.0.2.50
       hostname: nas.lan
-      expires: 1781000000
+      expires: 1781000000 # seconds since the epoch, null for an infinite lease
 ```
+
+Hosts that LuCI allows but a MAC address cannot identify (keyed by DUID or hostname, or with wildcard MAC addresses) are listed with `editable: false`. `set_static_lease` and `delete_static_lease` never match or change them; edit them in LuCI. `ip` is shown as stored, so it can be `ignore` or empty.
 
 ## `openwrt.set_static_lease`
 
-Creates a static lease, or updates the one that shares a MAC address with `mac`. The MAC address is the key of a lease: changing it means deleting the lease and adding a new one. It validates the input, rejects an IP address or MAC address that belongs to another lease, and reloads the DHCP server once the change is saved. A change that fails before it is saved is discarded, and an update that changes nothing saves and reloads nothing. It does not write while the router has unsaved DHCP changes, for example from an open LuCI session: save or discard them first. Optionally returns the lease, in the shape of `list_static_leases`.
+Creates a static lease, or updates the one that shares a MAC address with `mac`. The MAC address is the key of a lease: changing it means deleting the lease and adding a new one. It validates the input and rejects an IP address or MAC address that belongs to another lease. Optionally returns the lease, in the shape of `list_static_leases`.
+
+How it writes:
+
+- It does nothing while the router has unsaved DHCP changes, from an open LuCI session or an interrupted write, and says so. Revert them in LuCI or with `uci revert dhcp` on the router.
+- A change that fails before it is saved is discarded, and so is one that is cancelled.
+- After it saved the change it reloads the DHCP server: odhcpd when it is the main DHCP server (`maindhcp` set), else dnsmasq. If the reload fails, the change stays saved and the action reports it. Any later `set_static_lease` or `delete_static_lease`, even one that changes nothing, reloads first; deleting the entry that broke the reload is a way to recover.
+- An update that changes nothing saves nothing.
+
+Fields:
 
 - **`config_entry_id`**: The router.
 - **`mac`**: MAC address of the device. A list sets several MAC addresses (one device with several network cards). It is always the complete set: the MAC addresses of the lease that are not in it are removed.
-- **`ip`**: IPv4 address to assign. Unspecified, loopback, multicast, link-local and reserved addresses are refused.
+- **`ip`**: IPv4 address to assign. Unspecified, loopback, multicast, link-local and reserved addresses are refused, and so is an address that lies in the network of none of the router's DHCP pools, because dnsmasq ignores such a reservation. That check is skipped when a pool's network cannot be told (for example a pool on an interface that gets its address by DHCP) or the network config cannot be read, and when an update leaves the address as it is.
 - **`name`**: (Optional) Hostname of the device. When updating, it is kept if omitted.
-- **`dns`**: (Optional) Also publish the hostname as a local DNS name. When updating, it is kept if omitted.
+- **`dns`**: (Optional) Also publish the hostname as a local DNS name. A new lease with a `name` is published unless this is `false`, as LuCI does; when updating, it is kept if omitted.
 - **`leasetime`**: (Optional) Lease time in seconds, with a unit of `m`, `h`, `d` or `w` (`12h`), or `infinite`. When updating, it is kept if omitted.
 
 ## `openwrt.add_static_lease`
 
-Deprecated: use `openwrt.set_static_lease`, which takes the same fields. It still works, accepts `entry_id` instead of `config_entry_id`, and logs a warning.
+Deprecated: use `openwrt.set_static_lease`. It is the same action: it takes the same fields (`dns` and `leasetime` too), updates the lease that shares a MAC address in place and keeps `name`, `dns` and `leasetime` when they are omitted. It also accepts `entry_id` instead of `config_entry_id`, and logs a warning.
 
 ## `openwrt.delete_static_lease`
 
-Deletes every static lease that has the given MAC address. A MAC address without a lease does nothing. Like `set_static_lease`, it does not run while the router has unsaved DHCP changes.
+Deletes every static lease that has one of the given MAC addresses. A MAC address without a lease does nothing, and a MAC address that two leases share (LuCI allows it for different interfaces) is refused, because it is not clear which to delete. Like `set_static_lease`, it does not run while the router has unsaved DHCP changes, and it reloads the DHCP server afterwards.
 
 - **`config_entry_id`**: The router (the deprecated `entry_id` is still accepted).
 - **`mac`**: MAC address of the device. A list deletes the leases of all its addresses.
@@ -106,7 +118,7 @@ These four actions are only available to administrators.
 
 ## `openwrt.list_dns_records`
 
-Returns the local DNS records of the router as a service response: the `domain` (A and AAAA), `cname` and `dnsrr` sections of the dnsmasq config, and the `dns_rr` entries of the dnsmasq options. An access point without dnsmasq has none.
+Returns the local DNS records of the router as a service response: the `domain` (A and AAAA), `cname` and `dnsrr` sections of the dnsmasq config, which can be edited, and, read-only (`editable: false`), the `hostrecord` sections and the `address` and `dns_rr` entries of the dnsmasq options. An access point without dnsmasq has none.
 
 - **`config_entry_id`**: The router.
 
@@ -142,11 +154,11 @@ records:
 
 A record is identified by its `type` and `name`, and a raw `RR` also by its `rrnumber`. Names compare in lowercase and ignore a trailing dot. There is no record ID: the router names these sections by their position in the file, so a name given out earlier can point at another section after any other change.
 
-An `HTTPS` record is a `dnsrr` of type 65 whose data holds nothing but `alpn`, `port`, `ipv4hint` and `ipv6hint`, so you never read or write hex. A type 65 record with anything else, and every other `dnsrr`, is listed as `RR` with its number and data, so nothing is hidden. A `domain` section with several names is listed as one record that is not editable.
+An `HTTPS` record is a `dnsrr` of type 65 whose data holds nothing but `alpn`, `port`, `ipv4hint` and `ipv6hint`, so you never read or write hex. A type 65 record with anything else, and every other `dnsrr`, is listed as `RR` with its number and data, so nothing is hidden. A section or entry with several names or addresses is listed as one record for each name and address, none of them editable; so is a `dnsrr` whose type is not a number, with the values as stored. An `address` entry that blocks a name, with no address, is not listed.
 
 ## `openwrt.set_dns_record`
 
-Creates a DNS record, or updates the first one with the same `type` and `name` (and `rrnumber` for a raw `RR`). An update replaces all the fields of that record and keeps the form the name is stored in. To change the type or the name, delete the record and add a new one. After the change is saved, the DHCP server reloads; a change that fails before it is saved is discarded, and an update that changes nothing saves and reloads nothing. Like the static lease actions, it does not write while the router has unsaved DHCP changes, for example from an open LuCI session: save or discard them first. Optionally returns the record, in the shape of `list_dns_records`.
+Creates a DNS record, or updates the first one with the same `type` and `name` (and `rrnumber` for a raw `RR`). An update replaces all the fields of that record and keeps the form the name is stored in. To change the type or the name, delete the record and add a new one. After the change is saved, the DHCP server reloads (odhcpd when it is the main one, else dnsmasq); a change that fails before it is saved is discarded, and an update that changes nothing saves nothing. If the reload fails, the change stays saved and the action reports it; the next DNS or static lease action, even one that changes nothing, reloads first. Like the static lease actions, it does not write while the router has unsaved DHCP changes, for example from an open LuCI session: save or discard them first. Optionally returns the record, in the shape of `list_dns_records`; a record as that action returns it, with its `source` and `editable` and a `port` of `null`, is accepted back unchanged. A name that is also a record that cannot be edited (a `hostrecord`, an `address` or `dns_rr` entry, or one of several names) is refused.
 
 The fields depend on the `type`:
 
@@ -156,11 +168,13 @@ The fields depend on the `type`:
 - **`address`**: `A` and `AAAA`: an IPv4 or IPv6 address.
 - **`target`**: `CNAME`: the name it points to. `HTTPS`: the target name, `.` (the default) for the name itself.
 - **`priority`**: `HTTPS`: 0 to 65535, default 1.
-- **`alpn`**, **`ipv4hint`**, **`ipv6hint`**: `HTTPS`: lists, all optional.
+- **`alpn`**, **`ipv4hint`**, **`ipv6hint`**: `HTTPS`: lists, all optional. List each protocol as its own item (`h2`, `h3`): a comma is refused.
 - **`port`**: `HTTPS`: 1 to 65535, optional.
-- **`rrnumber`**, **`hexdata`**: `RR`: the record type number (1 to 65535) and its data as hexadecimal digits in pairs (colons and spaces are ignored).
+- **`rrnumber`**, **`hexdata`**: `RR`: the record type number (1 to 65535) and its data as hexadecimal digits in pairs (colons and spaces are ignored). Data that are an HTTPS record (type 65) are refused: use the `HTTPS` type.
 
-Besides the format of every field, the action refuses what would stop dnsmasq from starting, because OpenWrt does not check the config before it reloads dnsmasq: a `CNAME` and an `A` or `AAAA` record with the same name, a `CNAME` loop (including one pointing at itself), and a raw `RR` of a type dnsmasq answers itself (1, 2, 5, 6, 12, 15, 16, 28 and 33). It cannot see names that come from static leases or `/etc/hosts`.
+A record of type `HTTPS` or `RR` is written as one `--dns-rr=name,number,hex` line of the dnsmasq config, and dnsmasq cannot read a line of more than about 1024 characters: a longer one makes it fail to start, and OpenWrt does not check the config before it reloads dnsmasq. So the action refuses a record whose line, counted as `--dns-rr=name,number,hex`, is over 1000 characters.
+
+Three more rules are input policy, not protection: a name cannot be both a `CNAME` and an `A` or `AAAA` record, a `CNAME` cannot lead back to itself (a loop, including a `CNAME` that points at itself), and a raw `RR` cannot have a type dnsmasq answers itself (1, 2, 5, 6, 12, 15, 16, 28 and 33). They look at all the records listed, and cannot see names that come from static leases or `/etc/hosts`.
 
 ```yaml
 action: openwrt.set_dns_record
@@ -175,7 +189,7 @@ data:
 
 ## `openwrt.delete_dns_record`
 
-Deletes every record with the given `type` and `name` (and `rrnumber` for a raw `RR`). A record that does not exist is ignored, and one that is not editable is an error. Like `set_dns_record`, it does not run while the router has unsaved DHCP changes.
+Deletes every record with the given `type` and `name` (and `rrnumber` for a raw `RR`). A record that does not exist is ignored. When the key also matches a record that cannot be edited (a `hostrecord`, an `address` or `dns_rr` entry, or one of several names), it is an error and nothing is removed. Like `set_dns_record`, it does not run while the router has unsaved DHCP changes.
 
 - **`config_entry_id`**: The router.
 - **`type`**: `A`, `AAAA`, `CNAME`, `HTTPS` or `RR`.

@@ -60,6 +60,32 @@ NETWORK = {
     "lan": {".type": "interface", "ipaddr": "192.0.2.1", "netmask": "255.255.255.0"}
 }
 
+# What LuCI also allows: hosts keyed by DUID or name, `ip ignore`, no ip, wildcards
+ODD_HOSTS: dict[str, dict[str, Any]] = {
+    "cfgduid": {
+        ".type": "host",
+        ".index": 10,
+        "duid": "000100012c6b1f7e00112233445566",
+        "ip": "192.0.2.80",
+        "name": "v6host",
+    },
+    "cfgname": {".type": "host", ".index": 11, "name": "printer", "ip": "192.0.2.81"},
+    "cfgignore": {
+        ".type": "host",
+        ".index": 12,
+        "mac": "00:11:22:33:44:06",
+        "ip": "ignore",
+    },
+    "cfgnoip": {".type": "host", ".index": 13, "mac": "00:11:22:33:44:07"},
+    "cfgwild": {
+        ".type": "host",
+        ".index": 14,
+        "mac": "00:11:22:33:44:*",
+        "ip": "192.0.2.82",
+    },
+}
+GUEST_POOL = {".type": "dhcp", ".index": 20, "interface": "guest"}
+
 
 class FakeRouter:
     """In-memory UCI over the client primitives, with staged and committed state.
@@ -67,17 +93,19 @@ class FakeRouter:
     Every operation yields to the event loop, so concurrent actions interleave.
     """
 
-    def __init__(self, sections=None, live=()):
+    def __init__(self, sections=None, live=(), network=None):
         self.committed = copy.deepcopy(SECTIONS if sections is None else sections)
         self.staged = copy.deepcopy(self.committed)
         self.live = list(live)
+        self.network = NETWORK if network is None else network
         self.log: list[tuple] = []
         self.fail_at: str | None = None
         self.block_at: str | None = None
         self.blocked = asyncio.Event()
         self.reload_fails: set[str] = set()
         self.fail_network_read = False
-        self.fail_after_commit = False
+        self.fail_live = False
+        self.revert_delay = 0.0
         self.added = 0
 
     def _enter(self, op: str) -> None:
@@ -94,7 +122,7 @@ class FakeRouter:
         if config == "network":
             if self.fail_network_read:
                 raise OpenWrtCommandError("no network")
-            return copy.deepcopy(NETWORK)
+            return copy.deepcopy(self.network)
         self._enter("read")
         return copy.deepcopy(self.staged)
 
@@ -129,9 +157,9 @@ class FakeRouter:
         self._enter("commit")
         self.committed = copy.deepcopy(self.staged)
         self.log.append(("commit",))
-        self.fail_at = "read" if self.fail_after_commit else self.fail_at
 
     async def uci_revert(self, config):
+        await asyncio.sleep(self.revert_delay)
         self.staged = copy.deepcopy(self.committed)
         self.log.append(("revert",))
 
@@ -142,7 +170,7 @@ class FakeRouter:
         self.log.append(("reload", name))
 
     async def get_dhcp_leases(self):
-        if self.fail_at == "read":
+        if self.fail_live:
             raise OpenWrtCommandError("no leases")
         return self.live
 
@@ -191,14 +219,38 @@ def error_key(exc: pytest.ExceptionInfo) -> str:
     return exc.value.translation_key
 
 
+def _string(value):
+    if not isinstance(value, str):
+        raise vol.Invalid("value should be a string")
+    return value
+
+
+def _has_at_least_one_key(*keys):
+    def check(data):
+        if not any(key in data for key in keys):
+            raise vol.Invalid(f"must contain at least one of {keys}")
+        return data
+
+    return check
+
+
+# conftest replaces config_validation with a mock, which validates nothing
+CV = SimpleNamespace(
+    string=_string, boolean=vol.Boolean(), has_at_least_one_key=_has_at_least_one_key
+)
+
+
 def register() -> dict[str, tuple[Any, SupportsResponse]]:
     """Register the actions and return each one's schema and response support."""
     registered = {}
-    with patch.object(
-        services_dhcp,
-        "async_register_admin_service",
-        lambda hass, domain, name, handler, schema, supports_response: (
-            registered.update({name: (schema, supports_response)})
+    with (
+        patch.object(services_dhcp, "cv", CV),
+        patch.object(
+            services_dhcp,
+            "async_register_admin_service",
+            lambda hass, domain, name, handler, schema, supports_response: (
+                registered.update({name: (schema, supports_response)})
+            ),
         ),
     ):
         services_dhcp.register_dhcp_services(MagicMock())
@@ -220,27 +272,49 @@ def test_register_services_registers_the_dhcp_actions(hass):
     dhcp.assert_called_once_with(hass)
 
 
-@pytest.mark.parametrize("action", ["set_static_lease", "delete_static_lease"])
-def test_the_actions_no_longer_take_a_lease_id(action):
-    """A UCI id of an anonymous section moves when an earlier section changes."""
-    schema = register()[action][0]
-    data = {"config_entry_id": ENTRY, "mac": NEW, "ip": "192.0.2.60"}
-    if action == "delete_static_lease":
-        data.pop("ip")
-    schema(data)
-    with pytest.raises(vol.Invalid):
-        schema({**data, "id": "cfg0e2a1b"})
+SET = {"config_entry_id": ENTRY, "mac": NEW, "ip": "192.0.2.60"}
+DELETE = {"config_entry_id": ENTRY, "mac": NEW}
 
 
-def test_delete_requires_a_mac():
+@pytest.mark.parametrize(
+    ("action", "data"),
+    [
+        ("set_static_lease", SET),
+        ("set_static_lease", {**SET, "mac": [NEW, TV], "dns": "on"}),
+        ("delete_static_lease", DELETE),
+        ("delete_static_lease", {**DELETE, "mac": [NEW, TV]}),
+        ("delete_static_lease", {"entry_id": ENTRY, "mac": NEW}),
+        ("add_static_lease", {"entry_id": ENTRY, "mac": NEW, "ip": "192.0.2.60"}),
+    ],
+)
+def test_the_schemas_accept_one_mac_or_a_list(action, data):
+    register()[action][0](data)
+
+
+@pytest.mark.parametrize(
+    ("action", "data"),
+    [
+        # a UCI id of an anonymous section moves when an earlier section changes
+        ("set_static_lease", {**SET, "id": "cfg0e2a1b"}),
+        ("delete_static_lease", {**DELETE, "id": "cfg0e2a1b"}),
+        ("set_static_lease", {**SET, "mac": []}),
+        ("delete_static_lease", {**DELETE, "mac": []}),
+        ("delete_static_lease", {"config_entry_id": ENTRY}),
+        ("set_static_lease", {"config_entry_id": ENTRY, "mac": NEW}),
+        ("set_static_lease", {"mac": NEW, "ip": "192.0.2.60"}),
+        ("add_static_lease", {"mac": NEW, "ip": "192.0.2.60"}),
+        ("add_static_lease", {**SET, "entry_id": ENTRY}),
+    ],
+)
+def test_the_schemas_refuse_what_the_actions_cannot_do(action, data):
     with pytest.raises(vol.Invalid):
-        register()["delete_static_lease"][0]({"config_entry_id": ENTRY})
+        register()[action][0](data)
 
 
 async def test_list_returns_pool_and_leases_joined_with_the_live_lease():
     router = FakeRouter(
         live=[
-            DhcpLease(mac=NAS, ip="192.0.2.50", hostname="nas.lan", expires=1000),
+            DhcpLease(mac=NAS, ip="192.0.2.50", hostname="nas.lan", expires=1781000000),
             DhcpLease(mac=NAS, ip="fd00::50", type="v6"),
         ]
     )
@@ -260,7 +334,12 @@ async def test_list_returns_pool_and_leases_joined_with_the_live_lease():
         "name": "nas",
         "dns": True,
         "leasetime": "12h",
-        "active": {"ip": "192.0.2.50", "hostname": "nas.lan", "expires": 1000},
+        "editable": True,
+        "active": {
+            "ip": "192.0.2.50",
+            "hostname": "nas.lan",
+            "expires": 1781000000,
+        },
     }
     assert tv["macs"] == [TV] and tv["dns"] is False and tv["active"] is None
     assert laptop["macs"] == [LAPTOP_WIFI, LAPTOP_ETH]
@@ -274,17 +353,31 @@ async def test_list_returns_pool_and_leases_joined_with_the_live_lease():
     ],
     ids=["no dnsmasq", "lan dhcp ignored"],
 )
-async def test_list_on_a_router_without_dhcp_is_empty_not_an_error(sections):
+async def test_list_still_lists_the_leases_when_dhcp_is_not_enabled(sections):
+    """`enabled` is informational: another interface may serve DHCP."""
     result = await call_action(FakeRouter(sections), "list_static_leases")
-    assert result == {
-        "dhcp": {
-            "enabled": False,
-            "subnet": None,
-            "pool_start": None,
-            "pool_end": None,
-        },
-        "leases": [],
+    assert result["dhcp"] == {
+        "enabled": False,
+        "subnet": None,
+        "pool_start": None,
+        "pool_end": None,
     }
+    assert len(result["leases"]) == 3
+
+
+@pytest.mark.parametrize(
+    ("expires", "epoch"),
+    [
+        (1781000000, 1781000000),  # dnsmasq lease file, uapi: the epoch
+        (3600, 1781003600),  # odhcpd ubus: the seconds left
+        (0, None),  # infinite
+    ],
+)
+async def test_list_gives_the_end_of_a_live_lease_as_an_epoch(expires, epoch):
+    router = FakeRouter(live=[DhcpLease(mac=NAS, ip="192.0.2.50", expires=expires)])
+    with patch.object(services_dhcp.time, "time", return_value=1781000000.0):
+        result = await call_action(router, "list_static_leases")
+    assert result["leases"][0]["active"]["expires"] == epoch
 
 
 async def test_list_counts_odhcpd_as_the_dhcp_server_when_it_is_the_main_one():
@@ -313,7 +406,7 @@ async def test_set_creates_a_lease_then_commits_and_reloads(router):
     )
 
     assert router.log == [
-        ("add", {"mac": NEW, "ip": "192.0.2.60", "name": "cam"}),
+        ("add", {"mac": NEW, "ip": "192.0.2.60", "name": "cam", "dns": "1"}),
         ("commit",),
         ("reload", "dnsmasq"),
     ]
@@ -370,7 +463,13 @@ async def test_set_cleans_up_the_inputs_it_writes(router):
     )
     assert router.log[0] == (
         "add",
-        {"mac": NEW, "ip": "192.0.2.60", "name": "cam", "leasetime": "12h"},
+        {
+            "mac": NEW,
+            "ip": "192.0.2.60",
+            "name": "cam",
+            "dns": "1",
+            "leasetime": "12h",
+        },
     )
 
 
@@ -483,45 +582,148 @@ async def test_cancelling_a_set_reverts_the_staged_change(router):
     assert ("commit",) not in router.log
 
 
-async def test_reload_falls_back_to_odhcpd(router):
-    router.reload_fails = {"dnsmasq"}
+async def test_cancelling_twice_still_reverts(router):
+    """The revert is shielded: a second cancellation does not cut it short."""
+    router.block_at = "set"
+    router.revert_delay = 0.05
+    task = asyncio.create_task(
+        call_action(router, "set_static_lease", mac=NAS, ip="192.0.2.70")
+    )
+    await router.blocked.wait()
+    task.cancel()
+    await asyncio.sleep(0.01)  # the revert is under way
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    await asyncio.sleep(0.1)
+
+    assert router.staged == router.committed
+
+
+@pytest.mark.parametrize(
+    ("sections", "service"),
+    [
+        (SECTIONS, "dnsmasq"),
+        ({**SECTIONS, "cfgodhcpd": {".type": "odhcpd", "maindhcp": "1"}}, "odhcpd"),
+        ({**SECTIONS, "cfgodhcpd": {".type": "odhcpd", "maindhcp": "0"}}, "dnsmasq"),
+    ],
+    ids=["dnsmasq", "odhcpd main", "odhcpd not main"],
+)
+async def test_the_reload_goes_to_the_dhcp_server_that_is_in_charge(sections, service):
+    router = FakeRouter(sections)
     await call_action(router, "set_static_lease", mac=NAS, ip="192.0.2.70")
-    assert router.log[-2:] == [("commit",), ("reload", "odhcpd")]
+    assert [e for e in router.log if e[0] == "reload"] == [("reload", service)]
 
 
-async def test_set_reports_a_reload_that_fails_everywhere_after_the_commit(router):
-    router.reload_fails = {"dnsmasq", "odhcpd"}
+async def test_a_failed_reload_keeps_the_commit_and_does_not_try_another_server(router):
+    router.reload_fails = {"dnsmasq"}
     with pytest.raises(HomeAssistantError) as exc:
         await call_action(router, "set_static_lease", mac=NAS, ip="192.0.2.70")
+
     assert error_key(exc) == "reload_failed"
     assert "dnsmasq would not reload" in exc.value.translation_placeholders["error"]
     assert router.committed["cfg01"]["ip"] == "192.0.2.70"
-    assert ("revert",) not in router.log
+    assert router.log[-1] == ("commit",)  # no odhcpd reload, no revert
 
 
-async def test_set_returns_the_written_lease_when_the_read_back_fails(router):
-    router.fail_after_commit = True
+@pytest.mark.parametrize(
+    ("action", "data"),
+    [
+        ("set_static_lease", {"mac": NAS, "ip": "192.0.2.70"}),  # changes nothing
+        ("delete_static_lease", {"mac": "00:11:22:33:44:99"}),  # finds nothing
+    ],
+    ids=["no-op set", "delete of nothing"],
+)
+async def test_a_retry_after_a_failed_reload_reloads_again(router, action, data):
+    router.reload_fails = {"dnsmasq"}
+    with pytest.raises(HomeAssistantError):
+        await call_action(router, "set_static_lease", mac=NAS, ip="192.0.2.70")
+    router.log.clear()
+
+    # still failing: reported again, and the commit made earlier stays
+    with pytest.raises(HomeAssistantError) as exc:
+        await call_action(router, action, **data)
+    assert error_key(exc) == "reload_failed"
+
+    router.reload_fails = set()
+    await call_action(router, action, **data)
+    assert router.log == [("reload", "dnsmasq")]
+
+    # reloaded: the next no-op has nothing left to do
+    router.log.clear()
+    await call_action(router, action, **data)
+    assert router.log == []
+
+
+async def test_deleting_the_entry_that_breaks_the_reload_recovers(router):
+    router.reload_fails = {"dnsmasq"}
+    with pytest.raises(HomeAssistantError):
+        await call_action(router, "set_static_lease", mac=NEW, ip="192.0.2.60")
+    router.log.clear()
+
+    router.reload_fails = set()  # the reload works again without that entry
+    await call_action(router, "delete_static_lease", mac=NEW)
+
+    assert router.log == [("delete", "cfgnew1"), ("commit",), ("reload", "dnsmasq")]
+    router.log.clear()
+    await call_action(router, "delete_static_lease", mac=NEW)
+    assert router.log == []  # that reload settled the earlier failure
+
+
+async def test_staged_changes_make_set_refuse_even_when_it_would_be_a_no_op(router):
+    """The read shows a LuCI edit as saved: set must not mistake it for the state."""
+    router.staged["cfg01"]["ip"] = "192.0.2.70"
+    with pytest.raises(ServiceValidationError) as exc:
+        await call_action(router, "set_static_lease", mac=NAS, ip="192.0.2.70")
+    assert error_key(exc) == "staged_changes"
+    assert router.log == []
+
+
+async def test_staged_changes_make_delete_refuse_even_when_nothing_is_left(router):
+    del router.staged["cfg01"]  # a delete that LuCI has not saved yet
+    with pytest.raises(ServiceValidationError) as exc:
+        await call_action(router, "delete_static_lease", mac=NAS)
+    assert error_key(exc) == "staged_changes"
+    assert router.log == []
+
+
+async def test_set_returns_the_saved_lease_with_its_live_lease(router):
+    router.live = [DhcpLease(mac=NEW, ip="192.0.2.60", expires=1781000000)]
     result = await call_action(router, "set_static_lease", mac=NEW, ip="192.0.2.60")
-    assert result == {
-        "lease": {
-            "macs": [NEW],
-            "ip": "192.0.2.60",
-            "name": "",
-            "dns": False,
-            "leasetime": None,
-            "active": None,
-        }
+    assert result["lease"] == {
+        "macs": [NEW],
+        "ip": "192.0.2.60",
+        "name": "",
+        "dns": False,
+        "leasetime": None,
+        "editable": True,
+        "active": {"ip": "192.0.2.60", "hostname": "", "expires": 1781000000},
     }
 
 
-async def test_set_without_a_response_does_not_read_the_router_back(router):
-    router.fail_after_commit = True
+async def test_set_returns_the_saved_lease_when_the_live_leases_cannot_be_read(router):
+    router.fail_live = True
+    result = await call_action(router, "set_static_lease", mac=NEW, ip="192.0.2.60")
+    assert result["lease"]["macs"] == [NEW]
+    assert result["lease"]["active"] is None
+
+
+async def test_set_without_a_response_does_not_look_for_live_leases(router):
+    router.fail_live = True
     assert (
         await call_action(
             router, "set_static_lease", return_response=False, mac=NEW, ip="192.0.2.60"
         )
         is None
     )
+
+
+@pytest.mark.parametrize("action", ["set_static_lease", "delete_static_lease"])
+async def test_an_empty_mac_list_is_refused(router, action):
+    with pytest.raises(ServiceValidationError) as exc:
+        await call_action(router, action, mac=[], ip="192.0.2.60")
+    assert error_key(exc) == "no_mac"
+    assert router.log == []
 
 
 async def test_add_static_lease_is_a_deprecated_set_that_takes_entry_id(router, caplog):
@@ -582,3 +784,147 @@ async def test_an_unknown_config_entry_is_a_translated_user_error(router):
     with pytest.raises(HA_SERVICE.ServiceValidationError) as exc:
         await services_dhcp._handle_list(call)
     assert exc.value.translation_key == "service_config_entry_not_found"
+
+
+async def test_list_copes_with_hosts_that_are_not_plain_mac_reservations():
+    router = FakeRouter({**SECTIONS, **ODD_HOSTS})
+    result = await call_action(router, "list_static_leases")
+
+    odd = [(i["macs"], i["ip"], i["editable"]) for i in result["leases"][3:]]
+    assert odd == [
+        ([], "192.0.2.80", False),  # DUID only
+        ([], "192.0.2.81", False),  # name only
+        (["00:11:22:33:44:06"], "ignore", True),
+        (["00:11:22:33:44:07"], "", True),  # no ip
+        (["00:11:22:33:44:*"], "192.0.2.82", False),  # wildcard
+    ]
+
+
+async def test_set_never_matches_or_changes_a_host_without_a_mac():
+    router = FakeRouter({**SECTIONS, **ODD_HOSTS})
+    await call_action(
+        router, "set_static_lease", mac=NEW, ip="192.0.2.90", name="printer"
+    )
+
+    assert router.log[0][0] == "add"
+    assert router.committed["cfgname"] == ODD_HOSTS["cfgname"]
+    assert router.committed["cfgduid"] == ODD_HOSTS["cfgduid"]
+
+
+async def test_the_ip_of_a_host_without_a_mac_is_still_taken():
+    router = FakeRouter({**SECTIONS, **ODD_HOSTS})
+    with pytest.raises(ServiceValidationError) as exc:
+        await call_action(router, "set_static_lease", mac=NEW, ip="192.0.2.80")
+    assert error_key(exc) == "ip_in_use"
+
+
+async def test_delete_by_mac_leaves_hosts_without_one_alone():
+    router = FakeRouter({**SECTIONS, **ODD_HOSTS})
+    await call_action(router, "delete_static_lease", mac=NEW)
+    assert router.log == []
+
+
+DUPLICATE = {"cfgdup": {".type": "host", ".index": 20, "mac": NAS, "ip": "192.0.2.90"}}
+
+
+async def test_set_of_a_mac_that_is_in_two_hosts_is_refused():
+    router = FakeRouter({**SECTIONS, **DUPLICATE})
+    with pytest.raises(ServiceValidationError) as exc:
+        await call_action(router, "set_static_lease", mac=NAS, ip="192.0.2.50")
+    assert error_key(exc) == "mac_in_use"
+    assert router.log == []
+
+
+async def test_delete_of_a_mac_that_is_in_two_hosts_is_refused_not_guessed():
+    router = FakeRouter({**SECTIONS, **DUPLICATE})
+    with pytest.raises(ServiceValidationError) as exc:
+        await call_action(router, "delete_static_lease", mac=[TV, NAS])
+    assert error_key(exc) == "mac_in_several_leases"
+    assert router.log == []
+
+
+@pytest.mark.parametrize(("dns", "written"), [(None, "1"), (True, "1"), (False, "0")])
+async def test_a_new_lease_with_a_name_is_published_in_dns_unless_told_not_to(
+    router, dns, written
+):
+    extra = {} if dns is None else {"dns": dns}
+    await call_action(
+        router, "set_static_lease", mac=NEW, ip="192.0.2.60", name="cam", **extra
+    )
+    assert router.log[0][1]["dns"] == written
+
+
+async def test_a_new_lease_without_a_name_is_not_published_in_dns(router):
+    await call_action(router, "set_static_lease", mac=NEW, ip="192.0.2.60")
+    assert "dns" not in router.log[0][1]
+
+
+async def test_an_edit_keeps_the_stored_dns_when_it_is_not_given(router):
+    await call_action(router, "set_static_lease", mac=TV, ip="192.0.2.51", name="tv2")
+    assert router.log[0] == (
+        "set",
+        "cfg02",
+        {"mac": TV, "ip": "192.0.2.51", "name": "tv2"},
+    )
+    assert "dns" not in router.committed["cfg02"]
+
+
+OUTSIDE = "198.51.100.5"
+GUEST_NETWORK = {
+    **NETWORK,
+    "guest": {".type": "interface", "ipaddr": ["203.0.113.1/24"]},
+}
+
+
+async def test_set_refuses_an_ip_outside_every_dhcp_pool(router):
+    with pytest.raises(ServiceValidationError) as exc:
+        await call_action(router, "set_static_lease", mac=NEW, ip=OUTSIDE)
+    assert error_key(exc) == "ip_outside_pools"
+    assert router.log == []
+
+
+async def test_set_accepts_an_ip_in_the_network_of_any_enabled_pool():
+    router = FakeRouter({**SECTIONS, "guest": GUEST_POOL}, network=GUEST_NETWORK)
+    await call_action(router, "set_static_lease", mac=NEW, ip="203.0.113.5")
+    assert ("commit",) in router.log
+
+    with pytest.raises(ServiceValidationError) as exc:
+        await call_action(router, "set_static_lease", mac=TV, ip=OUTSIDE)
+    assert error_key(exc) == "ip_outside_pools"
+
+
+@pytest.mark.parametrize(
+    "setup",
+    [
+        {"sections": {k: v for k, v in SECTIONS.items() if k != "lan"}},  # no pool
+        {"sections": {**SECTIONS, "lan": {**SECTIONS["lan"], "ignore": "1"}}},
+        {  # a pool whose network is unknown: its interface gets its address by DHCP
+            "sections": {**SECTIONS, "guest": GUEST_POOL},
+            "network": {**NETWORK, "guest": {".type": "interface", "proto": "dhcp"}},
+        },
+        {"sections": {**SECTIONS, "guest": GUEST_POOL}},  # no such interface
+        {"fail_network_read": True},
+    ],
+    ids=["no pool", "pool ignored", "dhcp interface", "no interface", "no network"],
+)
+async def test_the_pool_check_never_blocks_on_missing_information(setup):
+    router = FakeRouter(setup.get("sections"), network=setup.get("network"))
+    router.fail_network_read = setup.get("fail_network_read", False)
+    await call_action(router, "set_static_lease", mac=NEW, ip=OUTSIDE)
+    assert ("commit",) in router.log
+
+
+async def test_a_reservation_outside_the_pools_can_be_edited_without_moving_it():
+    sections = {
+        **SECTIONS,
+        "cfg02": {**SECTIONS["cfg02"], "ip": OUTSIDE},
+    }
+    router = FakeRouter(sections)
+    await call_action(router, "set_static_lease", mac=TV, ip=OUTSIDE, name="tv2")
+    assert router.committed["cfg02"]["name"] == "tv2"
+
+
+async def test_list_reads_the_lan_subnet_from_a_cidr_list():
+    network = {"lan": {".type": "interface", "ipaddr": ["192.0.2.1/24"]}}
+    result = await call_action(FakeRouter(network=network), "list_static_leases")
+    assert result["dhcp"]["subnet"] == "192.0.2.0/24"

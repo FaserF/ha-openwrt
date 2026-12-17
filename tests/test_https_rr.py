@@ -69,6 +69,7 @@ def test_hex_may_carry_colons_spaces_and_capitals():
         "0001" + "c00c",  # a compressed name
         "0001" + "00" + "0004" + "0003" + "c00002",  # an ipv4hint cut short
         "0001" + "03612e62" + "00",  # a label that holds a dot
+        "0001" + "40" + "61" * 64 + "00",  # a label of 64 characters
         "00",  # too short
         "zz",  # not hex
         "",
@@ -83,6 +84,7 @@ def test_hex_may_carry_colons_spaces_and_capitals():
         "compressed",
         "short ipv4",
         "dot in label",
+        "long label",
         "short",
         "not hex",
         "empty",
@@ -90,3 +92,37 @@ def test_hex_may_carry_colons_spaces_and_capitals():
 )
 def test_data_that_would_not_round_trip_is_not_an_https_record(hexdata):
     assert decode_https(hexdata) is None
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        HttpsRecord(priority=65536),
+        HttpsRecord(priority=-1),
+        HttpsRecord(port=65536),
+        HttpsRecord(alpn=[""]),
+        HttpsRecord(alpn=["a" * 256]),
+        HttpsRecord(alpn=["a" * 255] * 300),  # parameters of over 65535 bytes
+        HttpsRecord(target="a" * 64 + ".example.com"),
+        HttpsRecord(target=".".join(["a" * 60] * 5)),
+        HttpsRecord(target="exämple.com"),
+        HttpsRecord(ipv4hint=["2001:db8::1"]),
+        HttpsRecord(ipv6hint=["192.0.2.1"]),
+    ],
+    ids=[
+        "priority high",
+        "priority low",
+        "port",
+        "empty alpn",
+        "long alpn",
+        "too many alpn",
+        "long label",
+        "long name",
+        "not ascii",
+        "ipv4hint",
+        "ipv6hint",
+    ],
+)
+def test_a_record_that_does_not_fit_is_a_value_error_and_nothing_else(record):
+    with pytest.raises(ValueError):
+        encode_https(record)

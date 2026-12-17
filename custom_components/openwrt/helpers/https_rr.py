@@ -32,24 +32,38 @@ def normalize_hex(value: str) -> str:
     return re.sub(r"[:\s]", "", value).lower()
 
 
-def _prefixed(text: str) -> bytes:
-    """A length-prefixed ASCII string, as DNS labels and ALPN IDs are written."""
-    return bytes([len(text)]) + text.encode("ascii")
+def _u16(value: int) -> bytes:
+    if not 0 <= value <= 0xFFFF:
+        msg = f"{value} does not fit in 16 bits"
+        raise ValueError(msg)
+    return struct.pack(">H", value)
+
+
+def _prefixed(text: str, limit: int) -> bytes:
+    """A length-prefixed ASCII string, as DNS labels (limit 63) and ALPN IDs (255) are."""
+    data = text.encode("ascii")
+    if not 0 < len(data) <= limit:
+        msg = f"{text!r} is not 1 to {limit} bytes long"
+        raise ValueError(msg)
+    return bytes([len(data)]) + data
 
 
 def _param(key: int, value: bytes) -> bytes:
-    return struct.pack(">HH", key, len(value)) + value
+    return _u16(key) + _u16(len(value)) + value
 
 
 def encode_https(record: HttpsRecord) -> str:
-    """Return the hex wire format, raising ValueError or struct.error on bad values."""
+    """Return the hex wire format. Anything that does not fit raises ValueError."""
     labels = [label for label in record.target.split(".") if label]
-    out = struct.pack(">H", record.priority)
-    out += b"".join(_prefixed(label) for label in labels) + b"\0"
+    name = b"".join(_prefixed(label, 63) for label in labels) + b"\0"
+    if len(name) > 255:
+        msg = "the target name is longer than 253 characters"
+        raise ValueError(msg)
+    out = _u16(record.priority) + name
     if record.alpn:
-        out += _param(_ALPN, b"".join(_prefixed(alpn) for alpn in record.alpn))
+        out += _param(_ALPN, b"".join(_prefixed(alpn, 255) for alpn in record.alpn))
     if record.port is not None:
-        out += _param(_PORT, struct.pack(">H", record.port))
+        out += _param(_PORT, _u16(record.port))
     if record.ipv4hint:
         packed = (ipaddress.IPv4Address(a).packed for a in record.ipv4hint)
         out += _param(_IPV4HINT, b"".join(packed))
