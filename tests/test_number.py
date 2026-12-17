@@ -172,8 +172,8 @@ def test_txpower_number_max_value() -> None:
 
 
 @pytest.mark.asyncio
-async def test_unknown_zero_txpower_does_not_create_entity() -> None:
-    """Do not expose a fabricated 0 dBm value when OpenWrt reports no power."""
+async def test_zero_txpower_keeps_entity_and_removes_absent_radios() -> None:
+    """A zero reading keeps the radio's entity; only radios that are gone lose theirs."""
     coordinator = MagicMock()
     coordinator.data = OpenWrtData(
         wireless_interfaces=[
@@ -189,7 +189,12 @@ async def test_unknown_zero_txpower_does_not_create_entity() -> None:
     hass.data = {"openwrt": {"test_entry": {"coordinator": coordinator}}}
     added_entities = []
 
-    stale = MagicMock(
+    kept = MagicMock(
+        entity_id="number.radio0_tx_power",
+        domain="number",
+        unique_id="test_entry_txpower_radio0",
+    )
+    gone = MagicMock(
         entity_id="number.radio1_tx_power",
         domain="number",
         unique_id="test_entry_txpower_radio1",
@@ -202,12 +207,12 @@ async def test_unknown_zero_txpower_does_not_create_entity() -> None:
         ),
         patch(
             "custom_components.openwrt.number.er.async_entries_for_config_entry",
-            return_value=[stale],
+            return_value=[kept, gone],
         ),
     ):
         await async_setup_entry(hass, entry, added_entities.extend)
 
-    assert added_entities == []
+    assert len(added_entities) == 1
     registry.async_remove.assert_called_once_with("number.radio1_tx_power")
 
 

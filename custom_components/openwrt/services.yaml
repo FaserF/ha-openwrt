@@ -359,13 +359,13 @@ set_dns_record:
       selector:
         text: {}
     target:
-      description: CNAME records, the name it points to. HTTPS records, the name that serves the service (a dot, the default, means the name itself).
+      description: CNAME records, the name it points to. HTTPS records, the name that serves the service. A dot (the default) means the name itself, and is only allowed with a priority of 1 or more.
       example: "nas.example.com"
       required: false
       selector:
         text: {}
     priority:
-      description: HTTPS records, the service priority (0 is an alias to the target, otherwise the lowest number is tried first).
+      description: HTTPS records. 1 or more is a service, and the lowest number is tried first. 0 is an alias to a target name, which then needs a target and no other HTTPS field.
       example: 1
       default: 1
       required: false
@@ -419,7 +419,7 @@ set_dns_record:
           max: 65535
           mode: box
     hexdata:
-      description: RR records, the record data as hexadecimal digits.
+      description: RR records, the record data as hexadecimal digits. It can be empty.
       example: "0a0b0c"
       required: false
       selector:

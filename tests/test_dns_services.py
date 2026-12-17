@@ -13,10 +13,13 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from custom_components.openwrt import services_dns
 from custom_components.openwrt.helpers.https_rr import HttpsRecord, encode_https
 from custom_components.openwrt.services import register_services
+from tests.test_dhcp_services import CV as CV_DHCP
 from tests.test_dhcp_services import ENTRY, FakeRouter, make_hass
 
 # www.example.com, priority 1, alpn h2 and h3, ipv4hint 192.0.2.10
 WWW_HEX = "000103777777076578616d706c6503636f6d000001000602683202683300040004c000020a"
+# priority 0, target foo.example.com
+ALIAS_HEX = "0000" + "03666f6f076578616d706c6503636f6d00"
 # a record with an SvcParam this integration cannot represent
 ODD_HEX = "000100029a00026869"
 
@@ -24,7 +27,6 @@ SECTIONS: dict[str, dict[str, Any]] = {
     "cfgdns": {
         ".type": "dnsmasq",
         ".index": 0,
-        "dns_rr": [f"list.example.com,65,{WWW_HEX}", "txt.example.com,99,aabb"],
         "address": ["/ads.example.com/192.0.2.99", "/block.example.com/"],
     },
     "cfgd1": {
@@ -84,6 +86,37 @@ SECTIONS: dict[str, dict[str, Any]] = {
         "name": "host.example.com",
         "ip": ["192.0.2.20", "2001:db8::20"],
     },
+    # no data at all, which dnsmasq and LuCI accept
+    "cfgr5": {
+        ".type": "dnsrr",
+        ".index": 10,
+        "rrname": "empty.example.com",
+        "rrnumber": "99",
+    },
+    # alias mode: priority 0 and a target name
+    "cfgr6": {
+        ".type": "dnsrr",
+        ".index": 11,
+        "rrname": "alias.example.com",
+        "rrnumber": "65",
+        "hexdata": ALIAS_HEX,
+    },
+    # priority 0 and a dot: the service is not available, which is no HTTPS service
+    "cfgr7": {
+        ".type": "dnsrr",
+        ".index": 12,
+        "rrname": "gone.example.com",
+        "rrnumber": "65",
+        "hexdata": "000000",
+    },
+}
+ALIAS = {
+    "priority": 0,
+    "target": "foo.example.com",
+    "alpn": [],
+    "port": None,
+    "ipv4hint": [],
+    "ipv6hint": [],
 }
 WWW = {
     "priority": 1,
@@ -142,41 +175,92 @@ def test_register_services_registers_the_dns_actions(hass):
     dns.assert_called_once_with(hass)
 
 
+# the validators of conftest's mocked config_validation validate nothing: use strict ones
+CV = CV_DHCP
+
+
 def register() -> dict[str, Any]:
     """Register the actions and return each one's schema."""
     registered = {}
-    with patch.object(
-        services_dns,
-        "async_register_admin_service",
-        lambda hass, domain, name, handler, schema, supports_response: (
-            registered.update({name: schema})
+    with (
+        patch.object(services_dns, "cv", CV),
+        patch.object(
+            services_dns,
+            "async_register_admin_service",
+            lambda hass, domain, name, handler, schema, supports_response: (
+                registered.update({name: schema})
+            ),
         ),
     ):
         services_dns.register_dns_services(MagicMock())
     return registered
 
 
+LISTED_HTTPS = {
+    "source": "section",
+    "editable": True,
+    "type": "HTTPS",
+    "name": "www.example.com",
+    "priority": 1,
+    "target": ".",
+    "alpn": ["h2", "h3"],
+    "port": None,
+    "ipv4hint": ["192.0.2.10"],
+    "ipv6hint": [],
+}
+
+
+def test_set_takes_back_a_record_as_listed_and_types_what_it_is_given():
+    schema = register()["set_dns_record"]
+    assert schema({"config_entry_id": ENTRY, **LISTED_HTTPS})["port"] is None
+
+    data = schema(
+        {
+            "config_entry_id": ENTRY,
+            "type": "https",
+            "name": "www.example.com",
+            "priority": 2.0,
+            "port": 443.0,
+            "alpn": "h2",
+            "rrnumber": 65.0,
+        }
+    )
+    assert (data["type"], data["priority"], data["port"], data["alpn"]) == (
+        "HTTPS",
+        2,
+        443,
+        ["h2"],
+    )
+    assert data["rrnumber"] == 65
+
+
 @pytest.mark.parametrize("action", ["set_dns_record", "delete_dns_record"])
-def test_the_actions_take_no_section_id(action):
-    """The id of an anonymous section moves when an earlier section changes."""
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"id": "cfg0e2a1b"},  # the id of an anonymous section moves with the file
+        {"type": "TXT"},
+        {"name": 5},
+        {"rrnumber": "abc"},
+    ],
+    ids=["id", "type", "name", "rrnumber"],
+)
+def test_the_schemas_refuse_what_the_actions_do_not_take(action, bad):
     schema = register()[action]
     data = {"config_entry_id": ENTRY, "type": "A", "name": "nas.example.com"}
     schema(data)
     with pytest.raises(vol.Invalid):
-        schema({**data, "id": "cfg0e2a1b"})
+        schema({**data, **bad})
 
 
-def test_set_takes_back_a_record_as_listed_with_its_source_and_a_missing_port():
-    listed = {
-        "source": "section",
-        "editable": True,
-        "type": "HTTPS",
-        "name": "www.example.com",
-        "priority": 1,
-        "target": ".",
-        "port": None,
-    }
-    register()["set_dns_record"]({"config_entry_id": ENTRY, **listed})
+@pytest.mark.parametrize(
+    "bad", [{"alpn": [1]}, {"port": "abc"}, {"priority": "x"}, {"address": 5}]
+)
+def test_set_refuses_values_of_the_wrong_type(bad):
+    with pytest.raises(vol.Invalid):
+        register()["set_dns_record"](
+            {"config_entry_id": ENTRY, "type": "HTTPS", "name": "a.example.com", **bad}
+        )
 
 
 async def test_list_describes_every_kind_of_record(router):
@@ -194,16 +278,8 @@ async def test_list_describes_every_kind_of_record(router):
         }
 
     assert records == [
-        # the list options of the dnsmasq section: read-only
-        entry("HTTPS", "list.example.com", source="list_option", **WWW),
-        entry(
-            "RR",
-            "txt.example.com",
-            source="list_option",
-            rrnumber=99,
-            hexdata="aabb",
-        ),
-        # an address that makes a name unreachable is not an A record, so not listed
+        # the address list option of the dnsmasq section: read-only. An address that
+        # makes a name unreachable is not an A record, so it is not listed
         entry(
             "A",
             "ads.example.com",
@@ -226,6 +302,11 @@ async def test_list_describes_every_kind_of_record(router):
         # a hostrecord section: one record for each name and address, read-only
         entry("A", "host.example.com", address="192.0.2.20", editable=False),
         entry("AAAA", "host.example.com", address="2001:db8::20", editable=False),
+        # no data is fine
+        entry("RR", "empty.example.com", rrnumber=99, hexdata=""),
+        entry("HTTPS", "alias.example.com", **ALIAS),
+        # an alias to nowhere is not a service either
+        entry("RR", "gone.example.com", rrnumber=65, hexdata="000000"),
     ]
 
 
@@ -252,13 +333,13 @@ async def test_list_shows_a_dnsrr_without_a_numeric_type_as_a_read_only_raw_reco
     ]
 
 
-async def test_list_reads_a_dns_rr_option_that_is_a_string_and_not_a_list():
+async def test_list_reads_an_address_option_that_is_a_string_and_not_a_list():
     sections = {
-        "cfgdns": {".type": "dnsmasq", "dns_rr": "txt.example.com,99,aabb"},
+        "cfgdns": {".type": "dnsmasq", "address": "/ads.example.com/192.0.2.99"},
     }
     records = (await call_action(FakeRouter(sections), "list"))["records"]
-    assert [(r["name"], r["rrnumber"], r["source"]) for r in records] == [
-        ("txt.example.com", 99, "list_option")
+    assert [(r["name"], r["address"], r["source"]) for r in records] == [
+        ("ads.example.com", "192.0.2.99", "list_option")
     ]
 
 
@@ -477,7 +558,6 @@ async def test_set_strips_the_fields(router):
         ({"type": "HTTPS", "name": "a.example.com", "ipv4hint": ["2001:db8::1"]}, "invalid_dns_address"),
         ({"type": "HTTPS", "name": "a.example.com", "ipv6hint": ["192.0.2.1"]}, "invalid_dns_address"),
         ({"type": "RR", "name": "a.example.com", "hexdata": "aa"}, "missing_field"),
-        ({"type": "RR", "name": "a.example.com", "rrnumber": 99}, "missing_field"),
         ({"type": "RR", "name": "a.example.com", "rrnumber": 0, "hexdata": "aa"}, "out_of_range"),
         ({"type": "RR", "name": "a.example.com", "rrnumber": 65536, "hexdata": "aa"}, "out_of_range"),
         ({"type": "RR", "name": "a.example.com", "rrnumber": 16, "hexdata": "aa"}, "reserved_rrnumber"),
@@ -500,8 +580,13 @@ async def test_set_strips_the_fields(router):
         ({"type": "CNAME", "name": "me.example.com", "target": "me.example.com."}, "cname_loop"),
         ({"type": "CNAME", "name": "new.example.com", "target": "new.example.com"}, "cname_loop"),
         ({"type": "CNAME", "name": "files.example.com", "target": "web.example.com"}, "cname_loop"),
-        ({"type": "RR", "name": "txt.example.com", "rrnumber": 99, "hexdata": "aa"}, "dns_record_not_editable"),
-        ({"type": "HTTPS", "name": "List.example.com.", "target": "."}, "dns_record_not_editable"),
+        # alias mode: a target and nothing else
+        ({"type": "HTTPS", "name": "a.example.com", "priority": 0}, "alias_needs_target"),
+        ({"type": "HTTPS", "name": "a.example.com", "priority": 0, "target": "."}, "alias_needs_target"),
+        ({"type": "HTTPS", "name": "a.example.com", "priority": 0, "target": "b.example.com", "alpn": ["h2"]}, "alias_has_parameters"),
+        ({"type": "HTTPS", "name": "a.example.com", "priority": 0, "target": "b.example.com", "port": 8443}, "alias_has_parameters"),
+        ({"type": "HTTPS", "name": "a.example.com", "priority": 0, "target": "b.example.com", "ipv4hint": ["192.0.2.1"]}, "alias_has_parameters"),
+        ({"type": "HTTPS", "name": "a.example.com", "priority": 0, "target": "b.example.com", "ipv6hint": ["2001:db8::1"]}, "alias_has_parameters"),
     ],
 )  # fmt: skip
 async def test_set_rejects_a_mistake_before_touching_the_router(router, data, key):
@@ -509,6 +594,27 @@ async def test_set_rejects_a_mistake_before_touching_the_router(router, data, ke
         await call_action(router, "set", **data)
     assert error_key(exc) == key
     assert router.log == []
+
+
+async def test_a_raw_record_may_have_no_data(router):
+    await call_action(router, "set", type="RR", name="new.example.com", rrnumber=99)
+    # an empty value is no option, so none is written
+    assert router.log[0] == ("add", {"rrname": "new.example.com", "rrnumber": "99"})
+
+    await call_action(router, "set", type="RR", name="raw.example.com", rrnumber=99)
+    assert router.committed["cfgr2"]["hexdata"] == ""
+
+
+async def test_an_alias_is_a_priority_0_with_a_target_and_nothing_else(router):
+    await call_action(
+        router,
+        "set",
+        type="HTTPS",
+        name="new.example.com",
+        priority=0,
+        target="foo.example.com",
+    )
+    assert router.log[0][1]["hexdata"] == ALIAS_HEX
 
 
 async def test_a_record_line_of_exactly_1000_characters_is_accepted(router):
@@ -583,19 +689,17 @@ async def test_set_reverts_and_does_not_reload_when_a_change_fails(router):
 
 
 @pytest.mark.parametrize(
-    ("sections", "service"),
+    ("action", "data"),
     [
-        (SECTIONS, "dnsmasq"),
-        ({**SECTIONS, "cfgodhcpd": {".type": "odhcpd", "maindhcp": "1"}}, "odhcpd"),
+        ("set", {"type": "A", "name": "new.example.com", "address": "192.0.2.50"}),
+        ("delete", {"type": "RR", "name": "raw.example.com", "rrnumber": 99}),
     ],
-    ids=["dnsmasq", "odhcpd main"],
 )
-async def test_the_reload_goes_to_the_dhcp_server_that_is_in_charge(sections, service):
-    router = FakeRouter(sections)
-    await call_action(
-        router, "set", type="A", name="new.example.com", address="192.0.2.50"
-    )
-    assert [e for e in router.log if e[0] == "reload"] == [("reload", service)]
+async def test_dns_changes_reload_dnsmasq_even_when_odhcpd_serves_dhcp(action, data):
+    """odhcpd as the main DHCP server only turns off dnsmasq's DHCP, not its DNS."""
+    router = FakeRouter({**SECTIONS, "cfgodhcpd": {".type": "odhcpd", "maindhcp": "1"}})
+    await call_action(router, action, **data)
+    assert [e for e in router.log if e[0] == "reload"] == [("reload", "dnsmasq")]
 
 
 NEW_RECORD = {"type": "A", "name": "new.example.com", "address": "192.0.2.50"}
@@ -630,8 +734,8 @@ async def test_a_failed_reload_keeps_the_change_and_the_next_write_retries_it(
     assert router.log == []
 
 
-async def test_set_still_answers_when_the_read_back_fails_after_the_commit(router):
-    router.fail_after_commit = True
+async def test_set_answers_with_the_record_it_saved_without_reading_the_router(router):
+    router.fail_after_commit = True  # a read after the commit would fail
     result = await call_action(
         router, "set", type="A", name="new.example.com", address="192.0.2.50"
     )
@@ -771,7 +875,6 @@ async def test_delete_of_a_record_that_does_not_exist_is_a_no_op(router, data):
         ({"type": "A", "name": "a.example.com"}, "dns_record_not_editable"),
         ({"type": "A", "name": "host.example.com"}, "dns_record_not_editable"),
         ({"type": "A", "name": "ads.example.com"}, "dns_record_not_editable"),
-        ({"type": "HTTPS", "name": "list.example.com"}, "dns_record_not_editable"),
     ],
 )  # fmt: skip
 async def test_delete_refuses_what_it_cannot_remove(router, data, key):

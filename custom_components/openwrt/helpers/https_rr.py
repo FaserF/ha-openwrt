@@ -17,7 +17,12 @@ _ALPN, _PORT, _IPV4HINT, _IPV6HINT = 1, 3, 4, 6
 
 @dataclass
 class HttpsRecord:
-    """The data of an HTTPS record; a target of "." means the owner name itself."""
+    """The data of an HTTPS record.
+
+    With a priority above 0 (service mode) a target of "." means the owner name
+    itself. Priority 0 is alias mode: it points to another name, and with a "." as
+    the target it says the service is not available (RFC 9460 sections 2.4.2, 2.5.1).
+    """
 
     priority: int = 1
     target: str = "."
