@@ -1,0 +1,142 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import type { StaticLeases } from "../../shared/types";
+import "./index";
+import type { OpenWrtDhcpTab } from "./dhcp-tab";
+import { $, $$, calls, click, mockHass, mount, settle, submit, type } from "./test-helpers";
+
+const lease = (o = {}) => ({ id: "cfg1", macs: ["aa:bb:cc:dd:ee:ff"], ip: "192.168.1.50", hostname: "nas", dns: false, leasetime: null, active: null, ...o });
+const data = (leases: unknown[], enabled = true): StaticLeases => ({
+  dhcp: { enabled, subnet: "192.168.1.0/24", pool_start: "192.168.1.100", pool_end: "192.168.1.250" },
+  leases: leases as StaticLeases["leases"]
+});
+
+const open = async (handler: (m: Record<string, any>) => unknown) => {
+  const { hass, callWS } = mockHass(handler);
+  return { el: await mount<OpenWrtDhcpTab>("openwrt-dhcp-tab", { hass, entryId: "e1" }), callWS };
+};
+const cells = (el: OpenWrtDhcpTab) => $$(el, "tbody tr").map((r) => [...r.querySelectorAll("td")].map((td) => td.textContent!.trim()));
+const button = (el: OpenWrtDhcpTab, text: string) => $$(el, "button").find((b) => b.textContent!.trim() === text);
+/** Dialog 0 is the form, dialog 1 the delete confirmation. */
+const dialogOpen = (el: OpenWrtDhcpTab, i = 0) => !!$$(el, "openwrt-dialog")[i].shadowRoot!.querySelector<HTMLDialogElement>("dialog")!.open;
+const field = (el: OpenWrtDhcpTab, name: string) => $<HTMLInputElement>(el, `form input[name=${name}]`)!;
+
+beforeEach(() => { document.body.innerHTML = ""; });
+
+describe("DHCP reservations tab", () => {
+  it("lists reservations and the live IP when it differs", async () => {
+    const { el, callWS } = await open(() => data([
+      lease(),
+      lease({ id: "cfg2", hostname: "tv", ip: "192.168.1.60", macs: ["11:22:33:44:55:66", "11:22:33:44:55:67"], active: { ip: "192.168.1.200", hostname: "tv", expires: null } }),
+      lease({ id: "cfg3", hostname: "pc", ip: "192.168.1.70", active: { ip: "192.168.1.70", hostname: "pc", expires: 1 } })
+    ]));
+    expect(calls(callWS, "list_static_leases")[0].service_data).toEqual({ config_entry_id: "e1" });
+    const rows = cells(el);
+    expect(rows[0].slice(0, 4)).toEqual(["nas", "aa:bb:cc:dd:ee:ff", "192.168.1.50", "No"]);
+    expect(rows[1].slice(1, 4)).toEqual(["11:22:33:44:55:66, 11:22:33:44:55:67", "192.168.1.60", "Yes, live IP 192.168.1.200"]);
+    expect(rows[2][3]).toBe("Yes");
+  });
+
+  it("filters by hostname, IP or MAC", async () => {
+    const { el } = await open(() => data([lease(), lease({ id: "cfg2", hostname: "tv", ip: "192.168.1.60", macs: ["11:22:33:44:55:66"] })]));
+    type($<HTMLInputElement>(el, "input[type=search]")!, "55:66");
+    await settle(el);
+    expect(cells(el).map((r) => r[0])).toEqual(["tv"]);
+  });
+
+  it("explains that a router without DHCP has nothing to manage", async () => {
+    const { el } = await open(() => data([], false));
+    expect($(el, "table")).toBeNull();
+    expect(button(el, "Add reservation")).toBeUndefined();
+    expect(el.shadowRoot!.textContent).toContain("does not serve DHCP");
+  });
+
+  it("adds a reservation with set_static_lease, closes the dialog and re-lists", async () => {
+    const { el, callWS } = await open(() => data([]));
+    click(button(el, "Add reservation"));
+    await settle(el);
+    expect(dialogOpen(el)).toBe(true);
+    type(field(el, "hostname"), "printer");
+    type(field(el, "macs"), "aa:bb:cc:00:00:01, aa:bb:cc:00:00:02");
+    type(field(el, "ip"), " 192.168.1.20 ");
+    submit($<HTMLFormElement>(el, "form")!);
+    await settle(el);
+    expect(calls(callWS, "set_static_lease")).toEqual([expect.objectContaining({
+      domain: "openwrt", return_response: true,
+      service_data: { config_entry_id: "e1", mac: ["aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02"], ip: "192.168.1.20", name: "printer" }
+    })]);
+    expect(calls(callWS, "list_static_leases")).toHaveLength(2);
+    expect(dialogOpen(el)).toBe(false);
+  });
+
+  it("edits a reservation by id, prefilled with its values", async () => {
+    const { el, callWS } = await open(() => data([lease()]));
+    click($<HTMLButtonElement>(el, 'button[aria-label="Edit nas"]'));
+    await settle(el);
+    expect(field(el, "ip").value).toBe("192.168.1.50");
+    type(field(el, "ip"), "192.168.1.51");
+    submit($<HTMLFormElement>(el, "form")!);
+    await settle(el);
+    expect(calls(callWS, "set_static_lease")[0].service_data).toEqual({
+      config_entry_id: "e1", id: "cfg1", mac: ["aa:bb:cc:dd:ee:ff"], ip: "192.168.1.51", name: "nas"
+    });
+  });
+
+  it("deletes only after confirmation, without asking for a response", async () => {
+    const { el, callWS } = await open(() => data([lease()]));
+    click($<HTMLButtonElement>(el, 'button[aria-label="Delete nas"]'));
+    await settle(el);
+    expect(calls(callWS, "delete_static_lease")).toHaveLength(0);
+    expect(dialogOpen(el, 1)).toBe(true);
+    click($(el, "button.danger"));
+    await settle(el);
+    const [call] = calls(callWS, "delete_static_lease");
+    expect(call.service_data).toEqual({ config_entry_id: "e1", id: "cfg1" });
+    expect(call).not.toHaveProperty("return_response");
+    expect(calls(callWS, "list_static_leases")).toHaveLength(2);
+    expect(dialogOpen(el, 1)).toBe(false);
+  });
+
+  it("keeps the form open and shows the error when saving fails", async () => {
+    const { el } = await open((m) => {
+      if (m.service === "set_static_lease") throw { code: "service_validation_error", message: "Validation error: IP already used" };
+      return data([]);
+    });
+    click(button(el, "Add reservation"));
+    await settle(el);
+    type(field(el, "macs"), "aa:bb:cc:00:00:01");
+    type(field(el, "ip"), "192.168.1.20");
+    submit($<HTMLFormElement>(el, "form")!);
+    await settle(el);
+    expect($(el, "form [role=alert]")!.textContent).toBe("Validation error: IP already used");
+    expect(dialogOpen(el)).toBe(true);
+  });
+
+  it("drops the previous router's list when the router changes", async () => {
+    const { el } = await open((m) => {
+      if (m.service_data.config_entry_id === "e2") throw { code: "home_assistant_error", message: "Router unreachable" };
+      return data([lease()]);
+    });
+    expect(cells(el)).toHaveLength(1);
+    el.entryId = "e2";
+    await settle(el);
+    expect($(el, "table")).toBeNull();
+    expect($(el, "[role=alert]")!.textContent).toBe("Router unreachable");
+  });
+
+  it("shows the error when listing fails", async () => {
+    const { el } = await open(() => { throw { code: "home_assistant_error", message: "Router unreachable" }; });
+    expect($(el, "[role=alert]")!.textContent).toBe("Router unreachable");
+  });
+});
+
+describe("dialog dismissal", () => {
+  it("drops the form when the dialog is closed natively (Escape)", async () => {
+    const { el } = await open(() => data([]));
+    click(button(el, "Add reservation"));
+    await settle(el);
+    $$(el, "openwrt-dialog")[0].shadowRoot!.querySelector("dialog")!.dispatchEvent(new Event("close"));
+    await settle(el);
+    expect($(el, "form")).toBeNull();
+    expect(dialogOpen(el)).toBe(false);
+  });
+});

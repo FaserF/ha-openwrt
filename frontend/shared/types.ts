@@ -29,3 +29,38 @@ export interface XraySnapshot {
   routers: RouterNode[];
   clients: ClientNode[];
 }
+
+export interface StaticLease {
+  id: string;
+  macs: string[];
+  ip: string;
+  hostname: string;
+  dns: boolean;
+  leasetime: string | null;
+  active: { ip: string; hostname: string; expires: number | null } | null;
+}
+
+export interface StaticLeases {
+  dhcp: { enabled: boolean; subnet: string | null; pool_start: string | null; pool_end: string | null };
+  leases: StaticLease[];
+}
+
+export type DnsType = "A" | "AAAA" | "CNAME" | "HTTPS" | "RR";
+
+/** One record; only the fields of its `type` are present. */
+export interface DnsRecord {
+  id: string;
+  source: "section" | "list_option";
+  editable: boolean;
+  type: DnsType;
+  name: string;
+  address?: string;
+  target?: string;
+  priority?: number;
+  alpn?: string[];
+  port?: number | null;
+  ipv4hint?: string[];
+  ipv6hint?: string[];
+  rrnumber?: number;
+  hexdata?: string;
+}
