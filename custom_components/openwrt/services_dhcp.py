@@ -33,7 +33,7 @@ from homeassistant.helpers.service import (
 )
 
 from .api.base import OpenWrtClient
-from .api.models import StaticLease
+from .api.models import DhcpLease, StaticLease
 from .const import (
     DATA_CLIENT,
     DOMAIN,
@@ -231,6 +231,22 @@ def _epoch(expires: int) -> int | None:
     return expires if expires > 10**9 else int(time.time()) + expires
 
 
+def _describe(lease: StaticLease, current: DhcpLease | None) -> dict[str, Any]:
+    """A lease as the actions return it. Only a host whose MAC addresses are all
+    plain ones can be matched, and so edited or deleted, by MAC address."""
+    return {
+        **asdict(lease),
+        "editable": bool(lease.macs) and all(_MAC.fullmatch(m) for m in lease.macs),
+        "active": None
+        if current is None
+        else {
+            "ip": current.ip,
+            "hostname": current.hostname,
+            "expires": _epoch(current.expires),
+        },
+    }
+
+
 async def _lease_items(
     client: OpenWrtClient, hosts: dict[str, StaticLease]
 ) -> list[Any]:
@@ -243,41 +259,68 @@ async def _lease_items(
         }
     except Exception as err:
         raise _router_error("router_error", err) from err
-    items = []
-    for lease in hosts.values():
-        current = next((live[mac] for mac in lease.macs if mac in live), None)
-        items.append(
-            {
-                **asdict(lease),
-                "active": None
-                if current is None
-                else {
-                    "ip": current.ip,
-                    "hostname": current.hostname,
-                    "expires": _epoch(current.expires),
-                },
-            }
-        )
-    return items
+    return [
+        _describe(lease, next((live[mac] for mac in lease.macs if mac in live), None))
+        for lease in hosts.values()
+    ]
 
 
-def _lan_pool(network: dict[str, Any], lan: dict[str, Any]) -> dict[str, str]:
-    """Subnet and DHCP pool of the lan interface; empty when it has no static IPv4."""
-    iface = network.get("lan", {})
+def _subnet(network: dict[str, Any], interface: str) -> ipaddress.IPv4Network | None:
+    """The static IPv4 network of an interface, from its ipaddr (CIDR, or with a
+    netmask; the first of a list). None when it has no such address."""
+    iface = network.get(interface, {})
     address = iface.get("ipaddr")
     if isinstance(address, list):
         address = address[0] if address else None
     if not address:
+        return None
+    if "/" not in address:
+        if not iface.get("netmask"):
+            return None
+        address = f"{address}/{iface['netmask']}"
+    try:
+        net = ipaddress.ip_interface(address).network
+    except ValueError:
+        return None
+    return net if isinstance(net, ipaddress.IPv4Network) else None
+
+
+def _lan_pool(network: dict[str, Any], lan: dict[str, Any]) -> dict[str, str]:
+    """Subnet and DHCP pool of the lan interface; empty when it has no static IPv4."""
+    if (net := _subnet(network, "lan")) is None:
         return {}
     try:
-        if "/" not in address:
-            address = f"{address}/{iface.get('netmask', '255.255.255.0')}"
-        net = ipaddress.ip_interface(address).network
         start = net.network_address + int(lan.get("start", 100))
         end = min(start + int(lan.get("limit", 150)) - 1, net.broadcast_address - 1)
     except ValueError:
         return {}
     return {"subnet": str(net), "pool_start": str(start), "pool_end": str(end)}
+
+
+async def _check_pools(
+    client: OpenWrtClient, sections: dict[str, Any], ip: str
+) -> None:
+    """Refuse an IP that no DHCP pool's network holds: dnsmasq would ignore it.
+
+    Missing information never blocks: no pool, a pool whose interface has no static
+    address (it gets one by DHCP), or a network config that cannot be read.
+    """
+    pools = [
+        values.get("interface") or sid
+        for sid, values in sections.items()
+        if values.get(".type") == "dhcp" and values.get("ignore") != "1"
+    ]
+    if not pools:
+        return
+    try:
+        network = await _read(client, "network")
+    except HomeAssistantError as err:
+        _LOGGER.debug("Could not read the network config, IP not checked: %s", err)
+        return
+    subnets = [_subnet(network, interface) for interface in pools]
+    address = ipaddress.IPv4Address(ip)
+    if None not in subnets and not any(address in net for net in subnets if net):
+        raise _invalid("ip_outside_pools", ip=ip)
 
 
 async def _handle_list(call: ServiceCall) -> ServiceResponse:
@@ -336,10 +379,15 @@ async def _handle_set(call: ServiceCall) -> ServiceResponse:
                 raise _invalid("ip_in_use", ip=ip)
 
         old = hosts.get(target) if target else None
+        if not old or old.ip != ip:
+            await _check_pools(client, sections, ip)
         values: dict[str, Any] = {"mac": " ".join(macs), "ip": ip}
         if name:
             values["name"] = name
-        if (dns := data.get("dns")) is not None:
+        dns = data.get("dns")
+        if dns is None and name and not old:
+            dns = True  # as LuCI does: a name given to a new lease is published
+        if dns is not None:
             values["dns"] = "1" if dns else "0"
         if leasetime:
             values["leasetime"] = leasetime
@@ -372,7 +420,7 @@ async def _handle_set(call: ServiceCall) -> ServiceResponse:
             return {"lease": (await _lease_items(client, {"": lease}))[0]}
         except Exception as err:
             _LOGGER.debug("Could not join the live lease to the saved one: %s", err)
-            return {"lease": {**asdict(lease), "active": None}}
+            return {"lease": _describe(lease, None)}
 
 
 async def _handle_add(call: ServiceCall) -> ServiceResponse:
@@ -393,7 +441,11 @@ async def _handle_delete(call: ServiceCall) -> None:
     macs = set(_macs(call.data["mac"]))
     async with entry_lock(client):
         sections = await _begin(client)
-        sids = [sid for sid, host in _hosts(sections).items() if macs & set(host.macs)]
+        hosts = _hosts(sections)
+        for mac in sorted(macs):
+            if sum(mac in host.macs for host in hosts.values()) > 1:
+                raise _invalid("mac_in_several_leases", mac=mac)
+        sids = [sid for sid, host in hosts.items() if macs & set(host.macs)]
         if not sids:
             await _retry_reload(client)
             return

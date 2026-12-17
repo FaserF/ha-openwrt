@@ -60,6 +60,32 @@ NETWORK = {
     "lan": {".type": "interface", "ipaddr": "192.0.2.1", "netmask": "255.255.255.0"}
 }
 
+# What LuCI also allows: hosts keyed by DUID or name, `ip ignore`, no ip, wildcards
+ODD_HOSTS: dict[str, dict[str, Any]] = {
+    "cfgduid": {
+        ".type": "host",
+        ".index": 10,
+        "duid": "000100012c6b1f7e00112233445566",
+        "ip": "192.0.2.80",
+        "name": "v6host",
+    },
+    "cfgname": {".type": "host", ".index": 11, "name": "printer", "ip": "192.0.2.81"},
+    "cfgignore": {
+        ".type": "host",
+        ".index": 12,
+        "mac": "00:11:22:33:44:06",
+        "ip": "ignore",
+    },
+    "cfgnoip": {".type": "host", ".index": 13, "mac": "00:11:22:33:44:07"},
+    "cfgwild": {
+        ".type": "host",
+        ".index": 14,
+        "mac": "00:11:22:33:44:*",
+        "ip": "192.0.2.82",
+    },
+}
+GUEST_POOL = {".type": "dhcp", ".index": 20, "interface": "guest"}
+
 
 class FakeRouter:
     """In-memory UCI over the client primitives, with staged and committed state.
@@ -67,10 +93,11 @@ class FakeRouter:
     Every operation yields to the event loop, so concurrent actions interleave.
     """
 
-    def __init__(self, sections=None, live=()):
+    def __init__(self, sections=None, live=(), network=None):
         self.committed = copy.deepcopy(SECTIONS if sections is None else sections)
         self.staged = copy.deepcopy(self.committed)
         self.live = list(live)
+        self.network = NETWORK if network is None else network
         self.log: list[tuple] = []
         self.fail_at: str | None = None
         self.block_at: str | None = None
@@ -95,7 +122,7 @@ class FakeRouter:
         if config == "network":
             if self.fail_network_read:
                 raise OpenWrtCommandError("no network")
-            return copy.deepcopy(NETWORK)
+            return copy.deepcopy(self.network)
         self._enter("read")
         return copy.deepcopy(self.staged)
 
@@ -307,6 +334,7 @@ async def test_list_returns_pool_and_leases_joined_with_the_live_lease():
         "name": "nas",
         "dns": True,
         "leasetime": "12h",
+        "editable": True,
         "active": {
             "ip": "192.0.2.50",
             "hostname": "nas.lan",
@@ -378,7 +406,7 @@ async def test_set_creates_a_lease_then_commits_and_reloads(router):
     )
 
     assert router.log == [
-        ("add", {"mac": NEW, "ip": "192.0.2.60", "name": "cam"}),
+        ("add", {"mac": NEW, "ip": "192.0.2.60", "name": "cam", "dns": "1"}),
         ("commit",),
         ("reload", "dnsmasq"),
     ]
@@ -435,7 +463,13 @@ async def test_set_cleans_up_the_inputs_it_writes(router):
     )
     assert router.log[0] == (
         "add",
-        {"mac": NEW, "ip": "192.0.2.60", "name": "cam", "leasetime": "12h"},
+        {
+            "mac": NEW,
+            "ip": "192.0.2.60",
+            "name": "cam",
+            "dns": "1",
+            "leasetime": "12h",
+        },
     )
 
 
@@ -662,6 +696,7 @@ async def test_set_returns_the_saved_lease_with_its_live_lease(router):
         "name": "",
         "dns": False,
         "leasetime": None,
+        "editable": True,
         "active": {"ip": "192.0.2.60", "hostname": "", "expires": 1781000000},
     }
 
@@ -749,3 +784,147 @@ async def test_an_unknown_config_entry_is_a_translated_user_error(router):
     with pytest.raises(HA_SERVICE.ServiceValidationError) as exc:
         await services_dhcp._handle_list(call)
     assert exc.value.translation_key == "service_config_entry_not_found"
+
+
+async def test_list_copes_with_hosts_that_are_not_plain_mac_reservations():
+    router = FakeRouter({**SECTIONS, **ODD_HOSTS})
+    result = await call_action(router, "list_static_leases")
+
+    odd = [(i["macs"], i["ip"], i["editable"]) for i in result["leases"][3:]]
+    assert odd == [
+        ([], "192.0.2.80", False),  # DUID only
+        ([], "192.0.2.81", False),  # name only
+        (["00:11:22:33:44:06"], "ignore", True),
+        (["00:11:22:33:44:07"], "", True),  # no ip
+        (["00:11:22:33:44:*"], "192.0.2.82", False),  # wildcard
+    ]
+
+
+async def test_set_never_matches_or_changes_a_host_without_a_mac():
+    router = FakeRouter({**SECTIONS, **ODD_HOSTS})
+    await call_action(
+        router, "set_static_lease", mac=NEW, ip="192.0.2.90", name="printer"
+    )
+
+    assert router.log[0][0] == "add"
+    assert router.committed["cfgname"] == ODD_HOSTS["cfgname"]
+    assert router.committed["cfgduid"] == ODD_HOSTS["cfgduid"]
+
+
+async def test_the_ip_of_a_host_without_a_mac_is_still_taken():
+    router = FakeRouter({**SECTIONS, **ODD_HOSTS})
+    with pytest.raises(ServiceValidationError) as exc:
+        await call_action(router, "set_static_lease", mac=NEW, ip="192.0.2.80")
+    assert error_key(exc) == "ip_in_use"
+
+
+async def test_delete_by_mac_leaves_hosts_without_one_alone():
+    router = FakeRouter({**SECTIONS, **ODD_HOSTS})
+    await call_action(router, "delete_static_lease", mac=NEW)
+    assert router.log == []
+
+
+DUPLICATE = {"cfgdup": {".type": "host", ".index": 20, "mac": NAS, "ip": "192.0.2.90"}}
+
+
+async def test_set_of_a_mac_that_is_in_two_hosts_is_refused():
+    router = FakeRouter({**SECTIONS, **DUPLICATE})
+    with pytest.raises(ServiceValidationError) as exc:
+        await call_action(router, "set_static_lease", mac=NAS, ip="192.0.2.50")
+    assert error_key(exc) == "mac_in_use"
+    assert router.log == []
+
+
+async def test_delete_of_a_mac_that_is_in_two_hosts_is_refused_not_guessed():
+    router = FakeRouter({**SECTIONS, **DUPLICATE})
+    with pytest.raises(ServiceValidationError) as exc:
+        await call_action(router, "delete_static_lease", mac=[TV, NAS])
+    assert error_key(exc) == "mac_in_several_leases"
+    assert router.log == []
+
+
+@pytest.mark.parametrize(("dns", "written"), [(None, "1"), (True, "1"), (False, "0")])
+async def test_a_new_lease_with_a_name_is_published_in_dns_unless_told_not_to(
+    router, dns, written
+):
+    extra = {} if dns is None else {"dns": dns}
+    await call_action(
+        router, "set_static_lease", mac=NEW, ip="192.0.2.60", name="cam", **extra
+    )
+    assert router.log[0][1]["dns"] == written
+
+
+async def test_a_new_lease_without_a_name_is_not_published_in_dns(router):
+    await call_action(router, "set_static_lease", mac=NEW, ip="192.0.2.60")
+    assert "dns" not in router.log[0][1]
+
+
+async def test_an_edit_keeps_the_stored_dns_when_it_is_not_given(router):
+    await call_action(router, "set_static_lease", mac=TV, ip="192.0.2.51", name="tv2")
+    assert router.log[0] == (
+        "set",
+        "cfg02",
+        {"mac": TV, "ip": "192.0.2.51", "name": "tv2"},
+    )
+    assert "dns" not in router.committed["cfg02"]
+
+
+OUTSIDE = "198.51.100.5"
+GUEST_NETWORK = {
+    **NETWORK,
+    "guest": {".type": "interface", "ipaddr": ["203.0.113.1/24"]},
+}
+
+
+async def test_set_refuses_an_ip_outside_every_dhcp_pool(router):
+    with pytest.raises(ServiceValidationError) as exc:
+        await call_action(router, "set_static_lease", mac=NEW, ip=OUTSIDE)
+    assert error_key(exc) == "ip_outside_pools"
+    assert router.log == []
+
+
+async def test_set_accepts_an_ip_in_the_network_of_any_enabled_pool():
+    router = FakeRouter({**SECTIONS, "guest": GUEST_POOL}, network=GUEST_NETWORK)
+    await call_action(router, "set_static_lease", mac=NEW, ip="203.0.113.5")
+    assert ("commit",) in router.log
+
+    with pytest.raises(ServiceValidationError) as exc:
+        await call_action(router, "set_static_lease", mac=TV, ip=OUTSIDE)
+    assert error_key(exc) == "ip_outside_pools"
+
+
+@pytest.mark.parametrize(
+    "setup",
+    [
+        {"sections": {k: v for k, v in SECTIONS.items() if k != "lan"}},  # no pool
+        {"sections": {**SECTIONS, "lan": {**SECTIONS["lan"], "ignore": "1"}}},
+        {  # a pool whose network is unknown: its interface gets its address by DHCP
+            "sections": {**SECTIONS, "guest": GUEST_POOL},
+            "network": {**NETWORK, "guest": {".type": "interface", "proto": "dhcp"}},
+        },
+        {"sections": {**SECTIONS, "guest": GUEST_POOL}},  # no such interface
+        {"fail_network_read": True},
+    ],
+    ids=["no pool", "pool ignored", "dhcp interface", "no interface", "no network"],
+)
+async def test_the_pool_check_never_blocks_on_missing_information(setup):
+    router = FakeRouter(setup.get("sections"), network=setup.get("network"))
+    router.fail_network_read = setup.get("fail_network_read", False)
+    await call_action(router, "set_static_lease", mac=NEW, ip=OUTSIDE)
+    assert ("commit",) in router.log
+
+
+async def test_a_reservation_outside_the_pools_can_be_edited_without_moving_it():
+    sections = {
+        **SECTIONS,
+        "cfg02": {**SECTIONS["cfg02"], "ip": OUTSIDE},
+    }
+    router = FakeRouter(sections)
+    await call_action(router, "set_static_lease", mac=TV, ip=OUTSIDE, name="tv2")
+    assert router.committed["cfg02"]["name"] == "tv2"
+
+
+async def test_list_reads_the_lan_subnet_from_a_cidr_list():
+    network = {"lan": {".type": "interface", "ipaddr": ["192.0.2.1/24"]}}
+    result = await call_action(FakeRouter(network=network), "list_static_leases")
+    assert result["dhcp"]["subnet"] == "192.0.2.0/24"

@@ -1323,7 +1323,7 @@
         },
         "dns": {
           "name": "In DNS veröffentlichen",
-          "description": "Ob der Hostname zusätzlich als lokaler DNS-Name veröffentlicht wird. Beim Aktualisieren bleibt der Wert erhalten, wenn er fehlt."
+          "description": "Ob der Hostname zusätzlich als lokaler DNS-Name veröffentlicht wird. Ein neuer Lease mit Hostname wird veröffentlicht, außer dies ist false; beim Aktualisieren bleibt der Wert erhalten, wenn er fehlt."
         },
         "leasetime": {
           "name": "Lease-Dauer",
@@ -1398,6 +1398,12 @@
     },
     "no_mac": {
       "message": "Gib mindestens eine MAC-Adresse an."
+    },
+    "ip_outside_pools": {
+      "message": "{ip} liegt außerhalb aller DHCP-Pools des Routers, eine Reservierung dafür würde ignoriert."
+    },
+    "mac_in_several_leases": {
+      "message": "{mac} ist in mehr als einem statischen Lease enthalten, daher ist unklar, welcher gelöscht werden soll. Entferne das Duplikat in LuCI."
     }
   }
 }

@@ -255,7 +255,7 @@ set_static_lease:
       selector:
         text: {}
     dns:
-      description: Whether to also publish the hostname as a local DNS name. When updating, it is kept if omitted.
+      description: Whether to also publish the hostname as a local DNS name. A new lease with a hostname is published unless this is false; when updating, it is kept if omitted.
       required: false
       selector:
         boolean: {}

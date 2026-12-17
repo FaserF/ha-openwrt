@@ -1323,7 +1323,7 @@
         },
         "dns": {
           "name": "Publish in DNS",
-          "description": "Whether to also publish the hostname as a local DNS name. When updating, it is kept if omitted."
+          "description": "Whether to also publish the hostname as a local DNS name. A new lease with a hostname is published unless this is false; when updating, it is kept if omitted."
         },
         "leasetime": {
           "name": "Lease Time",
@@ -1398,6 +1398,12 @@
     },
     "no_mac": {
       "message": "Give at least one MAC address."
+    },
+    "ip_outside_pools": {
+      "message": "{ip} is outside every DHCP pool of the router, so a reservation for it would be ignored."
+    },
+    "mac_in_several_leases": {
+      "message": "{mac} is in more than one static lease, so it is not clear which to delete. Remove the duplicate in LuCI."
     }
   }
 }
