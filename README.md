@@ -78,6 +78,7 @@ Supports **OpenWrt 25.12** and newer (older versions are supported via `opkg` fa
   - **Reverse DNS (PTR)**: Optional reverse DNS resolution to resolve hostnames for devices lacking DHCP names.
   - **Infrastructure Filtering**: Automatically identifies and filters out the router's own network interfaces to prevent circular self-tracking.
   - **New Device Event**: Fires `openwrt_new_device` when previously unknown MAC addresses are discovered.
+- **Network X-Ray Panel**: A sidebar panel for administrators with an overview of routers and clients, and tabs to manage static DHCP leases and local DNS records (A, AAAA, CNAME, HTTPS and raw records) from Home Assistant. See the [panel guide](docs/network-panel.md).
 - **MQTT Presence Detection (Optional)**:
   - Integration with native presence detection scripts provided by this project.
   - High-performance, low-latency tracking via MQTT events instead of polling.
