@@ -6,6 +6,7 @@ import logging
 import os
 import shlex
 import time
+from typing import Any
 
 import voluptuous as vol
 from homeassistant.core import (
@@ -25,9 +26,7 @@ from .const import (
     DATA_COORDINATOR,
     DEFAULT_BACKUP_RETENTION_DAYS,
     DOMAIN,
-    SERVICE_ADD_STATIC_LEASE,
     SERVICE_BACKUP,
-    SERVICE_DELETE_STATIC_LEASE,
     SERVICE_EXEC,
     SERVICE_GENERATE_REPORT,
     SERVICE_GET_RAW_DATA,
@@ -39,6 +38,8 @@ from .const import (
     SERVICE_WOL,
 )
 from .coordinator import OpenWrtDataCoordinator
+from .services_dhcp import register_dhcp_services
+from .services_dns import register_dns_services
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -416,85 +417,6 @@ def register_services(hass: HomeAssistant) -> None:
 
         return {"report": report}
 
-    async def _handle_add_static_lease(call: ServiceCall) -> None:
-        """Handle add static lease service call."""
-        entry_id = call.data["entry_id"]
-        mac = call.data["mac"]
-        ip = call.data["ip"]
-        name = call.data.get("name")
-
-        if entry_id not in hass.data[DOMAIN]:
-            msg = f"Config entry {entry_id} not found"
-            raise vol.Invalid(msg)
-
-        client = hass.data[DOMAIN][entry_id][DATA_CLIENT]
-
-        del_script = f"""m={shlex.quote(mac)}
-i=0
-while true; do
-  val=$(uci get dhcp.@host[$i].mac 2>/dev/null)
-  [ -z "$val" ] && break
-  if [ "$(echo "$val" | tr 'A-Z' 'a-z')" = "$(echo "$m" | tr 'A-Z' 'a-z')" ]; then
-    uci delete dhcp.@host[$i]
-    continue
-  fi
-  i=$((i+1))
-done"""
-
-        add_parts = [
-            "uci add dhcp host",
-            f"uci set dhcp.@host[-1].mac={shlex.quote(mac)}",
-            f"uci set dhcp.@host[-1].ip={shlex.quote(ip)}",
-        ]
-        if name:
-            add_parts.append(f"uci set dhcp.@host[-1].name={shlex.quote(name)}")
-
-        add_parts.extend(
-            [
-                "uci commit dhcp",
-                "/etc/init.d/dnsmasq restart || /etc/init.d/odhcpd restart",
-            ]
-        )
-
-        script = f"{del_script}\n" + "\n".join(add_parts)
-
-        try:
-            await client.execute_command(script)
-        except Exception as err:
-            msg = f"Failed to add static lease: {err}"
-            raise HomeAssistantError(msg) from err
-
-    async def _handle_delete_static_lease(call: ServiceCall) -> None:
-        """Handle delete static lease service call."""
-        entry_id = call.data["entry_id"]
-        mac = call.data["mac"]
-
-        if entry_id not in hass.data[DOMAIN]:
-            msg = f"Config entry {entry_id} not found"
-            raise vol.Invalid(msg)
-
-        client = hass.data[DOMAIN][entry_id][DATA_CLIENT]
-
-        script = f"""m={shlex.quote(mac)}
-i=0
-while true; do
-  val=$(uci get dhcp.@host[$i].mac 2>/dev/null)
-  [ -z "$val" ] && break
-  if [ "$(echo "$val" | tr 'A-Z' 'a-z')" = "$(echo "$m" | tr 'A-Z' 'a-z')" ]; then
-    uci delete dhcp.@host[$i]
-    continue
-  fi
-  i=$((i+1))
-done
-uci commit dhcp
-/etc/init.d/dnsmasq restart || /etc/init.d/odhcpd restart"""
-
-        try:
-            await client.execute_command(script)
-        except Exception as err:
-            msg = f"Failed to delete static lease: {err}"
-            raise HomeAssistantError(msg) from err
-
     hass.services.async_register(
         DOMAIN,
         SERVICE_GENERATE_REPORT,
@@ -505,32 +427,6 @@ uci commit dhcp
             },
         ),
         supports_response=SupportsResponse.ONLY,
-    )
-
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_ADD_STATIC_LEASE,
-        _handle_add_static_lease,
-        schema=vol.Schema(
-            {
-                vol.Required("entry_id"): cv.string,
-                vol.Required("mac"): cv.string,
-                vol.Required("ip"): cv.string,
-                vol.Optional("name"): cv.string,
-            },
-        ),
-    )
-
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_DELETE_STATIC_LEASE,
-        _handle_delete_static_lease,
-        schema=vol.Schema(
-            {
-                vol.Required("entry_id"): cv.string,
-                vol.Required("mac"): cv.string,
-            },
-        ),
     )
 
     async def _handle_get_system_logs(call: ServiceCall) -> ServiceResponse:
@@ -614,7 +510,7 @@ uci commit dhcp
         )
 
         # Collect detailed information about connected wireless clients.
-        wireless_clients = []
+        wireless_clients: list[Any] = []
 
         for device in connected:
             if not device.is_wireless or not device.mac:
@@ -624,7 +520,8 @@ uci commit dhcp
                 (
                     interface
                     for interface in data.wireless_interfaces
-                    if device.interface in (
+                    if device.interface
+                    in (
                         interface.name,
                         interface.section,
                         interface.ifname,
@@ -667,12 +564,10 @@ uci commit dhcp
             "latency_ms": data.latency.latency_ms if data.latency else None,
             "wireless_ssids": ", ".join(dict.fromkeys(ssids)),
             "wireless_channels": ", ".join(dict.fromkeys(channels)),
-                    "connected_devices_count": len(connected),
+            "connected_devices_count": len(connected),
             "wireless_clients_count": sum(1 for d in connected if d.is_wireless),
             "wireless_client_macs": [
-                device.mac
-                for device in connected
-                if device.is_wireless and device.mac
+                device.mac for device in connected if device.is_wireless and device.mac
             ],
             "wireless_clients": wireless_clients,
             "vpn_interfaces_count": len(data.vpn_interfaces),
@@ -694,3 +589,6 @@ uci commit dhcp
         ),
         supports_response=SupportsResponse.ONLY,
     )
+
+    register_dhcp_services(hass)
+    register_dns_services(hass)

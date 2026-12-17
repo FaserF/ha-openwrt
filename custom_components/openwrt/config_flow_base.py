@@ -58,10 +58,10 @@ except ImportError:  # Standalone / test environments without Home Assistant ins
         BOX = "box"
 
     config_entries = _FallbackConfigEntries()  # type: ignore[assignment]
-    BooleanSelector = _FallbackSelector
-    NumberSelector = _FallbackSelector
-    NumberSelectorConfig = dict
-    NumberSelectorMode = _FallbackNumberSelectorMode
+    BooleanSelector = _FallbackSelector  # type: ignore[assignment]
+    NumberSelector = _FallbackSelector  # type: ignore[assignment]
+    NumberSelectorConfig = dict  # type: ignore[assignment]
+    NumberSelectorMode = _FallbackNumberSelectorMode  # type: ignore[assignment]
 
 _LOGGER = logging.getLogger(__name__)
 

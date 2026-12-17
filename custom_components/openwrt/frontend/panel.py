@@ -8,13 +8,14 @@ from typing import TYPE_CHECKING, Final
 from homeassistant.components import frontend, panel_custom
 from homeassistant.core import callback
 
+from ..const import DOMAIN
 from . import static_files
 
 if TYPE_CHECKING:
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 
 PANEL_URL_PATH: Final = "openwrt-xray"
-PANEL_TITLE: Final = "OpenWrt X-Ray"
+PANEL_TITLE: Final = "OpenWrt"
 PANEL_ICON: Final = "mdi:router-network"
 PANEL_ELEMENT: Final = "openwrt-xray-panel"
 PANEL_ENTRY: Final = "openwrt-panel.js"
@@ -45,6 +46,10 @@ async def async_setup_panel(
         hass,
         webcomponent_name=PANEL_ELEMENT,
         frontend_url_path=PANEL_URL_PATH,
+        # Adds an "OpenWrt settings" button to the integration's page in
+        # Settings > Devices & services, which opens the panel even after
+        # somebody hides its sidebar item.
+        config_panel_domain=DOMAIN,
         sidebar_title=PANEL_TITLE if show_in_sidebar else None,
         sidebar_icon=PANEL_ICON if show_in_sidebar else None,
         module_url=module_url,
