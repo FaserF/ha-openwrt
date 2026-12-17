@@ -74,11 +74,14 @@ leases:
     name: nas
     dns: false
     leasetime: null # or e.g. "12h"
+    editable: true # false for a host that has no (plain) MAC address, see below
     active: # the live lease for one of the MACs, or null
       ip: 192.0.2.50
       hostname: nas.lan
       expires: 1781000000 # seconds since the epoch, null for an infinite lease
 ```
+
+Hosts that LuCI allows but a MAC address cannot identify (keyed by DUID or hostname, or with wildcard MAC addresses) are listed with `editable: false`. `set_static_lease` and `delete_static_lease` never match or change them; edit them in LuCI. `ip` is shown as stored, so it can be `ignore` or empty.
 
 ## `openwrt.set_static_lease`
 
@@ -95,9 +98,9 @@ Fields:
 
 - **`config_entry_id`**: The router.
 - **`mac`**: MAC address of the device. A list sets several MAC addresses (one device with several network cards). It is always the complete set: the MAC addresses of the lease that are not in it are removed.
-- **`ip`**: IPv4 address to assign. Unspecified, loopback, multicast, link-local and reserved addresses are refused.
+- **`ip`**: IPv4 address to assign. Unspecified, loopback, multicast, link-local and reserved addresses are refused, and so is an address that lies in the network of none of the router's DHCP pools, because dnsmasq ignores such a reservation. That check is skipped when a pool's network cannot be told (for example a pool on an interface that gets its address by DHCP) or the network config cannot be read, and when an update leaves the address as it is.
 - **`name`**: (Optional) Hostname of the device. When updating, it is kept if omitted.
-- **`dns`**: (Optional) Also publish the hostname as a local DNS name. When updating, it is kept if omitted.
+- **`dns`**: (Optional) Also publish the hostname as a local DNS name. A new lease with a `name` is published unless this is `false`, as LuCI does; when updating, it is kept if omitted.
 - **`leasetime`**: (Optional) Lease time in seconds, with a unit of `m`, `h`, `d` or `w` (`12h`), or `infinite`. When updating, it is kept if omitted.
 
 ## `openwrt.add_static_lease`
@@ -106,7 +109,7 @@ Deprecated: use `openwrt.set_static_lease`. It is the same action: it takes the 
 
 ## `openwrt.delete_static_lease`
 
-Deletes every static lease that has one of the given MAC addresses. A MAC address without a lease does nothing. Like `set_static_lease`, it does not run while the router has unsaved DHCP changes, and it reloads the DHCP server afterwards.
+Deletes every static lease that has one of the given MAC addresses. A MAC address without a lease does nothing, and a MAC address that two leases share (LuCI allows it for different interfaces) is refused, because it is not clear which to delete. Like `set_static_lease`, it does not run while the router has unsaved DHCP changes, and it reloads the DHCP server afterwards.
 
 - **`config_entry_id`**: The router (the deprecated `entry_id` is still accepted).
 - **`mac`**: MAC address of the device. A list deletes the leases of all its addresses.
