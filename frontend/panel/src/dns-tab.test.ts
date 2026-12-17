@@ -4,12 +4,12 @@ import "./index";
 import type { OpenWrtDnsTab } from "./dns-tab";
 import { $, $$, calls, click, mockHass, mount, settle, submit, type } from "./test-helpers";
 
-const rec = (o: Partial<DnsRecord>): DnsRecord => ({ id: "cfg1", source: "section", editable: true, type: "A", name: "nas.lan", address: "192.168.1.5", ...o });
+const rec = (o: Partial<DnsRecord>): DnsRecord => ({ id: "cfg1", source: "section", editable: true, type: "A", name: "nas.lan", address: "192.0.2.5", ...o });
 const RECORDS: DnsRecord[] = [
   rec({}),
   rec({ id: "cfg2", type: "AAAA", name: "nas6.lan", address: "fd00::5" }),
   rec({ id: "cfg3", type: "CNAME", name: "files.lan", address: undefined, target: "nas.lan" }),
-  rec({ id: "cfg4", type: "HTTPS", name: "www.example.com", address: undefined, priority: 1, target: ".", alpn: ["h2", "h3"], port: null, ipv4hint: ["192.168.1.9"], ipv6hint: [] }),
+  rec({ id: "cfg4", type: "HTTPS", name: "www.example.com", address: undefined, priority: 1, target: ".", alpn: ["h2", "h3"], port: null, ipv4hint: ["192.0.2.9"], ipv6hint: [] }),
   rec({ id: "cfg5", type: "RR", name: "odd.lan", address: undefined, rrnumber: 99, hexdata: "0a0b" }),
   rec({ id: "list_option:0", source: "list_option", editable: false, type: "HTTPS", name: "ro.example.com", address: undefined, priority: 1, target: ".", alpn: [], port: 8443, ipv4hint: [], ipv6hint: [] })
 ];
@@ -30,10 +30,10 @@ describe("DNS records tab", () => {
     const { el, callWS } = await open();
     expect(calls(callWS, "list_dns_records")[0].service_data).toEqual({ config_entry_id: "e1" });
     expect(cells(el).map((r) => r.slice(0, 3))).toEqual([
-      ["A", "nas.lan", "192.168.1.5"],
+      ["A", "nas.lan", "192.0.2.5"],
       ["AAAA", "nas6.lan", "fd00::5"],
       ["CNAME", "files.lan", "nas.lan"],
-      ["HTTPS", "www.example.com", "1 . alpn=h2,h3 ipv4hint=192.168.1.9"],
+      ["HTTPS", "www.example.com", "1 . alpn=h2,h3 ipv4hint=192.0.2.9"],
       ["RR", "odd.lan", "TYPE99 \\# 2 0a0b"],
       ["HTTPS", "ro.example.com", "1 . port=8443"]
     ]);
@@ -90,12 +90,12 @@ describe("DNS records tab", () => {
     field(el, "alpn-h3").dispatchEvent(new Event("change"));
     await settle(el);
     type(field(el, "name"), "www.example.com");
-    type(field(el, "ipv4hint"), "192.168.1.9, 192.168.1.10");
+    type(field(el, "ipv4hint"), "192.0.2.9, 192.0.2.10");
     submit($<HTMLFormElement>(el, "form")!);
     await settle(el);
     expect(calls(callWS, "set_dns_record")[0].service_data).toEqual({
       config_entry_id: "e1", type: "HTTPS", name: "www.example.com", priority: 1, target: ".",
-      alpn: ["h2"], ipv4hint: ["192.168.1.9", "192.168.1.10"], ipv6hint: []
+      alpn: ["h2"], ipv4hint: ["192.0.2.9", "192.0.2.10"], ipv6hint: []
     });
   });
 
@@ -104,13 +104,13 @@ describe("DNS records tab", () => {
     click($<HTMLButtonElement>(el, 'button[aria-label="Edit HTTPS www.example.com"]'));
     await settle(el);
     expect(field(el, "type").hasAttribute("disabled")).toBe(true);
-    expect(field(el, "ipv4hint").value).toBe("192.168.1.9");
+    expect(field(el, "ipv4hint").value).toBe("192.0.2.9");
     type(field(el, "port"), "8443");
     submit($<HTMLFormElement>(el, "form")!);
     await settle(el);
     expect(calls(callWS, "set_dns_record")[0].service_data).toEqual({
       config_entry_id: "e1", id: "cfg4", type: "HTTPS", name: "www.example.com", priority: 1, target: ".",
-      alpn: ["h2", "h3"], port: 8443, ipv4hint: ["192.168.1.9"], ipv6hint: []
+      alpn: ["h2", "h3"], port: 8443, ipv4hint: ["192.0.2.9"], ipv6hint: []
     });
   });
 

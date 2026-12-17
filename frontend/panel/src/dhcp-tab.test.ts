@@ -4,9 +4,9 @@ import "./index";
 import type { OpenWrtDhcpTab } from "./dhcp-tab";
 import { $, $$, calls, click, mockHass, mount, settle, submit, type } from "./test-helpers";
 
-const lease = (o = {}) => ({ id: "cfg1", macs: ["aa:bb:cc:dd:ee:ff"], ip: "192.168.1.50", hostname: "nas", dns: false, leasetime: null, active: null, ...o });
+const lease = (o = {}) => ({ id: "cfg1", macs: ["aa:bb:cc:dd:ee:ff"], ip: "192.0.2.50", hostname: "nas", dns: false, leasetime: null, active: null, ...o });
 const data = (leases: unknown[], enabled = true): StaticLeases => ({
-  dhcp: { enabled, subnet: "192.168.1.0/24", pool_start: "192.168.1.100", pool_end: "192.168.1.250" },
+  dhcp: { enabled, subnet: "192.0.2.0/24", pool_start: "192.0.2.100", pool_end: "192.0.2.250" },
   leases: leases as StaticLeases["leases"]
 });
 
@@ -26,18 +26,18 @@ describe("DHCP reservations tab", () => {
   it("lists reservations and the live IP when it differs", async () => {
     const { el, callWS } = await open(() => data([
       lease(),
-      lease({ id: "cfg2", hostname: "tv", ip: "192.168.1.60", macs: ["11:22:33:44:55:66", "11:22:33:44:55:67"], active: { ip: "192.168.1.200", hostname: "tv", expires: null } }),
-      lease({ id: "cfg3", hostname: "pc", ip: "192.168.1.70", active: { ip: "192.168.1.70", hostname: "pc", expires: 1 } })
+      lease({ id: "cfg2", hostname: "tv", ip: "192.0.2.60", macs: ["11:22:33:44:55:66", "00:11:22:33:44:67"], active: { ip: "192.0.2.200", hostname: "tv", expires: null } }),
+      lease({ id: "cfg3", hostname: "pc", ip: "192.0.2.70", active: { ip: "192.0.2.70", hostname: "pc", expires: 1 } })
     ]));
     expect(calls(callWS, "list_static_leases")[0].service_data).toEqual({ config_entry_id: "e1" });
     const rows = cells(el);
-    expect(rows[0].slice(0, 4)).toEqual(["nas", "aa:bb:cc:dd:ee:ff", "192.168.1.50", "No"]);
-    expect(rows[1].slice(1, 4)).toEqual(["11:22:33:44:55:66, 11:22:33:44:55:67", "192.168.1.60", "Yes, live IP 192.168.1.200"]);
+    expect(rows[0].slice(0, 4)).toEqual(["nas", "aa:bb:cc:dd:ee:ff", "192.0.2.50", "No"]);
+    expect(rows[1].slice(1, 4)).toEqual(["11:22:33:44:55:66, 00:11:22:33:44:67", "192.0.2.60", "Yes, live IP 192.0.2.200"]);
     expect(rows[2][3]).toBe("Yes");
   });
 
   it("filters by hostname, IP or MAC", async () => {
-    const { el } = await open(() => data([lease(), lease({ id: "cfg2", hostname: "tv", ip: "192.168.1.60", macs: ["11:22:33:44:55:66"] })]));
+    const { el } = await open(() => data([lease(), lease({ id: "cfg2", hostname: "tv", ip: "192.0.2.60", macs: ["11:22:33:44:55:66"] })]));
     type($<HTMLInputElement>(el, "input[type=search]")!, "55:66");
     await settle(el);
     expect(cells(el).map((r) => r[0])).toEqual(["tv"]);
@@ -56,13 +56,13 @@ describe("DHCP reservations tab", () => {
     await settle(el);
     expect(dialogOpen(el)).toBe(true);
     type(field(el, "hostname"), "printer");
-    type(field(el, "macs"), "aa:bb:cc:00:00:01, aa:bb:cc:00:00:02");
-    type(field(el, "ip"), " 192.168.1.20 ");
+    type(field(el, "macs"), "02:00:00:00:00:01, 02:00:00:00:00:02");
+    type(field(el, "ip"), " 192.0.2.20 ");
     submit($<HTMLFormElement>(el, "form")!);
     await settle(el);
     expect(calls(callWS, "set_static_lease")).toEqual([expect.objectContaining({
       domain: "openwrt", return_response: true,
-      service_data: { config_entry_id: "e1", mac: ["aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02"], ip: "192.168.1.20", name: "printer" }
+      service_data: { config_entry_id: "e1", mac: ["02:00:00:00:00:01", "02:00:00:00:00:02"], ip: "192.0.2.20", name: "printer" }
     })]);
     expect(calls(callWS, "list_static_leases")).toHaveLength(2);
     expect(dialogOpen(el)).toBe(false);
@@ -72,12 +72,12 @@ describe("DHCP reservations tab", () => {
     const { el, callWS } = await open(() => data([lease()]));
     click($<HTMLButtonElement>(el, 'button[aria-label="Edit nas"]'));
     await settle(el);
-    expect(field(el, "ip").value).toBe("192.168.1.50");
-    type(field(el, "ip"), "192.168.1.51");
+    expect(field(el, "ip").value).toBe("192.0.2.50");
+    type(field(el, "ip"), "192.0.2.51");
     submit($<HTMLFormElement>(el, "form")!);
     await settle(el);
     expect(calls(callWS, "set_static_lease")[0].service_data).toEqual({
-      config_entry_id: "e1", id: "cfg1", mac: ["aa:bb:cc:dd:ee:ff"], ip: "192.168.1.51", name: "nas"
+      config_entry_id: "e1", id: "cfg1", mac: ["aa:bb:cc:dd:ee:ff"], ip: "192.0.2.51", name: "nas"
     });
   });
 
@@ -103,8 +103,8 @@ describe("DHCP reservations tab", () => {
     });
     click(button(el, "Add reservation"));
     await settle(el);
-    type(field(el, "macs"), "aa:bb:cc:00:00:01");
-    type(field(el, "ip"), "192.168.1.20");
+    type(field(el, "macs"), "02:00:00:00:00:01");
+    type(field(el, "ip"), "192.0.2.20");
     submit($<HTMLFormElement>(el, "form")!);
     await settle(el);
     expect($(el, "form [role=alert]")!.textContent).toBe("Validation error: IP already used");

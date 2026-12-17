@@ -162,7 +162,7 @@ export class OpenWrtDnsTab extends LitElement {
           <fieldset><legend>ALPN</legend>
             <div class="row">${ALPN.map((a) => html`<label class="inline"><input type="checkbox" name="alpn-${a}" .checked=${f.alpn.includes(a)} @change=${() => this._toggleAlpn(a)} />${a}</label>`)}</div>
           </fieldset>
-          ${this._text(f, "ipv4hint", "IPv4 hints (optional)", { placeholder: "192.168.1.9, 192.168.1.10" })}
+          ${this._text(f, "ipv4hint", "IPv4 hints (optional)", { placeholder: "192.0.2.9, 192.0.2.10" })}
           ${this._text(f, "ipv6hint", "IPv6 hints (optional)", { placeholder: "fd00::9" })}`;
       default:
         return html`

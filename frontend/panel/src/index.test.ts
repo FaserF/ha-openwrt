@@ -7,7 +7,7 @@ import { $, $$, calls, click, mount, settle } from "./test-helpers";
 const router = (entry_id: string, host: string) => ({ entry_id, host, model: "AP", firmware: "25.12", uptime: 1, cpu_load: 1, mem_pct: 2, online: true, client_count: 1 });
 const SNAP: XraySnapshot = {
   routers: [router("e1", "192.168.1.1"), router("e2", "192.168.1.2")],
-  clients: [{ mac: "aa:bb:cc:dd:ee:ff", ip: "192.168.1.50", hostname: "nas", ssid: "", signal: null, router_host: "192.168.1.1" }]
+  clients: [{ mac: "aa:bb:cc:dd:ee:ff", ip: "192.0.2.50", hostname: "nas", ssid: "", signal: null, router_host: "192.168.1.1" }]
 };
 
 async function panel() {
