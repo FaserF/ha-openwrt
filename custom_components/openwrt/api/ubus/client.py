@@ -27,6 +27,7 @@ from .features import UbusFeaturesMixin
 from .network import UbusNetworkMixin
 from .services import UbusServicesMixin
 from .system import UbusSystemMixin
+from .uci import UbusUciMixin
 from .wireless import UbusWirelessMixin
 
 _LOGGER = logging.getLogger(__name__)
@@ -43,6 +44,7 @@ class UbusClient(
     UbusDevicesMixin,
     UbusFeaturesMixin,
     UbusServicesMixin,
+    UbusUciMixin,
     OpenWrtClient,
 ):
     """Client for OpenWrt ubus JSON-RPC API."""
