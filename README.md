@@ -880,7 +880,7 @@ The integration provides a powerful firmware update entity that supports officia
 
 Attended Sysupgrade allows you to generate and install custom firmware images tailored to your specific router and installed packages directly from the UI.
 
-- **Requirements**: nothing beyond a stock router. Home Assistant requests the build from the ASU server and the router downloads the image and runs `sysupgrade`, so the router needs internet access and one downloader that verifies HTTPS (`curl`, `uclient-fetch` with an SSL library, or `wget`). The `luci-app-attendedsysupgrade` package is not used and does not need to be installed, on any connection type.
+- **Requirements**: no extra package on the router. Home Assistant requests the build from the ASU server, and the router downloads the image and runs `sysupgrade`. The router therefore needs internet access and a downloader that can verify HTTPS: `curl`, `uclient-fetch` with an SSL library (for example `libustream-mbedtls` and `ca-bundle`), or `wget-ssl`. The `luci-app-attendedsysupgrade` package is not used and does not need to be installed, on any connection type.
 - **Custom Repositories**: If you use a custom OpenWrt fork (e.g. GL-iNet, FriendlyWrt), you can configure a custom ASU URL and repository pattern in the integration options.
 
 ### Automated Backups
