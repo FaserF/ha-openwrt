@@ -226,7 +226,7 @@ list_static_leases:
           integration: openwrt
 
 set_static_lease:
-  description: Creates a static DHCP lease on the OpenWrt router, or updates the one with this ID or sharing a MAC address.
+  description: Creates a static DHCP lease on the OpenWrt router, or updates the one that shares a MAC address.
   fields:
     config_entry_id:
       description: The OpenWrt router that serves DHCP.
@@ -236,7 +236,7 @@ set_static_lease:
         config_entry:
           integration: openwrt
     mac:
-      description: The MAC address of the device. In YAML mode a list sets several MAC addresses, replacing the ones stored.
+      description: The MAC address of the device, which identifies the lease. In YAML mode a list sets all MAC addresses of a device with several network cards.
       example: "AA:BB:CC:DD:EE:FF"
       required: true
       selector:
@@ -250,12 +250,6 @@ set_static_lease:
     name:
       description: Hostname of the device. When updating, it is kept if omitted.
       example: "my-laptop"
-      required: false
-      selector:
-        text: {}
-    id:
-      description: The ID of the lease to update, as list_static_leases returns it.
-      example: "cfg0e2a1b"
       required: false
       selector:
         text: {}
@@ -301,7 +295,7 @@ add_static_lease:
         text: {}
 
 delete_static_lease:
-  description: Deletes the static DHCP lease with this ID, or every one for a MAC address, on the OpenWrt router.
+  description: Deletes every static DHCP lease that has this MAC address on the OpenWrt router.
   fields:
     config_entry_id:
       description: The OpenWrt router that serves DHCP.
@@ -311,14 +305,8 @@ delete_static_lease:
         config_entry:
           integration: openwrt
     mac:
-      description: The MAC address of the device. Give this or an ID.
+      description: The MAC address of the device.
       example: "AA:BB:CC:DD:EE:FF"
-      required: false
-      selector:
-        text: {}
-    id:
-      description: The ID of the lease, as list_static_leases returns it. Give this or a MAC address.
-      example: "cfg0e2a1b"
-      required: false
+      required: true
       selector:
         text: {}
