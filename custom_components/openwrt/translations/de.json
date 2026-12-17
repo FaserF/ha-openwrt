@@ -1495,19 +1495,25 @@
       "message": "{field} muss eine ganze Zahl von {min} bis {max} sein."
     },
     "invalid_alpn": {
-      "message": "{alpn} ist keine gültige ALPN-Protokoll-ID. Erlaubt sind druckbare Zeichen ohne Leerzeichen, z. B. h2 oder h3."
+      "message": "{alpn} ist keine gültige ALPN-Protokoll-ID. Gib jedes Protokoll einzeln an (h2, h3), mit druckbaren Zeichen ohne Leerzeichen und Kommas."
     },
     "reserved_rrnumber": {
-      "message": "dnsmasq beantwortet den Eintragstyp {rrnumber} selbst, und ein Roheintrag dieses Typs würde den Start von dnsmasq verhindern."
+      "message": "dnsmasq beantwortet den Eintragstyp {rrnumber} selbst, deshalb wird ein Roheintrag dieses Typs nicht angenommen."
     },
     "invalid_hexdata": {
       "message": "Die Daten müssen aus Hexadezimalziffern in Paaren bestehen, z. B. 0a1b2c."
     },
     "cname_conflict": {
-      "message": "{name} kann nicht zugleich ein CNAME und ein Adresseintrag sein: dnsmasq würde nicht starten."
+      "message": "{name} kann nicht zugleich ein CNAME und ein Adresseintrag sein."
     },
     "cname_loop": {
-      "message": "{name} mit dem Ziel {target} würde eine CNAME-Schleife bilden: dnsmasq würde nicht starten."
+      "message": "{name} mit dem Ziel {target} würde eine CNAME-Schleife bilden."
+    },
+    "record_too_long": {
+      "message": "Dieser Eintrag ist zu lang: dnsmasq liest von der Zeile eines Eintrags in seiner Konfiguration höchstens etwa {max} Zeichen. Nimm weniger Werte oder kürzere Daten."
+    },
+    "rr_is_https": {
+      "message": "Diese Daten sind ein HTTPS-Eintrag. Verwende den Typ HTTPS, damit er in Feldern bearbeitet werden kann."
     },
     "dns_record_not_editable": {
       "message": "Der Eintrag {name} kann hier nicht geändert werden: Er hat mehrere Namen oder ist in den dnsmasq-Optionen gesetzt. Bearbeite ihn in LuCI."

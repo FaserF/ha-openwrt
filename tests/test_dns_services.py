@@ -6,6 +6,7 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
+import voluptuous as vol
 from homeassistant.core import SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
@@ -24,6 +25,7 @@ SECTIONS: dict[str, dict[str, Any]] = {
         ".type": "dnsmasq",
         ".index": 0,
         "dns_rr": [f"list.example.com,65,{WWW_HEX}", "txt.example.com,99,aabb"],
+        "address": ["/ads.example.com/192.0.2.99", "/block.example.com/"],
     },
     "cfgd1": {
         ".type": "domain",
@@ -75,6 +77,12 @@ SECTIONS: dict[str, dict[str, Any]] = {
         "rrname": "odd.example.com",
         "rrnumber": "65",
         "hexdata": ODD_HEX,
+    },
+    "cfgh1": {
+        ".type": "hostrecord",
+        ".index": 9,
+        "name": "host.example.com",
+        "ip": ["192.0.2.20", "2001:db8::20"],
     },
 }
 WWW = {
@@ -134,10 +142,41 @@ def test_register_services_registers_the_dns_actions(hass):
     dns.assert_called_once_with(hass)
 
 
-@pytest.mark.parametrize("fields", [services_dns._SET_FIELDS, services_dns._RECORD_KEY])
-def test_the_actions_take_no_section_id(fields):
+def register() -> dict[str, Any]:
+    """Register the actions and return each one's schema."""
+    registered = {}
+    with patch.object(
+        services_dns,
+        "async_register_admin_service",
+        lambda hass, domain, name, handler, schema, supports_response: (
+            registered.update({name: schema})
+        ),
+    ):
+        services_dns.register_dns_services(MagicMock())
+    return registered
+
+
+@pytest.mark.parametrize("action", ["set_dns_record", "delete_dns_record"])
+def test_the_actions_take_no_section_id(action):
     """The id of an anonymous section moves when an earlier section changes."""
-    assert "id" not in {getattr(key, "schema", key) for key in fields}
+    schema = register()[action]
+    data = {"config_entry_id": ENTRY, "type": "A", "name": "nas.example.com"}
+    schema(data)
+    with pytest.raises(vol.Invalid):
+        schema({**data, "id": "cfg0e2a1b"})
+
+
+def test_set_takes_back_a_record_as_listed_with_its_source_and_a_missing_port():
+    listed = {
+        "source": "section",
+        "editable": True,
+        "type": "HTTPS",
+        "name": "www.example.com",
+        "priority": 1,
+        "target": ".",
+        "port": None,
+    }
+    register()["set_dns_record"]({"config_entry_id": ENTRY, **listed})
 
 
 async def test_list_describes_every_kind_of_record(router):
@@ -155,7 +194,7 @@ async def test_list_describes_every_kind_of_record(router):
         }
 
     assert records == [
-        # dns_rr list option of the dnsmasq section: read-only
+        # the list options of the dnsmasq section: read-only
         entry("HTTPS", "list.example.com", source="list_option", **WWW),
         entry(
             "RR",
@@ -164,22 +203,98 @@ async def test_list_describes_every_kind_of_record(router):
             rrnumber=99,
             hexdata="aabb",
         ),
+        # an address that makes a name unreachable is not an A record, so not listed
+        entry(
+            "A",
+            "ads.example.com",
+            source="list_option",
+            editable=False,
+            address="192.0.2.99",
+        ),
         # the stored form of a name is kept
         entry("A", "Nas.example.com.", address="192.0.2.10"),
         entry("AAAA", "v6.example.com", address="2001:db8::10"),
-        entry(
-            "A",
-            "a.example.com b.example.com",
-            address="192.0.2.11",
-            editable=False,
-        ),
+        # one record for each name of a section with several, none of them editable
+        entry("A", "a.example.com", address="192.0.2.11", editable=False),
+        entry("A", "b.example.com", address="192.0.2.11", editable=False),
         entry("CNAME", "files.example.com", target="nas.example.com"),
         entry("CNAME", "web.example.com", target="files.example.com"),
         entry("HTTPS", "www.example.com", **WWW),
-        entry("RR", "raw.example.com", rrnumber=99, hexdata="AA:BB"),
+        entry("RR", "raw.example.com", rrnumber=99, hexdata="aabb"),
         # an HTTPS record with a parameter that cannot be edited stays whole as a raw RR
         entry("RR", "odd.example.com", rrnumber=65, hexdata=ODD_HEX),
+        # a hostrecord section: one record for each name and address, read-only
+        entry("A", "host.example.com", address="192.0.2.20", editable=False),
+        entry("AAAA", "host.example.com", address="2001:db8::20", editable=False),
     ]
+
+
+async def test_list_shows_a_dnsrr_without_a_numeric_type_as_a_read_only_raw_record():
+    sections = {
+        "cfgr": {
+            ".type": "dnsrr",
+            ".index": 0,
+            "rrname": "bad.example.com",
+            "rrnumber": "abc",
+            "hexdata": "AA",
+        }
+    }
+    records = (await call_action(FakeRouter(sections), "list"))["records"]
+    assert records == [
+        {
+            "source": "section",
+            "editable": False,
+            "type": "RR",
+            "name": "bad.example.com",
+            "rrnumber": "abc",
+            "hexdata": "aa",
+        }
+    ]
+
+
+async def test_list_reads_a_dns_rr_option_that_is_a_string_and_not_a_list():
+    sections = {
+        "cfgdns": {".type": "dnsmasq", "dns_rr": "txt.example.com,99,aabb"},
+    }
+    records = (await call_action(FakeRouter(sections), "list"))["records"]
+    assert [(r["name"], r["rrnumber"], r["source"]) for r in records] == [
+        ("txt.example.com", 99, "list_option")
+    ]
+
+
+@pytest.mark.parametrize(
+    "hexdata",
+    [
+        "0001" + "40" + ("a" * 64).encode().hex() + "00",  # a label of 64 characters
+        "0001" + "00" + "0001" + "0006" + "05" + b"h2,h3".hex(),  # one ID with a comma
+    ],
+    ids=["long label", "comma in alpn"],
+)
+async def test_list_shows_an_https_record_the_editor_would_refuse_as_a_raw_one(hexdata):
+    sections = {
+        "cfgr": {
+            ".type": "dnsrr",
+            ".index": 0,
+            "rrname": "odd.example.com",
+            "rrnumber": "65",
+            "hexdata": hexdata,
+        }
+    }
+    record = (await call_action(FakeRouter(sections), "list"))["records"][0]
+    assert (record["type"], record["editable"]) == ("RR", True)
+
+
+async def test_every_listed_record_can_be_fed_back_to_set(router):
+    """What list returns is what set takes: a record is not touched, or refused."""
+    records = (await call_action(router, "list"))["records"]
+    for record in records:
+        if record["editable"]:
+            await call_action(router, "set", **record)
+        else:
+            with pytest.raises(ServiceValidationError) as exc:
+                await call_action(router, "set", **record)
+            assert error_key(exc) == "dns_record_not_editable"
+    assert router.log == []
 
 
 async def test_list_of_a_router_without_records_is_empty():
@@ -357,6 +472,8 @@ async def test_set_strips_the_fields(router):
         ({"type": "HTTPS", "name": "a.example.com", "port": 0}, "out_of_range"),
         ({"type": "HTTPS", "name": "a.example.com", "alpn": ["h 2"]}, "invalid_alpn"),
         ({"type": "HTTPS", "name": "a.example.com", "alpn": [""]}, "invalid_alpn"),
+        ({"type": "HTTPS", "name": "a.example.com", "alpn": ["h2,h3"]}, "invalid_alpn"),
+        ({"type": "HTTPS", "name": "a.example.com", "alpn": ["a" * 256]}, "invalid_alpn"),
         ({"type": "HTTPS", "name": "a.example.com", "ipv4hint": ["2001:db8::1"]}, "invalid_dns_address"),
         ({"type": "HTTPS", "name": "a.example.com", "ipv6hint": ["192.0.2.1"]}, "invalid_dns_address"),
         ({"type": "RR", "name": "a.example.com", "hexdata": "aa"}, "missing_field"),
@@ -366,7 +483,18 @@ async def test_set_strips_the_fields(router):
         ({"type": "RR", "name": "a.example.com", "rrnumber": 16, "hexdata": "aa"}, "reserved_rrnumber"),
         ({"type": "RR", "name": "a.example.com", "rrnumber": 99, "hexdata": "abc"}, "invalid_hexdata"),
         ({"type": "RR", "name": "a.example.com", "rrnumber": 99, "hexdata": "zz"}, "invalid_hexdata"),
-        # only the router knows the rest: the other records
+        # the line of the record in the dnsmasq config would be over 1000 characters
+        ({"type": "RR", "name": "a.example.com", "rrnumber": 99, "hexdata": "ab" * 488}, "record_too_long"),
+        ({"type": "HTTPS", "name": "a.example.com", "ipv6hint": ["2001:db8::1"] * 40}, "record_too_long"),
+        # and a value too large for the record itself
+        ({"type": "HTTPS", "name": "a.example.com", "alpn": ["a" * 255] * 300}, "record_too_long"),
+        # the data of an HTTPS record belong in an HTTPS record
+        ({"type": "RR", "name": "a.example.com", "rrnumber": 65, "hexdata": WWW_HEX}, "rr_is_https"),
+        # only the router knows the rest: the other records, whatever their source
+        ({"type": "CNAME", "name": "host.example.com", "target": "nas.example.com"}, "cname_conflict"),
+        ({"type": "CNAME", "name": "ADS.example.com", "target": "nas.example.com"}, "cname_conflict"),
+        ({"type": "A", "name": "ads.example.com", "address": "192.0.2.5"}, "dns_record_not_editable"),
+        ({"type": "A", "name": "a.example.com", "address": "192.0.2.5"}, "dns_record_not_editable"),
         ({"type": "CNAME", "name": "nas.example.com", "target": "web.example.com"}, "cname_conflict"),
         ({"type": "A", "name": "FILES.example.com.", "address": "192.0.2.1"}, "cname_conflict"),
         ({"type": "CNAME", "name": "me.example.com", "target": "me.example.com."}, "cname_loop"),
@@ -381,6 +509,53 @@ async def test_set_rejects_a_mistake_before_touching_the_router(router, data, ke
         await call_action(router, "set", **data)
     assert error_key(exc) == key
     assert router.log == []
+
+
+async def test_a_record_line_of_exactly_1000_characters_is_accepted(router):
+    # --dns-rr=a.example.com,99, takes 26 characters, so 974 are left for the data
+    await call_action(
+        router,
+        "set",
+        type="RR",
+        name="a.example.com",
+        rrnumber=99,
+        hexdata="ab" * 487,
+    )
+    assert ("commit",) in router.log
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"type": "HTTPS", "alpn": ["h2"], "ipv4hint": ["192.0.2.10"]},
+        {"type": "RR", "rrnumber": 65, "hexdata": ODD_HEX},
+        {"type": "RR", "rrnumber": 99, "hexdata": "aabb"},
+    ],
+    ids=["HTTPS", "RR 65", "RR"],
+)
+async def test_the_same_set_again_and_again_keeps_one_section(router, data):
+    for _ in range(3):
+        await call_action(router, "set", name="new.example.com", **data)
+
+    created = [
+        v for v in router.committed.values() if v.get("rrname") == "new.example.com"
+    ]
+    assert len(created) == 1
+    assert [e[0] for e in router.log].count("commit") == 1
+
+
+async def test_set_and_delete_refuse_when_a_name_is_also_one_that_cannot_be_edited():
+    sections = {
+        "cfgd": {".type": "domain", ".index": 0, "name": "dup.example.com", "ip": "192.0.2.1"},
+        "cfgh": {".type": "hostrecord", ".index": 1, "name": "dup.example.com", "ip": "192.0.2.2"},
+    }  # fmt: skip
+    router = FakeRouter(sections)
+    for action, extra in (("set", {"address": "192.0.2.9"}), ("delete", {})):
+        with pytest.raises(ServiceValidationError) as exc:
+            await call_action(router, action, type="A", name="dup.example.com", **extra)
+        assert error_key(exc) == "dns_record_not_editable"
+    assert router.log == []
+    assert "cfgd" in router.committed
 
 
 async def test_a_cname_may_point_at_a_chain_that_does_not_come_back(router):
@@ -564,7 +739,9 @@ async def test_delete_of_a_record_that_does_not_exist_is_a_no_op(router, data):
     ("data", "key"),
     [
         ({"type": "RR", "name": "raw.example.com"}, "missing_field"),
-        ({"type": "A", "name": "a.example.com b.example.com"}, "dns_record_not_editable"),
+        ({"type": "A", "name": "a.example.com"}, "dns_record_not_editable"),
+        ({"type": "A", "name": "host.example.com"}, "dns_record_not_editable"),
+        ({"type": "A", "name": "ads.example.com"}, "dns_record_not_editable"),
         ({"type": "HTTPS", "name": "list.example.com"}, "dns_record_not_editable"),
     ],
 )  # fmt: skip

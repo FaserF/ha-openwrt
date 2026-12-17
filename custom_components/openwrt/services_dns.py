@@ -1,4 +1,14 @@
-"""Local DNS record actions: the dnsmasq `domain`, `cname` and `dnsrr` sections of /etc/config/dhcp."""
+"""Local DNS record actions: the name overrides of the dnsmasq config in /etc/config/dhcp.
+
+Editable are the `domain` (A, AAAA), `cname` and `dnsrr` (HTTPS, raw RR) sections.
+The `hostrecord` sections and the `address` and `dns_rr` list options of the dnsmasq
+section are listed read-only, so that they count in the checks.
+
+A record is identified by its type and name (and its number, for a raw RR), never by
+its UCI section id: the id of an anonymous section is rebuilt from its position
+whenever the file is parsed, so it moves as soon as an earlier section is added or
+removed.
+"""
 
 from __future__ import annotations
 
@@ -16,6 +26,7 @@ from homeassistant.core import (
     ServiceResponse,
     SupportsResponse,
 )
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service import async_register_admin_service
 
@@ -38,7 +49,8 @@ _LOGGER = logging.getLogger(__name__)
 
 # An underscore is allowed: HTTPS records for a port are named like _8443._https.example.com
 _LABEL = re.compile(r"(?!-)[A-Za-z0-9_-]{1,63}(?<!-)")
-_ALPN_ID = re.compile(r"[\x21-\x7e]{1,255}")
+# Printable characters but the comma: protocols are separate list items, not "h2,h3"
+_ALPN_ID = re.compile(r"[\x21-\x2b\x2d-\x7e]{1,255}")
 _HEX = re.compile(r"(?:[0-9a-f]{2})+")
 _TYPES = ("A", "AAAA", "CNAME", "HTTPS", "RR")
 # UCI section type, and the option that holds the name
@@ -49,15 +61,19 @@ _SECTION = {
     "HTTPS": ("dnsrr", "rrname"),
     "RR": ("dnsrr", "rrname"),
 }
-# dnsmasq answers these itself, and it does not start with a --dns-rr for one of them:
-# NS, CNAME, SOA, PTR, MX, TXT, AAAA, SRV and A
+# Input policy: dnsmasq answers these types itself (A, NS, CNAME, SOA, PTR, MX, TXT,
+# AAAA and SRV), so a raw record of one is refused
 _DNSMASQ_RRTYPES = frozenset({1, 2, 5, 6, 12, 15, 16, 28, 33})
+# OpenWrt writes a dnsrr as one `--dns-rr=name,number,hex` line of the dnsmasq config,
+# and dnsmasq reads a config line into a buffer of about 1024 bytes. A longer line is
+# cut into a bogus option, and dnsmasq then refuses to start.
+_MAX_LINE = 1000
 
 _LIST = vol.All(cv.ensure_list, [cv.string])
 _INT = vol.Coerce(int)
 _RECORD_KEY = {
     vol.Required("config_entry_id"): cv.string,
-    vol.Required("type"): vol.All(cv.string, vol.Upper, vol.In(_TYPES)),
+    vol.Required("type"): vol.All(vol.Upper, vol.In(_TYPES)),
     vol.Required("name"): cv.string,
     vol.Optional("rrnumber"): _INT,
 }
@@ -67,10 +83,13 @@ _SET_FIELDS = {
     vol.Optional("target"): cv.string,
     vol.Optional("priority"): _INT,
     vol.Optional("alpn"): _LIST,
-    vol.Optional("port"): _INT,
+    vol.Optional("port"): vol.Maybe(_INT),
     vol.Optional("ipv4hint"): _LIST,
     vol.Optional("ipv6hint"): _LIST,
     vol.Optional("hexdata"): cv.string,
+    # a record as list_dns_records returns it can be fed back: these two are ignored
+    vol.Optional("source"): cv.string,
+    vol.Optional("editable"): cv.boolean,
 }
 
 
@@ -79,118 +98,13 @@ def _bare(name: str) -> str:
     return name.removesuffix(".").lower()
 
 
-def _key(rtype: str, name: str, rrnumber: int | None = None) -> tuple[Any, ...]:
+def _key(rtype: str, name: str, rrnumber: Any = None) -> tuple[Any, ...]:
     """What identifies a record: its type and name, and for a raw RR its number."""
     return (rtype, _bare(name), rrnumber if rtype == "RR" else None)
 
 
 def _key_of(record: dict[str, Any]) -> tuple[Any, ...]:
     return _key(record["type"], record["name"], record.get("rrnumber"))
-
-
-# ---- listing -------------------------------------------------------------------
-
-
-def _record(
-    rtype: str,
-    name: str,
-    *,
-    source: str = "section",
-    editable: bool = True,
-    **fields: Any,
-) -> dict[str, Any]:
-    return {
-        "source": source,
-        "editable": editable,
-        "type": rtype,
-        "name": name,
-        **fields,
-    }
-
-
-def _rr_record(
-    source: str, name: str, number: Any, hexdata: str
-) -> dict[str, Any] | None:
-    """Describe a dnsrr: an HTTPS record when its data decodes, else a raw RR."""
-    try:
-        rrnumber = int(number)
-    except (TypeError, ValueError):
-        _LOGGER.debug("Skipping DNS record %s: %r is not a record type", name, number)
-        return None
-    options = {"source": source, "editable": source == "section"}
-    https = decode_https(hexdata) if rrnumber == HTTPS_RRNUMBER else None
-    if https:
-        return _record("HTTPS", name, **options, **asdict(https))
-    return _record("RR", name, **options, rrnumber=rrnumber, hexdata=hexdata)
-
-
-def _domain_record(values: dict[str, Any]) -> dict[str, Any]:
-    """A `domain` section is one name and address; several names make it read-only."""
-    names = values.get("name") or []
-    names = names.split() if isinstance(names, str) else names
-    address = values.get("ip")
-    try:
-        version = ipaddress.ip_address(address).version
-    except ValueError:
-        version = 0  # not an address: listed as stored, but not editable
-    return _record(
-        "AAAA" if version == 6 else "A",
-        " ".join(names),
-        editable=len(names) == 1 and version != 0,
-        address=str(address or ""),
-    )
-
-
-def _records(sections: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
-    """Describe every DNS record of the dhcp config, in the order of the file.
-
-    Each record comes with the id of its section. That id changes whenever a section
-    before it is added or deleted, so use it only within the read that returned it.
-    """
-    found: list[tuple[str, dict[str, Any] | None]] = []
-    for sid, values in sorted(
-        sections.items(), key=lambda item: item[1].get(".index", 0)
-    ):
-        kind = values.get(".type")
-        if kind == "domain":
-            found.append((sid, _domain_record(values)))
-        elif kind == "cname":
-            found.append(
-                (
-                    sid,
-                    _record(
-                        "CNAME",
-                        values.get("cname", ""),
-                        target=values.get("target", ""),
-                    ),
-                )
-            )
-        elif kind == "dnsrr":
-            found.append(
-                (
-                    sid,
-                    _rr_record(
-                        "section",
-                        values.get("rrname", ""),
-                        values.get("rrnumber"),
-                        values.get("hexdata", ""),
-                    ),
-                )
-            )
-        elif kind == "dnsmasq":
-            entries = values.get("dns_rr") or []
-            for entry in [entries] if isinstance(entries, str) else entries:
-                name, _, rest = entry.partition(",")
-                number, _, hexdata = rest.partition(",")
-                found.append(
-                    (
-                        sid,
-                        _rr_record(
-                            "list_option", name.strip(), number.strip(), hexdata.strip()
-                        ),
-                    )
-                )
-    return [(sid, record) for sid, record in found if record]
 
 
 # ---- validation ----------------------------------------------------------------
@@ -218,6 +132,13 @@ def _ip(value: str, version: int) -> str:
     return value
 
 
+def _alpn(token: str) -> str:
+    token = token.strip()
+    if not _ALPN_ID.fullmatch(token):
+        raise _invalid("invalid_alpn", alpn=token)
+    return token
+
+
 def _range(field: str, value: int, low: int, high: int) -> int:
     if not low <= value <= high:
         raise _invalid("out_of_range", field=field, min=str(low), max=str(high))
@@ -230,7 +151,28 @@ def _require(data: Mapping[str, Any], field: str) -> Any:
     return data[field]
 
 
-def _options(data: Mapping[str, Any]) -> dict[str, str]:
+def _check_https(record: HttpsRecord) -> HttpsRecord:
+    """Validate the fields of an HTTPS record and return them stripped."""
+    return HttpsRecord(
+        priority=_range("priority", record.priority, 0, 65535),
+        target=_dns_name(record.target, root=True),
+        alpn=[_alpn(token) for token in record.alpn],
+        port=None if record.port is None else _range("port", record.port, 1, 65535),
+        ipv4hint=[_ip(address, 4) for address in record.ipv4hint],
+        ipv6hint=[_ip(address, 6) for address in record.ipv6hint],
+    )
+
+
+def _https_data(hexdata: str) -> HttpsRecord | None:
+    """The HTTPS record that these data are, if it can be edited as fields."""
+    record = decode_https(hexdata)
+    try:
+        return _check_https(record) if record else None
+    except ServiceValidationError:
+        return None
+
+
+def _options(data: Mapping[str, Any], name: str) -> dict[str, str]:
     """Validate the fields of the record's type and return its UCI options but the name."""
     rtype = data["type"]
     if rtype in ("A", "AAAA"):
@@ -238,26 +180,32 @@ def _options(data: Mapping[str, Any]) -> dict[str, str]:
     if rtype == "CNAME":
         return {"target": _dns_name(_require(data, "target"))}
     if rtype == "HTTPS":
-        alpn = data.get("alpn", [])
-        alpn = [token.strip() for token in alpn]
-        for token in alpn:
-            if not _ALPN_ID.fullmatch(token):
-                raise _invalid("invalid_alpn", alpn=token)
-        record = HttpsRecord(
-            priority=_range("priority", data.get("priority", 1), 0, 65535),
-            target=_dns_name(data.get("target") or ".", root=True),
-            alpn=alpn,
-            port=_range("port", data["port"], 1, 65535) if "port" in data else None,
-            ipv4hint=[_ip(address, 4) for address in data.get("ipv4hint", [])],
-            ipv6hint=[_ip(address, 6) for address in data.get("ipv6hint", [])],
+        number = HTTPS_RRNUMBER
+        record = _check_https(
+            HttpsRecord(
+                priority=data.get("priority", 1),
+                target=data.get("target") or ".",
+                alpn=data.get("alpn") or [],
+                port=data.get("port"),
+                ipv4hint=data.get("ipv4hint") or [],
+                ipv6hint=data.get("ipv6hint") or [],
+            )
         )
-        return {"rrnumber": str(HTTPS_RRNUMBER), "hexdata": encode_https(record)}
-    number = _range("rrnumber", _require(data, "rrnumber"), 1, 65535)
-    if number in _DNSMASQ_RRTYPES:
-        raise _invalid("reserved_rrnumber", rrnumber=str(number))
-    hexdata = normalize_hex(_require(data, "hexdata"))
-    if not _HEX.fullmatch(hexdata):
-        raise _invalid("invalid_hexdata")
+        try:
+            hexdata = encode_https(record)
+        except ValueError as err:  # the fields are valid, so a value is too large
+            raise _invalid("record_too_long", max=str(_MAX_LINE)) from err
+    else:
+        number = _range("rrnumber", _require(data, "rrnumber"), 1, 65535)
+        if number in _DNSMASQ_RRTYPES:
+            raise _invalid("reserved_rrnumber", rrnumber=str(number))
+        hexdata = normalize_hex(_require(data, "hexdata"))
+        if not _HEX.fullmatch(hexdata):
+            raise _invalid("invalid_hexdata")
+        if number == HTTPS_RRNUMBER and _https_data(hexdata):
+            raise _invalid("rr_is_https")  # it would be listed, and matched, as HTTPS
+    if len(f"--dns-rr={name},{number},{hexdata}") > _MAX_LINE:
+        raise _invalid("record_too_long", max=str(_MAX_LINE))
     return {"rrnumber": str(number), "hexdata": hexdata}
 
 
@@ -268,7 +216,7 @@ def _check_cname(
     records: list[dict[str, Any]],
     existing: dict[str, Any] | None,
 ) -> None:
-    """Refuse what stops dnsmasq from starting: a name that is a CNAME and an address, or a loop."""
+    """Input policy: a name is not both a CNAME and an address, and a CNAME has no loop."""
     if rtype not in ("A", "AAAA", "CNAME"):
         return
     bare = _bare(name)
@@ -290,6 +238,160 @@ def _check_cname(
         hop = targets.get(hop, "")
 
 
+# ---- listing -------------------------------------------------------------------
+
+
+def _record(
+    rtype: str,
+    name: str,
+    *,
+    source: str = "section",
+    editable: bool = True,
+    **fields: Any,
+) -> dict[str, Any]:
+    return {
+        "source": source,
+        "editable": editable,
+        "type": rtype,
+        "name": name,
+        **fields,
+    }
+
+
+def _words(value: Any) -> list[str]:
+    """The words of an option that the init script reads with `for word in $option`."""
+    items = [value] if isinstance(value, str) else (value or [])
+    return [word for item in items for word in str(item).split()]
+
+
+def _address_records(
+    names: list[str],
+    addresses: list[str],
+    *,
+    source: str = "section",
+    editable: bool = True,
+) -> list[dict[str, Any]]:
+    """One A or AAAA record per name and address; only a single pair is editable."""
+    editable = editable and len(names) == 1 and len(addresses) == 1
+    records = []
+    for name in names:
+        for address in addresses:
+            try:
+                version = ipaddress.ip_address(address).version
+            except ValueError:
+                version = 0  # not an address: listed as stored, but never editable
+            records.append(
+                _record(
+                    "AAAA" if version == 6 else "A",
+                    name,
+                    source=source,
+                    editable=editable and version != 0,
+                    address=address,
+                )
+            )
+    return records
+
+
+def _rr_record(source: str, name: str, number: Any, hexdata: str) -> dict[str, Any]:
+    """Describe a dnsrr: an HTTPS record when its data can be edited as one, else a raw RR."""
+    editable = source == "section"
+    hexdata = normalize_hex(hexdata)
+    try:
+        rrnumber = int(number)
+    except (TypeError, ValueError):
+        # the init script ignores it: show what is stored, read-only
+        return _record(
+            "RR",
+            name,
+            source=source,
+            editable=False,
+            rrnumber=str(number or ""),
+            hexdata=hexdata,
+        )
+    https = _https_data(hexdata) if rrnumber == HTTPS_RRNUMBER else None
+    if https:
+        return _record("HTTPS", name, source=source, editable=editable, **asdict(https))
+    return _record(
+        "RR",
+        name,
+        source=source,
+        editable=editable and 1 <= rrnumber <= 65535,
+        rrnumber=rrnumber,
+        hexdata=hexdata,
+    )
+
+
+def _describe(rtype: str, name: str, options: dict[str, str]) -> dict[str, Any]:
+    """The record that these options make, as list_dns_records would show it."""
+    if rtype in ("A", "AAAA"):
+        return _record(rtype, name, address=options["ip"])
+    if rtype == "CNAME":
+        return _record(rtype, name, target=options["target"])
+    return _rr_record("section", name, options["rrnumber"], options["hexdata"])
+
+
+def _list_options(values: dict[str, Any]) -> list[dict[str, Any]]:
+    """The read-only records of the `dns_rr` and `address` lists of the dnsmasq section."""
+    records = []
+    dns_rr = values.get("dns_rr") or []
+    for entry in [dns_rr] if isinstance(dns_rr, str) else dns_rr:
+        name, _, rest = entry.partition(",")
+        number, _, hexdata = rest.partition(",")
+        records.append(
+            _rr_record("list_option", name.strip(), number.strip(), hexdata.strip())
+        )
+    address = values.get("address") or []
+    for entry in [address] if isinstance(address, str) else address:
+        # --address=/name/name/address, which also answers for the subdomains
+        *names, ip = entry.strip().strip("/").split("/")
+        records += _address_records(
+            [name for name in names if name], [ip], source="list_option", editable=False
+        )
+    return records
+
+
+def _records(sections: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
+    """Describe every DNS record of the dhcp config, in the order of the file.
+
+    Each record comes with the id of its section. That id changes whenever a section
+    before it is added or deleted, so use it only within the read that returned it.
+    """
+    found: list[tuple[str, dict[str, Any]]] = []
+    for sid, values in sorted(
+        sections.items(), key=lambda item: item[1].get(".index", 0)
+    ):
+        kind = values.get(".type")
+        if kind == "domain":
+            records = _address_records(
+                _words(values.get("name")), _words(values.get("ip"))
+            )
+        elif kind == "hostrecord":
+            records = _address_records(
+                _words(values.get("name")), _words(values.get("ip")), editable=False
+            )
+        elif kind == "cname":
+            records = [
+                _record(
+                    "CNAME", values.get("cname", ""), target=values.get("target", "")
+                )
+            ]
+        elif kind == "dnsrr":
+            records = [
+                _rr_record(
+                    "section",
+                    values.get("rrname", ""),
+                    values.get("rrnumber"),
+                    values.get("hexdata", ""),
+                )
+            ]
+        elif kind == "dnsmasq":
+            records = _list_options(values)
+        else:
+            continue
+        found += [(sid, record) for record in records]
+    return found
+
+
 # ---- actions -------------------------------------------------------------------
 
 
@@ -304,22 +406,22 @@ async def _handle_set(call: ServiceCall) -> ServiceResponse:
     data = call.data
     client = _client(call)
     rtype, name = data["type"], _dns_name(data["name"])
-    options = _options(data)
+    options = _options(data, name)
     key = _key(rtype, name, data.get("rrnumber"))
     section, name_option = _SECTION[rtype]
 
     async with entry_lock(client):
         records = _records(await _read(client))
-        sid, existing = next(
-            ((s, r) for s, r in records if _key_of(r) == key), (None, None)
-        )
-        if existing and not existing["editable"]:
-            raise _invalid("dns_record_not_editable", name=existing["name"])
+        matches = [(s, r) for s, r in records if _key_of(r) == key]
+        if any(not r["editable"] for _, r in matches):
+            raise _invalid("dns_record_not_editable", name=name)
+        sid, existing = matches[0] if matches else (None, None)
         _check_cname(rtype, name, options, [r for _, r in records], existing)
 
         # an update keeps the form the name is stored in (case, trailing dot)
-        values = {name_option: existing["name"] if existing else name, **options}
-        record = _records({"new": {".type": section, **values}})[0][1]
+        name = existing["name"] if existing else name
+        values = {name_option: name, **options}
+        record = _describe(rtype, name, options)
 
         async def change() -> None:
             if sid:
@@ -356,12 +458,11 @@ async def _handle_delete(call: ServiceCall) -> None:
         ]
         if not matches:
             return  # no such record, nothing to do
-        sids = [s for s, r in matches if r["editable"]]
-        if not sids:
+        if any(not r["editable"] for _, r in matches):
             raise _invalid("dns_record_not_editable", name=name)
 
         async def change() -> None:
-            for sid in sids:
+            for sid, _ in matches:
                 await client.uci_delete(DHCP_CONFIG, sid)
 
         await _apply(client, change)

@@ -1495,19 +1495,25 @@
       "message": "{field} must be a whole number from {min} to {max}."
     },
     "invalid_alpn": {
-      "message": "{alpn} is not a valid ALPN protocol ID. Use printable characters without spaces, such as h2 or h3."
+      "message": "{alpn} is not a valid ALPN protocol ID. List each protocol on its own (h2, h3), using printable characters without spaces or commas."
     },
     "reserved_rrnumber": {
-      "message": "dnsmasq answers record type {rrnumber} itself, and a raw record of that type would stop it from starting."
+      "message": "dnsmasq answers record type {rrnumber} itself, so a raw record of that type is not accepted."
     },
     "invalid_hexdata": {
       "message": "The data must be hexadecimal digits in pairs, for example 0a1b2c."
     },
     "cname_conflict": {
-      "message": "{name} cannot be both a CNAME and an address record: dnsmasq would not start."
+      "message": "{name} cannot be both a CNAME and an address record."
     },
     "cname_loop": {
-      "message": "{name} pointing to {target} would make a CNAME loop: dnsmasq would not start."
+      "message": "{name} pointing to {target} would make a CNAME loop."
+    },
+    "record_too_long": {
+      "message": "This record is too long: dnsmasq reads at most about {max} characters of a record's line in its config. Use fewer values or shorter data."
+    },
+    "rr_is_https": {
+      "message": "These data are an HTTPS record. Use the HTTPS type, so that it can be edited as fields."
     },
     "dns_record_not_editable": {
       "message": "The record {name} cannot be changed here: it has several names or is set in the dnsmasq options. Edit it in LuCI."
