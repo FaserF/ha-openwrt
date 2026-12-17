@@ -1399,11 +1399,11 @@
         },
         "target": {
           "name": "Target",
-          "description": "CNAME records, the name it points to. HTTPS records, the name that serves the service (a dot, the default, means the name itself)."
+          "description": "CNAME records, the name it points to. HTTPS records, the name that serves the service. A dot (the default) means the name itself, and is only allowed with a priority of 1 or more."
         },
         "priority": {
           "name": "Priority",
-          "description": "HTTPS records, the service priority (0 is an alias to the target, otherwise the lowest number is tried first)."
+          "description": "HTTPS records. 1 or more is a service, and the lowest number is tried first. 0 is an alias to a target name, which then needs a target and no other HTTPS field."
         },
         "alpn": {
           "name": "ALPN",
@@ -1427,7 +1427,7 @@
         },
         "hexdata": {
           "name": "Data",
-          "description": "RR records, the record data as hexadecimal digits."
+          "description": "RR records, the record data as hexadecimal digits. It can be empty."
         }
       }
     },
@@ -1520,6 +1520,12 @@
     },
     "record_too_long": {
       "message": "This record is too long: dnsmasq reads at most about {max} characters of a record's line in its config. Use fewer values or shorter data."
+    },
+    "alias_needs_target": {
+      "message": "An HTTPS record with priority 0 is an alias and needs a target name other than a dot. Use priority 1 or more for a service."
+    },
+    "alias_has_parameters": {
+      "message": "An HTTPS record with priority 0 is an alias, and clients ignore its ALPN, port and hints. Remove them, or use priority 1 or more for a service."
     },
     "rr_is_https": {
       "message": "These data are an HTTPS record. Use the HTTPS type, so that it can be edited as fields."

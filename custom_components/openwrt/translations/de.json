@@ -1399,11 +1399,11 @@
         },
         "target": {
           "name": "Ziel",
-          "description": "CNAME-Einträge: der Name, auf den verwiesen wird. HTTPS-Einträge: der Name, der den Dienst bereitstellt (ein Punkt, der Standard, steht für den Namen selbst)."
+          "description": "CNAME-Einträge: der Name, auf den verwiesen wird. HTTPS-Einträge: der Name, der den Dienst bereitstellt. Ein Punkt (der Standard) steht für den Namen selbst und ist nur mit einer Priorität ab 1 erlaubt."
         },
         "priority": {
           "name": "Priorität",
-          "description": "HTTPS-Einträge: die Dienstpriorität (0 ist ein Alias auf das Ziel, sonst wird die niedrigste Zahl zuerst versucht)."
+          "description": "HTTPS-Einträge. Ab 1 ist es ein Dienst, und die niedrigste Zahl wird zuerst versucht. 0 ist ein Alias auf einen Zielnamen, der dann ein Ziel und keine anderen HTTPS-Felder braucht."
         },
         "alpn": {
           "name": "ALPN",
@@ -1427,7 +1427,7 @@
         },
         "hexdata": {
           "name": "Daten",
-          "description": "RR-Einträge: die Daten des Eintrags als Hexadezimalziffern."
+          "description": "RR-Einträge: die Daten des Eintrags als Hexadezimalziffern. Sie können leer sein."
         }
       }
     },
@@ -1520,6 +1520,12 @@
     },
     "record_too_long": {
       "message": "Dieser Eintrag ist zu lang: dnsmasq liest von der Zeile eines Eintrags in seiner Konfiguration höchstens etwa {max} Zeichen. Nimm weniger Werte oder kürzere Daten."
+    },
+    "alias_needs_target": {
+      "message": "Ein HTTPS-Eintrag mit Priorität 0 ist ein Alias und braucht einen Zielnamen, der kein Punkt ist. Verwende für einen Dienst Priorität 1 oder höher."
+    },
+    "alias_has_parameters": {
+      "message": "Ein HTTPS-Eintrag mit Priorität 0 ist ein Alias, und Clients ignorieren seine ALPN-, Port- und Hinweis-Angaben. Entferne sie, oder verwende für einen Dienst Priorität 1 oder höher."
     },
     "rr_is_https": {
       "message": "Diese Daten sind ein HTTPS-Eintrag. Verwende den Typ HTTPS, damit er in Feldern bearbeitet werden kann."

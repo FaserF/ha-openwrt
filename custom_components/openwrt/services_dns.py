@@ -1,8 +1,8 @@
 """Local DNS record actions: the name overrides of the dnsmasq config in /etc/config/dhcp.
 
 Editable are the `domain` (A, AAAA), `cname` and `dnsrr` (HTTPS, raw RR) sections.
-The `hostrecord` sections and the `address` and `dns_rr` list options of the dnsmasq
-section are listed read-only, so that they count in the checks.
+The `hostrecord` sections and the `address` list option of the dnsmasq section are
+listed read-only, so that they count in the checks.
 
 A record is identified by its type and name (and its number, for a raw RR), never by
 its UCI section id: the id of an anonymous section is rebuilt from its position
@@ -13,9 +13,8 @@ removed.
 from __future__ import annotations
 
 import ipaddress
-import logging
 import re
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import asdict
 from typing import Any
 
@@ -30,6 +29,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service import async_register_admin_service
 
+from .api.base import OpenWrtClient
 from .const import (
     DOMAIN,
     SERVICE_DELETE_DNS_RECORD,
@@ -51,17 +51,14 @@ from .services_dhcp import (
     _invalid,
     _read,
     _retry_reload,
-    _server,
     entry_lock,
 )
-
-_LOGGER = logging.getLogger(__name__)
 
 # An underscore is allowed: HTTPS records for a port are named like _8443._https.example.com
 _LABEL = re.compile(r"(?!-)[A-Za-z0-9_-]{1,63}(?<!-)")
 # Printable characters but the comma: protocols are separate list items, not "h2,h3"
 _ALPN_ID = re.compile(r"[\x21-\x2b\x2d-\x7e]{1,255}")
-_HEX = re.compile(r"(?:[0-9a-f]{2})+")
+_HEX = re.compile(r"(?:[0-9a-f]{2})*")
 _TYPES = ("A", "AAAA", "CNAME", "HTTPS", "RR")
 # UCI section type, and the option that holds the name
 _SECTION = {
@@ -79,28 +76,7 @@ _DNSMASQ_RRTYPES = frozenset({1, 2, 5, 6, 12, 15, 16, 28, 33})
 # cut into a bogus option, and dnsmasq then refuses to start.
 _MAX_LINE = 1000
 
-_LIST = vol.All(cv.ensure_list, [cv.string])
 _INT = vol.Coerce(int)
-_RECORD_KEY = {
-    vol.Required("config_entry_id"): cv.string,
-    vol.Required("type"): vol.All(vol.Upper, vol.In(_TYPES)),
-    vol.Required("name"): cv.string,
-    vol.Optional("rrnumber"): _INT,
-}
-_SET_FIELDS = {
-    **_RECORD_KEY,
-    vol.Optional("address"): cv.string,
-    vol.Optional("target"): cv.string,
-    vol.Optional("priority"): _INT,
-    vol.Optional("alpn"): _LIST,
-    vol.Optional("port"): vol.Maybe(_INT),
-    vol.Optional("ipv4hint"): _LIST,
-    vol.Optional("ipv6hint"): _LIST,
-    vol.Optional("hexdata"): cv.string,
-    # a record as list_dns_records returns it can be fed back: these two are ignored
-    vol.Optional("source"): cv.string,
-    vol.Optional("editable"): cv.boolean,
-}
 
 
 def _bare(name: str) -> str:
@@ -162,8 +138,12 @@ def _require(data: Mapping[str, Any], field: str) -> Any:
 
 
 def _check_https(record: HttpsRecord) -> HttpsRecord:
-    """Validate the fields of an HTTPS record and return them stripped."""
-    return HttpsRecord(
+    """Validate the fields of an HTTPS record and return them stripped.
+
+    Priority 0 is alias mode (RFC 9460 section 2.4.2): it needs a real target, and
+    clients ignore any parameter. A dot as the target only makes sense above 0.
+    """
+    checked = HttpsRecord(
         priority=_range("priority", record.priority, 0, 65535),
         target=_dns_name(record.target, root=True),
         alpn=[_alpn(token) for token in record.alpn],
@@ -171,6 +151,17 @@ def _check_https(record: HttpsRecord) -> HttpsRecord:
         ipv4hint=[_ip(address, 4) for address in record.ipv4hint],
         ipv6hint=[_ip(address, 6) for address in record.ipv6hint],
     )
+    if checked.priority == 0:
+        if checked.target == ".":
+            raise _invalid("alias_needs_target")
+        if (
+            checked.alpn
+            or checked.port is not None
+            or checked.ipv4hint
+            or checked.ipv6hint
+        ):
+            raise _invalid("alias_has_parameters")
+    return checked
 
 
 def _https_data(hexdata: str) -> HttpsRecord | None:
@@ -209,12 +200,15 @@ def _options(data: Mapping[str, Any], name: str) -> dict[str, str]:
         number = _range("rrnumber", _require(data, "rrnumber"), 1, 65535)
         if number in _DNSMASQ_RRTYPES:
             raise _invalid("reserved_rrnumber", rrnumber=str(number))
-        hexdata = normalize_hex(_require(data, "hexdata"))
+        hexdata = normalize_hex(data.get("hexdata") or "")  # dnsmasq takes none too
         if not _HEX.fullmatch(hexdata):
             raise _invalid("invalid_hexdata")
         if number == HTTPS_RRNUMBER and _https_data(hexdata):
             raise _invalid("rr_is_https")  # it would be listed, and matched, as HTTPS
-    if len(f"--dns-rr={name},{number},{hexdata}") > _MAX_LINE:
+    if (
+        len(f"--dns-rr={name},{number}" + (f",{hexdata}" if hexdata else ""))
+        > _MAX_LINE
+    ):
         raise _invalid("record_too_long", max=str(_MAX_LINE))
     return {"rrnumber": str(number), "hexdata": hexdata}
 
@@ -341,15 +335,8 @@ def _describe(rtype: str, name: str, options: dict[str, str]) -> dict[str, Any]:
 
 
 def _list_options(values: dict[str, Any]) -> list[dict[str, Any]]:
-    """The read-only records of the `dns_rr` and `address` lists of the dnsmasq section."""
-    records = []
-    dns_rr = values.get("dns_rr") or []
-    for entry in [dns_rr] if isinstance(dns_rr, str) else dns_rr:
-        name, _, rest = entry.partition(",")
-        number, _, hexdata = rest.partition(",")
-        records.append(
-            _rr_record("list_option", name.strip(), number.strip(), hexdata.strip())
-        )
+    """The read-only records of the `address` list of the dnsmasq section."""
+    records: list[dict[str, Any]] = []
     address = values.get("address") or []
     for entry in [address] if isinstance(address, str) else address:
         # --address=/name/name/address, which also answers for the subdomains
@@ -405,6 +392,11 @@ def _records(sections: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
 # ---- actions -------------------------------------------------------------------
 
 
+async def _save(client: OpenWrtClient, change: Callable[[], Awaitable[None]]) -> None:
+    """Commit a change, then reload dnsmasq: it serves DNS even when odhcpd serves DHCP."""
+    await _apply(client, change, "dnsmasq")
+
+
 async def _handle_list(call: ServiceCall) -> ServiceResponse:
     """Return the local DNS records of the router."""
     records: list[Any] = [r for _, r in _records(await _read(_client(call)))]
@@ -437,24 +429,18 @@ async def _handle_set(call: ServiceCall) -> ServiceResponse:
         async def change() -> None:
             if sid:
                 await client.uci_set(DHCP_CONFIG, sid, values)
-            else:
-                await client.uci_add(DHCP_CONFIG, section, values)
+            else:  # an empty value is no option at all
+                await client.uci_add(
+                    DHCP_CONFIG, section, {k: v for k, v in values.items() if v}
+                )
 
         # Without a difference there is nothing to commit; only a reload may be due
         if record == existing:
             await _retry_reload(client)
         else:
-            await _apply(client, change, _server(sections))
+            await _save(client, change)
 
-    if not call.return_response:
-        return None
-    # The read-back is a courtesy: the change is saved, so it never raises.
-    try:
-        records = _records(await _read(client))
-        record = next((r for _, r in records if _key_of(r) == key), record)
-    except Exception as err:
-        _LOGGER.debug("Could not read back the saved DNS record: %s", err)
-    return {"record": record}
+    return {"record": record} if call.return_response else None
 
 
 async def _handle_delete(call: ServiceCall) -> None:
@@ -478,12 +464,33 @@ async def _handle_delete(call: ServiceCall) -> None:
             for sid, _ in matches:
                 await client.uci_delete(DHCP_CONFIG, sid)
 
-        await _apply(client, change, _server(sections))
+        await _save(client, change)
 
 
 def register_dns_services(hass: HomeAssistant) -> None:
     """Register the DNS record actions, which only administrators may call."""
     entry = {vol.Required("config_entry_id"): cv.string}
+    list_of = vol.All(cv.ensure_list, [cv.string])
+    record_key = {
+        **entry,
+        vol.Required("type"): vol.All(vol.Upper, vol.In(_TYPES)),
+        vol.Required("name"): cv.string,
+        vol.Optional("rrnumber"): _INT,
+    }
+    record = {
+        **record_key,
+        vol.Optional("address"): cv.string,
+        vol.Optional("target"): cv.string,
+        vol.Optional("priority"): _INT,
+        vol.Optional("alpn"): list_of,
+        vol.Optional("port"): vol.Maybe(_INT),
+        vol.Optional("ipv4hint"): list_of,
+        vol.Optional("ipv6hint"): list_of,
+        vol.Optional("hexdata"): cv.string,
+        # a record as list_dns_records returns it can be fed back: these two are ignored
+        vol.Optional("source"): cv.string,
+        vol.Optional("editable"): cv.boolean,
+    }
     actions: tuple[tuple[str, Any, Any, SupportsResponse], ...] = (
         (
             SERVICE_LIST_DNS_RECORDS,
@@ -494,13 +501,13 @@ def register_dns_services(hass: HomeAssistant) -> None:
         (
             SERVICE_SET_DNS_RECORD,
             _handle_set,
-            vol.Schema(_SET_FIELDS),
+            vol.Schema(record),
             SupportsResponse.OPTIONAL,
         ),
         (
             SERVICE_DELETE_DNS_RECORD,
             _handle_delete,
-            vol.Schema(_RECORD_KEY),
+            vol.Schema(record_key),
             SupportsResponse.NONE,
         ),
     )
