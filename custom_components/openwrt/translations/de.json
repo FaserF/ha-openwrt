@@ -1374,6 +1374,92 @@
           "description": "Die ID des Leases, wie list_static_leases sie liefert. Entweder diese oder eine MAC-Adresse angeben."
         }
       }
+    },
+    "list_dns_records": {
+      "name": "DNS-Einträge auflisten",
+      "description": "Gibt die lokalen DNS-Einträge des Routers zurück (A, AAAA, CNAME, HTTPS und andere Resource Records), jeweils mit der Angabe, ob sie bearbeitet werden können.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Gerät",
+          "description": "Der OpenWrt-Router, der DNS bereitstellt."
+        }
+      }
+    },
+    "set_dns_record": {
+      "name": "DNS-Eintrag setzen",
+      "description": "Erstellt einen lokalen DNS-Eintrag oder aktualisiert den mit diesem Typ und Namen. Eine Aktualisierung ersetzt alle Felder dieses Eintrags.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Gerät",
+          "description": "Der OpenWrt-Router, der DNS bereitstellt."
+        },
+        "type": {
+          "name": "Typ",
+          "description": "Der Eintragstyp. Zusammen mit dem Namen bestimmt er, welcher Eintrag aktualisiert wird."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Der DNS-Name, für den der Eintrag gilt."
+        },
+        "address": {
+          "name": "Adresse",
+          "description": "A- und AAAA-Einträge: die IPv4- oder IPv6-Adresse des Namens."
+        },
+        "target": {
+          "name": "Ziel",
+          "description": "CNAME-Einträge: der Name, auf den verwiesen wird. HTTPS-Einträge: der Name, der den Dienst bereitstellt (ein Punkt, der Standard, steht für den Namen selbst)."
+        },
+        "priority": {
+          "name": "Priorität",
+          "description": "HTTPS-Einträge: die Dienstpriorität (0 ist ein Alias auf das Ziel, sonst wird die niedrigste Zahl zuerst versucht)."
+        },
+        "alpn": {
+          "name": "ALPN",
+          "description": "HTTPS-Einträge: die Protokolle, die der Dienst spricht."
+        },
+        "port": {
+          "name": "Port",
+          "description": "HTTPS-Einträge: der Port des Dienstes, wenn er nicht der Standardport ist."
+        },
+        "ipv4hint": {
+          "name": "IPv4-Hinweise",
+          "description": "HTTPS-Einträge: IPv4-Adressen, die ein Client probieren kann, bevor er das Ziel auflöst."
+        },
+        "ipv6hint": {
+          "name": "IPv6-Hinweise",
+          "description": "HTTPS-Einträge: IPv6-Adressen, die ein Client probieren kann, bevor er das Ziel auflöst."
+        },
+        "rrnumber": {
+          "name": "Nummer des Eintragstyps",
+          "description": "RR-Einträge: der numerische Eintragstyp. Zusammen mit dem Namen bestimmt er, welcher Eintrag aktualisiert wird."
+        },
+        "hexdata": {
+          "name": "Daten",
+          "description": "RR-Einträge: die Daten des Eintrags als Hexadezimalziffern."
+        }
+      }
+    },
+    "delete_dns_record": {
+      "name": "DNS-Eintrag löschen",
+      "description": "Löscht die lokalen DNS-Einträge mit diesem Typ und Namen.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Gerät",
+          "description": "Der OpenWrt-Router, der DNS bereitstellt."
+        },
+        "type": {
+          "name": "Typ",
+          "description": "Der Eintragstyp."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Der DNS-Name des Eintrags."
+        },
+        "rrnumber": {
+          "name": "Nummer des Eintragstyps",
+          "description": "RR-Einträge: der numerische Eintragstyp."
+        }
+      }
     }
   },
   "exceptions": {
@@ -1406,6 +1492,39 @@
     },
     "reload_failed": {
       "message": "Die Änderung wurde gespeichert, aber dnsmasq wurde nicht neu geladen: {error}"
+    },
+    "invalid_dns_name": {
+      "message": "{name} ist kein gültiger DNS-Name. Erlaubt sind durch Punkte getrennte Labels aus Buchstaben, Ziffern, Bindestrichen und Unterstrichen, je bis zu 63 Zeichen und insgesamt 253."
+    },
+    "invalid_dns_address": {
+      "message": "{address} ist keine gültige {family}-Adresse."
+    },
+    "missing_field": {
+      "message": "Ein {type}-Eintrag braucht {field}."
+    },
+    "out_of_range": {
+      "message": "{field} muss eine ganze Zahl von {min} bis {max} sein."
+    },
+    "invalid_alpn": {
+      "message": "{alpn} ist keine gültige ALPN-Protokoll-ID. Erlaubt sind druckbare Zeichen ohne Leerzeichen, z. B. h2 oder h3."
+    },
+    "reserved_rrnumber": {
+      "message": "dnsmasq beantwortet den Eintragstyp {rrnumber} selbst, und ein Roheintrag dieses Typs würde den Start von dnsmasq verhindern."
+    },
+    "invalid_hexdata": {
+      "message": "Die Daten müssen aus Hexadezimalziffern in Paaren bestehen, z. B. 0a1b2c."
+    },
+    "cname_conflict": {
+      "message": "{name} kann nicht zugleich ein CNAME und ein Adresseintrag sein: dnsmasq würde nicht starten."
+    },
+    "cname_loop": {
+      "message": "{name} mit dem Ziel {target} würde eine CNAME-Schleife bilden: dnsmasq würde nicht starten."
+    },
+    "dns_record_not_found": {
+      "message": "Es gibt keinen {type}-Eintrag für {name}."
+    },
+    "dns_record_not_editable": {
+      "message": "Der Eintrag {name} kann hier nicht geändert werden: Er hat mehrere Namen oder ist in den dnsmasq-Optionen gesetzt. Bearbeite ihn in LuCI."
     }
   }
 }

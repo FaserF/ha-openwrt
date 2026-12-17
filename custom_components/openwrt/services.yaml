@@ -322,3 +322,153 @@ delete_static_lease:
       required: false
       selector:
         text: {}
+
+list_dns_records:
+  description: Returns the local DNS records of the OpenWrt router (A, AAAA, CNAME, HTTPS and other resource records), each with whether it can be edited.
+  fields:
+    config_entry_id:
+      description: The OpenWrt router that serves DNS.
+      example: 1234567890abcdef1234567890abcdef
+      required: true
+      selector:
+        config_entry:
+          integration: openwrt
+
+set_dns_record:
+  description: Creates a local DNS record on the OpenWrt router, or updates the one with this type and name. An update replaces all the fields of that record.
+  fields:
+    config_entry_id:
+      description: The OpenWrt router that serves DNS.
+      example: 1234567890abcdef1234567890abcdef
+      required: true
+      selector:
+        config_entry:
+          integration: openwrt
+    type:
+      description: The record type. Together with the name, it tells which record to update.
+      example: "HTTPS"
+      required: true
+      selector:
+        select:
+          options:
+            - "A"
+            - "AAAA"
+            - "CNAME"
+            - "HTTPS"
+            - "RR"
+    name:
+      description: The DNS name the record is for.
+      example: "www.example.com"
+      required: true
+      selector:
+        text: {}
+    address:
+      description: A and AAAA records, the IPv4 or IPv6 address of the name.
+      example: "192.0.2.10"
+      required: false
+      selector:
+        text: {}
+    target:
+      description: CNAME records, the name it points to. HTTPS records, the name that serves the service (a dot, the default, means the name itself).
+      example: "nas.example.com"
+      required: false
+      selector:
+        text: {}
+    priority:
+      description: HTTPS records, the service priority (0 is an alias to the target, otherwise the lowest number is tried first).
+      example: 1
+      default: 1
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 65535
+          mode: box
+    alpn:
+      description: HTTPS records, the protocols the service speaks.
+      example: ["h2", "h3"]
+      required: false
+      selector:
+        select:
+          multiple: true
+          custom_value: true
+          options:
+            - "h3"
+            - "h2"
+            - "http/1.1"
+    port:
+      description: HTTPS records, the port of the service when it is not the default one.
+      example: 8443
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 65535
+          mode: box
+    ipv4hint:
+      description: HTTPS records, IPv4 addresses a client can try before it looks the target up.
+      example: ["192.0.2.10"]
+      required: false
+      selector:
+        text:
+          multiple: true
+    ipv6hint:
+      description: HTTPS records, IPv6 addresses a client can try before it looks the target up.
+      example: ["2001:db8::10"]
+      required: false
+      selector:
+        text:
+          multiple: true
+    rrnumber:
+      description: RR records, the numeric record type. Together with the name, it tells which record to update.
+      example: 99
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 65535
+          mode: box
+    hexdata:
+      description: RR records, the record data as hexadecimal digits.
+      example: "0a0b0c"
+      required: false
+      selector:
+        text: {}
+
+delete_dns_record:
+  description: Deletes the local DNS records with this type and name on the OpenWrt router.
+  fields:
+    config_entry_id:
+      description: The OpenWrt router that serves DNS.
+      example: 1234567890abcdef1234567890abcdef
+      required: true
+      selector:
+        config_entry:
+          integration: openwrt
+    type:
+      description: The record type.
+      example: "HTTPS"
+      required: true
+      selector:
+        select:
+          options:
+            - "A"
+            - "AAAA"
+            - "CNAME"
+            - "HTTPS"
+            - "RR"
+    name:
+      description: The DNS name of the record.
+      example: "www.example.com"
+      required: true
+      selector:
+        text: {}
+    rrnumber:
+      description: RR records, the numeric record type.
+      example: 99
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 65535
+          mode: box

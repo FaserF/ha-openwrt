@@ -1374,6 +1374,92 @@
           "description": "The ID of the lease, as list_static_leases returns it. Give this or a MAC address."
         }
       }
+    },
+    "list_dns_records": {
+      "name": "List DNS Records",
+      "description": "Returns the local DNS records of the router (A, AAAA, CNAME, HTTPS and other resource records), each with whether it can be edited.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Device",
+          "description": "The OpenWrt router that serves DNS."
+        }
+      }
+    },
+    "set_dns_record": {
+      "name": "Set DNS Record",
+      "description": "Creates a local DNS record, or updates the one with this type and name. An update replaces all the fields of that record.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Device",
+          "description": "The OpenWrt router that serves DNS."
+        },
+        "type": {
+          "name": "Type",
+          "description": "The record type. Together with the name, it tells which record to update."
+        },
+        "name": {
+          "name": "Name",
+          "description": "The DNS name the record is for."
+        },
+        "address": {
+          "name": "Address",
+          "description": "A and AAAA records, the IPv4 or IPv6 address of the name."
+        },
+        "target": {
+          "name": "Target",
+          "description": "CNAME records, the name it points to. HTTPS records, the name that serves the service (a dot, the default, means the name itself)."
+        },
+        "priority": {
+          "name": "Priority",
+          "description": "HTTPS records, the service priority (0 is an alias to the target, otherwise the lowest number is tried first)."
+        },
+        "alpn": {
+          "name": "ALPN",
+          "description": "HTTPS records, the protocols the service speaks."
+        },
+        "port": {
+          "name": "Port",
+          "description": "HTTPS records, the port of the service when it is not the default one."
+        },
+        "ipv4hint": {
+          "name": "IPv4 Hints",
+          "description": "HTTPS records, IPv4 addresses a client can try before it looks the target up."
+        },
+        "ipv6hint": {
+          "name": "IPv6 Hints",
+          "description": "HTTPS records, IPv6 addresses a client can try before it looks the target up."
+        },
+        "rrnumber": {
+          "name": "Record Type Number",
+          "description": "RR records, the numeric record type. Together with the name, it tells which record to update."
+        },
+        "hexdata": {
+          "name": "Data",
+          "description": "RR records, the record data as hexadecimal digits."
+        }
+      }
+    },
+    "delete_dns_record": {
+      "name": "Delete DNS Record",
+      "description": "Deletes the local DNS records with this type and name.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Device",
+          "description": "The OpenWrt router that serves DNS."
+        },
+        "type": {
+          "name": "Type",
+          "description": "The record type."
+        },
+        "name": {
+          "name": "Name",
+          "description": "The DNS name of the record."
+        },
+        "rrnumber": {
+          "name": "Record Type Number",
+          "description": "RR records, the numeric record type."
+        }
+      }
     }
   },
   "exceptions": {
@@ -1406,6 +1492,39 @@
     },
     "reload_failed": {
       "message": "The change was saved, but dnsmasq did not reload: {error}"
+    },
+    "invalid_dns_name": {
+      "message": "{name} is not a valid DNS name. Use dot-separated labels of letters, digits, hyphens and underscores, up to 63 characters each and 253 in all."
+    },
+    "invalid_dns_address": {
+      "message": "{address} is not a valid {family} address."
+    },
+    "missing_field": {
+      "message": "A {type} record needs {field}."
+    },
+    "out_of_range": {
+      "message": "{field} must be a whole number from {min} to {max}."
+    },
+    "invalid_alpn": {
+      "message": "{alpn} is not a valid ALPN protocol ID. Use printable characters without spaces, such as h2 or h3."
+    },
+    "reserved_rrnumber": {
+      "message": "dnsmasq answers record type {rrnumber} itself, and a raw record of that type would stop it from starting."
+    },
+    "invalid_hexdata": {
+      "message": "The data must be hexadecimal digits in pairs, for example 0a1b2c."
+    },
+    "cname_conflict": {
+      "message": "{name} cannot be both a CNAME and an address record: dnsmasq would not start."
+    },
+    "cname_loop": {
+      "message": "{name} pointing to {target} would make a CNAME loop: dnsmasq would not start."
+    },
+    "dns_record_not_found": {
+      "message": "There is no {type} record for {name}."
+    },
+    "dns_record_not_editable": {
+      "message": "The record {name} cannot be changed here: it has several names or is set in the dnsmasq options. Edit it in LuCI."
     }
   }
 }
