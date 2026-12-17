@@ -20,7 +20,7 @@ The integration provides a powerful firmware update entity that supports officia
 
 Attended Sysupgrade allows you to generate and install custom firmware images tailored to your specific router and installed packages directly from the UI.
 
-- **Requirements**: The `luci-app-attendedsysupgrade` package must be installed on your router for LuCI/Ubus connections to enable the `Install` feature.
+- **Requirements**: nothing beyond a stock router. Home Assistant requests the build from the ASU server and the router downloads the image and runs `sysupgrade`, so the router needs internet access and one downloader that verifies HTTPS (`curl`, `uclient-fetch` with an SSL library, or `wget`). The `luci-app-attendedsysupgrade` package is not used and does not need to be installed, on any connection type.
 - **Custom Repositories**: If you use a custom OpenWrt fork (e.g. GL-iNet, FriendlyWrt), you can configure a custom ASU URL and repository pattern in the integration options.
 - **Detection**: The integration reads the ASU server's `json/v1/overview.json` (branches, versions and the targets indexed so far) and the board's `json/v1/{path}/targets/{target}/{profile}.json`, the same data `owut` uses. The result is exposed as the `asu_status` attribute: `available`, `temporarily_unavailable`, `unsupported` or `error`, with the reason in `asu_status_reason`.
 - **Temporarily unavailable**: Right after a release the ASU server can list the new branch before it has indexed any targets. Installation is then disabled until ASU catches up; the integration does not fall back to the plain image.

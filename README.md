@@ -233,7 +233,6 @@ Some features require additional OpenWrt packages to be installed on your router
 | **openvpn** | OpenVPN Sensors |
 | **tailscale** | Tailscale VPN Sensors and Control Buttons |
 | **luci-mod-rpc** | LuCI RPC Web API (Required for LuCI RPC connection mode) |
-| **luci-app-attendedsysupgrade** | Attended Sysupgrade (ASU) firmware updates |
 | **adblock** / **simple-adblock** | AdBlock domain filtering sensors and toggles |
 | **banip** | banIP service control and banned IP sensors |
 | **snort** | Snort IDS alerts and security monitoring |
@@ -881,7 +880,7 @@ The integration provides a powerful firmware update entity that supports officia
 
 Attended Sysupgrade allows you to generate and install custom firmware images tailored to your specific router and installed packages directly from the UI.
 
-- **Requirements**: The `luci-app-attendedsysupgrade` package must be installed on your router for LuCI/Ubus connections to enable the `Install` feature.
+- **Requirements**: nothing beyond a stock router. Home Assistant requests the build from the ASU server and the router downloads the image and runs `sysupgrade`, so the router needs internet access and one downloader that verifies HTTPS (`curl`, `uclient-fetch` with an SSL library, or `wget`). The `luci-app-attendedsysupgrade` package is not used and does not need to be installed, on any connection type.
 - **Custom Repositories**: If you use a custom OpenWrt fork (e.g. GL-iNet, FriendlyWrt), you can configure a custom ASU URL and repository pattern in the integration options.
 
 ### Automated Backups

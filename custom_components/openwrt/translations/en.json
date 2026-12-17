@@ -878,7 +878,6 @@
           "wireguard": "WireGuard Support",
           "openvpn": "OpenVPN Sensors",
           "luci_mod_rpc": "LuCI RPC Support",
-          "asu": "Firmware Upgrade (ASU)",
           "adblock": "AdBlock",
           "simple_adblock": "Simple AdBlock",
           "ban_ip": "Ban-IP",

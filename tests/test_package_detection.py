@@ -252,3 +252,14 @@ def test_package_table_includes_openssl_and_base64() -> None:
     table = _generate_package_table(packages)
     assert "| **openssl-util** | ❌ | Backup Generation (OpenSSL) |" in table
     assert "| **coreutils-base64** | ✅ | - |" in table
+
+
+def test_package_table_has_no_asu_row() -> None:
+    """The router's ASU package is optional, so the table must not flag it missing."""
+    from custom_components.openwrt.api.base import OpenWrtPackages
+    from custom_components.openwrt.config_flow import _generate_package_table
+
+    packages = OpenWrtPackages()
+    packages.asu = False
+
+    assert "attendedsysupgrade" not in _generate_package_table(packages)

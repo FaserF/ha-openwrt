@@ -1509,6 +1509,42 @@ async def test_asu_install_builds_with_router_packages(hass: HomeAssistant) -> N
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("conn", ["ssh", "ubus", "luci_rpc"])
+async def test_asu_install_needs_no_asu_package_on_the_router(
+    hass: HomeAssistant, conn: str
+) -> None:
+    """The build runs from Home Assistant, so luci-app-attendedsysupgrade is optional."""
+    from custom_components.openwrt.helpers.asu import AsuImage
+
+    data = _release_router_data()
+    data.asu_status = "available"
+    data.asu_supported = True
+    data.asu_update_available = True
+    data.asu_target_version = "24.10.8"
+    data.asu_profile = "tplink_archer-c7-v2"
+    data.packages.asu = False
+    entity, coordinator = _entity(hass, data, conn)
+    coordinator._get_target = MagicMock(side_effect=lambda t: t)
+    coordinator.client.get_user_installed_packages = AsyncMock(
+        return_value=["base-files"]
+    )
+
+    assert entity._check_installability(data) == (True, "")
+
+    asu_instance = MagicMock()
+    asu_instance.request_build = AsyncMock(return_value="hash")
+    asu_instance.poll_build_status = AsyncMock(
+        return_value=AsuImage(url=f"{ASU}/store/x/img.bin", sha256=SHA)
+    )
+    with patch("custom_components.openwrt.update.AsuClient", return_value=asu_instance):
+        await entity.async_install(version=None, backup=False)
+
+    coordinator.client.install_firmware.assert_awaited_once_with(
+        f"{ASU}/store/x/img.bin", keep_settings=True, force=False, sha256=SHA
+    )
+
+
+@pytest.mark.asyncio
 async def test_non_default_packages_against_stock_profile(hass: HomeAssistant) -> None:
     """Extra packages are the explicitly installed ones the stock image lacks."""
     coordinator = _asu_coordinator(hass)
