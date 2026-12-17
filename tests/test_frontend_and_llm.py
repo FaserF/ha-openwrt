@@ -49,6 +49,7 @@ async def test_panel_and_bundle_lifecycle(hass, tmp_path: Path) -> None:
         ub = await dashboard_bundle.async_setup_dashboard_bundle(hass)
         assert rp.await_count == 1
         assert rp.await_args.kwargs["config_panel_domain"] == "openwrt"
+        assert rp.await_args.kwargs["sidebar_title"] == "OpenWrt"
         assert ajs.call_count == 1
         up()
         ub()

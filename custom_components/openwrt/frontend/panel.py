@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 
 PANEL_URL_PATH: Final = "openwrt-xray"
-PANEL_TITLE: Final = "OpenWrt X-Ray"
+PANEL_TITLE: Final = "OpenWrt"
 PANEL_ICON: Final = "mdi:router-network"
 PANEL_ELEMENT: Final = "openwrt-xray-panel"
 PANEL_ENTRY: Final = "openwrt-panel.js"
