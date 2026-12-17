@@ -1391,7 +1391,7 @@
       "message": "The change was saved, but the DHCP server did not reload: {error}"
     },
     "staged_changes": {
-      "message": "The router has unsaved DHCP changes, from an open LuCI session or an interrupted write. Revert them in LuCI or with `uci revert dhcp` on the router, then try again."
+      "message": "The router has uncommitted changes in its dhcp config, from an interrupted write or staged from a shell. Revert them with `uci revert dhcp` or commit them, then try again."
     },
     "no_mac": {
       "message": "Give at least one MAC address."

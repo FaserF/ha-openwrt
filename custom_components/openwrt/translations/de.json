@@ -1391,7 +1391,7 @@
       "message": "Die Änderung wurde gespeichert, aber der DHCP-Server wurde nicht neu geladen: {error}"
     },
     "staged_changes": {
-      "message": "Der Router hat ungespeicherte DHCP-Änderungen, aus einer offenen LuCI-Sitzung oder einem unterbrochenen Schreibvorgang. Verwirf sie in LuCI oder mit `uci revert dhcp` auf dem Router und versuche es dann erneut."
+      "message": "Der Router hat nicht übernommene Änderungen in seiner dhcp-Konfiguration, von einem unterbrochenen Schreibvorgang oder aus einer Shell. Verwirf sie mit `uci revert dhcp` oder übernimm sie, und versuche es dann erneut."
     },
     "no_mac": {
       "message": "Gib mindestens eine MAC-Adresse an."
