@@ -4,7 +4,8 @@ import "./index";
 import type { OpenWrtDhcpTab } from "./dhcp-tab";
 import { $, $$, calls, click, mockHass, mount, settle, submit, type } from "./test-helpers";
 
-const lease = (o = {}) => ({ id: "cfg1", macs: ["aa:bb:cc:dd:ee:ff"], ip: "192.0.2.50", hostname: "nas", dns: false, leasetime: null, active: null, ...o });
+const lease = (o = {}) => ({ macs: ["aa:bb:cc:dd:ee:ff"], ip: "192.0.2.50", name: "nas", dns: false, leasetime: null, active: null, ...o });
+const TV = lease({ name: "tv", ip: "192.0.2.60", macs: ["11:22:33:44:55:66", "00:11:22:33:44:67"] });
 const data = (leases: unknown[], enabled = true): StaticLeases => ({
   dhcp: { enabled, subnet: "192.0.2.0/24", pool_start: "192.0.2.100", pool_end: "192.0.2.250" },
   leases: leases as StaticLeases["leases"]
@@ -26,8 +27,8 @@ describe("DHCP reservations tab", () => {
   it("lists reservations and the live IP when it differs", async () => {
     const { el, callWS } = await open(() => data([
       lease(),
-      lease({ id: "cfg2", hostname: "tv", ip: "192.0.2.60", macs: ["11:22:33:44:55:66", "00:11:22:33:44:67"], active: { ip: "192.0.2.200", hostname: "tv", expires: null } }),
-      lease({ id: "cfg3", hostname: "pc", ip: "192.0.2.70", active: { ip: "192.0.2.70", hostname: "pc", expires: 1 } })
+      lease({ name: "tv", ip: "192.0.2.60", macs: ["11:22:33:44:55:66", "00:11:22:33:44:67"], active: { ip: "192.0.2.200", expires: null } }),
+      lease({ name: "pc", ip: "192.0.2.70", macs: ["02:00:00:00:00:09"], active: { ip: "192.0.2.70", expires: 1 } })
     ]));
     expect(calls(callWS, "list_static_leases")[0].service_data).toEqual({ config_entry_id: "e1" });
     const rows = cells(el);
@@ -36,8 +37,8 @@ describe("DHCP reservations tab", () => {
     expect(rows[2][3]).toBe("Yes");
   });
 
-  it("filters by hostname, IP or MAC", async () => {
-    const { el } = await open(() => data([lease(), lease({ id: "cfg2", hostname: "tv", ip: "192.0.2.60", macs: ["11:22:33:44:55:66"] })]));
+  it("filters by name, IP or MAC", async () => {
+    const { el } = await open(() => data([lease(), lease({ name: "tv", ip: "192.0.2.60", macs: ["11:22:33:44:55:66"] })]));
     type($<HTMLInputElement>(el, "input[type=search]")!, "55:66");
     await settle(el);
     expect(cells(el).map((r) => r[0])).toEqual(["tv"]);
@@ -55,7 +56,7 @@ describe("DHCP reservations tab", () => {
     click(button(el, "Add reservation"));
     await settle(el);
     expect(dialogOpen(el)).toBe(true);
-    type(field(el, "hostname"), "printer");
+    type(field(el, "name"), "printer");
     type(field(el, "macs"), "02:00:00:00:00:01, 02:00:00:00:00:02");
     type(field(el, "ip"), " 192.0.2.20 ");
     submit($<HTMLFormElement>(el, "form")!);
@@ -68,29 +69,37 @@ describe("DHCP reservations tab", () => {
     expect(dialogOpen(el)).toBe(false);
   });
 
-  it("edits a reservation by id, prefilled with its values", async () => {
-    const { el, callWS } = await open(() => data([lease()]));
-    click($<HTMLButtonElement>(el, 'button[aria-label="Edit nas"]'));
+  it("edits a reservation with its full MAC set and the MAC read-only", async () => {
+    const { el, callWS } = await open(() => data([TV]));
+    click($<HTMLButtonElement>(el, 'button[aria-label="Edit tv"]'));
     await settle(el);
-    expect(field(el, "ip").value).toBe("192.0.2.50");
-    type(field(el, "ip"), "192.0.2.51");
+    expect(field(el, "ip").value).toBe("192.0.2.60");
+    expect(field(el, "macs").readOnly).toBe(true);
+    type(field(el, "ip"), "192.0.2.61");
     submit($<HTMLFormElement>(el, "form")!);
     await settle(el);
     expect(calls(callWS, "set_static_lease")[0].service_data).toEqual({
-      config_entry_id: "e1", id: "cfg1", mac: ["aa:bb:cc:dd:ee:ff"], ip: "192.0.2.51", name: "nas"
+      config_entry_id: "e1", mac: ["11:22:33:44:55:66", "00:11:22:33:44:67"], ip: "192.0.2.61", name: "tv"
     });
   });
 
-  it("deletes only after confirmation, without asking for a response", async () => {
-    const { el, callWS } = await open(() => data([lease()]));
-    click($<HTMLButtonElement>(el, 'button[aria-label="Delete nas"]'));
+  it("lets the MAC be typed when adding", async () => {
+    const { el } = await open(() => data([]));
+    click(button(el, "Add reservation"));
+    await settle(el);
+    expect(field(el, "macs").readOnly).toBe(false);
+  });
+
+  it("deletes by the first MAC, only after confirmation and without asking for a response", async () => {
+    const { el, callWS } = await open(() => data([TV]));
+    click($<HTMLButtonElement>(el, 'button[aria-label="Delete tv"]'));
     await settle(el);
     expect(calls(callWS, "delete_static_lease")).toHaveLength(0);
     expect(dialogOpen(el, 1)).toBe(true);
     click($(el, "button.danger"));
     await settle(el);
     const [call] = calls(callWS, "delete_static_lease");
-    expect(call.service_data).toEqual({ config_entry_id: "e1", id: "cfg1" });
+    expect(call.service_data).toEqual({ config_entry_id: "e1", mac: "11:22:33:44:55:66" });
     expect(call).not.toHaveProperty("return_response");
     expect(calls(callWS, "list_static_leases")).toHaveLength(2);
     expect(dialogOpen(el, 1)).toBe(false);

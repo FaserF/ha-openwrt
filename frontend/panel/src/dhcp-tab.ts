@@ -5,9 +5,10 @@ import { callAction, errMsg } from "./actions";
 import { confirmDialog } from "./dialog";
 import { panelStyles } from "./styles";
 
-interface Draft { id?: string; hostname: string; macs: string; ip: string }
+/** `editing`: an existing reservation, whose MAC (its identity) cannot change. */
+interface Draft { editing: boolean; name: string; macs: string; ip: string }
 
-const label = (l: StaticLease) => l.hostname || l.macs.join(", ");
+const label = (l: StaticLease) => l.name || l.macs.join(", ");
 
 @customElement("openwrt-dhcp-tab")
 export class OpenWrtDhcpTab extends LitElement {
@@ -64,14 +65,13 @@ export class OpenWrtDhcpTab extends LitElement {
     void this._write("set_static_lease", {
       mac: f.macs.split(/[\s,]+/).filter(Boolean),
       ip: f.ip.trim(),
-      ...(f.hostname.trim() ? { name: f.hostname.trim() } : {}),
-      ...(f.id ? { id: f.id } : {})
+      ...(f.name.trim() ? { name: f.name.trim() } : {})
     }, true);
   };
 
   private _open(l?: StaticLease): void {
     this._dialogError = "";
-    this._form = { id: l?.id, hostname: l?.hostname ?? "", macs: l?.macs.join(", ") ?? "", ip: l?.ip ?? "" };
+    this._form = { editing: !!l, name: l?.name ?? "", macs: l?.macs.join(", ") ?? "", ip: l?.ip ?? "" };
   }
 
   private _field = (key: keyof Draft) => (e: Event) => {
@@ -91,7 +91,7 @@ export class OpenWrtDhcpTab extends LitElement {
     const d = this._data;
     const q = this._filter.trim().toLowerCase();
     const rows = (d?.leases ?? []).filter(
-      (l) => !q || l.hostname.toLowerCase().includes(q) || l.ip.includes(q) || l.macs.some((m) => m.toLowerCase().includes(q))
+      (l) => !q || l.name.toLowerCase().includes(q) || l.ip.includes(q) || l.macs.some((m) => m.toLowerCase().includes(q))
     );
     const f = this._form;
     return html`
@@ -112,7 +112,7 @@ export class OpenWrtDhcpTab extends LitElement {
             <thead><tr><th>Hostname</th><th>MAC</th><th>IP</th><th>Active now</th><th></th></tr></thead>
             <tbody>
               ${rows.map((l) => html`<tr>
-                <td>${l.hostname || "—"}</td><td>${l.macs.join(", ")}</td><td>${l.ip}</td><td>${this._active(l)}</td>
+                <td>${l.name || "—"}</td><td>${l.macs.join(", ")}</td><td>${l.ip}</td><td>${this._active(l)}</td>
                 <td class="actions">
                   <button type="button" class="secondary" aria-label="Edit ${label(l)}" @click=${() => this._open(l)}>Edit</button>
                   <button type="button" class="secondary" aria-label="Delete ${label(l)}" @click=${() => { this._dialogError = ""; this._confirm = l; }}>Delete</button>
@@ -123,14 +123,14 @@ export class OpenWrtDhcpTab extends LitElement {
           ${rows.length ? nothing : html`<p class="muted">No reservations.</p>`}
         </div>` : nothing}
 
-      <openwrt-dialog .open=${!!f} heading=${f?.id ? "Edit reservation" : "Add reservation"} @close=${this._closeDialogs}>
+      <openwrt-dialog .open=${!!f} heading=${f?.editing ? "Edit reservation" : "Add reservation"} @close=${this._closeDialogs}>
         ${f ? html`<form @submit=${this._save}>
           <label>Hostname (optional)
-            <input name="hostname" autocomplete="off" autofocus .value=${f.hostname} @input=${this._field("hostname")} />
+            <input name="name" autocomplete="off" autofocus .value=${f.name} @input=${this._field("name")} />
           </label>
           <label>MAC address
-            <input name="macs" required autocomplete="off" .value=${f.macs} @input=${this._field("macs")} />
-            <span class="muted">Separate several MAC addresses with commas.</span>
+            <input name="macs" required autocomplete="off" ?readonly=${f.editing} .value=${f.macs} @input=${this._field("macs")} />
+            <span class="muted">${f.editing ? "The MAC address identifies the reservation. To change it, delete the reservation and add it again." : "Separate several MAC addresses with commas."}</span>
           </label>
           <label>IP address
             <input name="ip" required autocomplete="off" inputmode="decimal" .value=${f.ip} @input=${this._field("ip")} />
@@ -146,7 +146,7 @@ export class OpenWrtDhcpTab extends LitElement {
       ${confirmDialog({
         open: !!this._confirm, heading: "Delete reservation?", busy: this._busy, error: this._dialogError,
         message: this._confirm ? `Delete the reservation of ${label(this._confirm)} (${this._confirm.ip})?` : "",
-        onConfirm: () => void this._write("delete_static_lease", { id: this._confirm!.id }, false),
+        onConfirm: () => void this._write("delete_static_lease", { mac: this._confirm!.macs[0] }, false),
         onClose: this._closeDialogs
       })}
     `;

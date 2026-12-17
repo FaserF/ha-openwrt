@@ -4,14 +4,14 @@ import "./index";
 import type { OpenWrtDnsTab } from "./dns-tab";
 import { $, $$, calls, click, mockHass, mount, settle, submit, type } from "./test-helpers";
 
-const rec = (o: Partial<DnsRecord>): DnsRecord => ({ id: "cfg1", source: "section", editable: true, type: "A", name: "nas.lan", address: "192.0.2.5", ...o });
+const rec = (o: Partial<DnsRecord>): DnsRecord => ({ source: "section", editable: true, type: "A", name: "nas.lan", address: "192.0.2.5", ...o });
 const RECORDS: DnsRecord[] = [
   rec({}),
-  rec({ id: "cfg2", type: "AAAA", name: "nas6.lan", address: "fd00::5" }),
-  rec({ id: "cfg3", type: "CNAME", name: "files.lan", address: undefined, target: "nas.lan" }),
-  rec({ id: "cfg4", type: "HTTPS", name: "www.example.com", address: undefined, priority: 1, target: ".", alpn: ["h2", "h3"], port: null, ipv4hint: ["192.0.2.9"], ipv6hint: [] }),
-  rec({ id: "cfg5", type: "RR", name: "odd.lan", address: undefined, rrnumber: 99, hexdata: "0a0b" }),
-  rec({ id: "list_option:0", source: "list_option", editable: false, type: "HTTPS", name: "ro.example.com", address: undefined, priority: 1, target: ".", alpn: [], port: 8443, ipv4hint: [], ipv6hint: [] })
+  rec({ type: "AAAA", name: "nas6.lan", address: "fd00::5" }),
+  rec({ type: "CNAME", name: "files.lan", address: undefined, target: "nas.lan" }),
+  rec({ type: "HTTPS", name: "www.example.com", address: undefined, priority: 1, target: ".", alpn: ["h2", "h3"], port: null, ipv4hint: ["192.0.2.9"], ipv6hint: [] }),
+  rec({ type: "RR", name: "odd.lan", address: undefined, rrnumber: 99, hexdata: "0a0b" }),
+  rec({ source: "list_option", editable: false, type: "HTTPS", name: "ro.example.com", address: undefined, priority: 1, target: ".", alpn: [], port: 8443, ipv4hint: [], ipv6hint: [] })
 ];
 
 const open = async (records = RECORDS, handler?: (m: Record<string, any>) => unknown) => {
@@ -99,31 +99,48 @@ describe("DNS records tab", () => {
     });
   });
 
-  it("edits a record by id with its type fixed", async () => {
+  it("edits a record in place, with its type and name read-only", async () => {
     const { el, callWS } = await open();
     click($<HTMLButtonElement>(el, 'button[aria-label="Edit HTTPS www.example.com"]'));
     await settle(el);
     expect(field(el, "type").hasAttribute("disabled")).toBe(true);
+    expect(field(el, "name").readOnly).toBe(true);
     expect(field(el, "ipv4hint").value).toBe("192.0.2.9");
     type(field(el, "port"), "8443");
     submit($<HTMLFormElement>(el, "form")!);
     await settle(el);
     expect(calls(callWS, "set_dns_record")[0].service_data).toEqual({
-      config_entry_id: "e1", id: "cfg4", type: "HTTPS", name: "www.example.com", priority: 1, target: ".",
+      config_entry_id: "e1", type: "HTTPS", name: "www.example.com", priority: 1, target: ".",
       alpn: ["h2", "h3"], port: 8443, ipv4hint: ["192.0.2.9"], ipv6hint: []
     });
   });
 
-  it("deletes only after confirmation, without asking for a response", async () => {
+  it("keeps the record type number of an RR read-only while editing", async () => {
     const { el, callWS } = await open();
-    click($<HTMLButtonElement>(el, 'button[aria-label="Delete CNAME files.lan"]'));
+    click($<HTMLButtonElement>(el, 'button[aria-label="Edit RR odd.lan"]'));
+    await settle(el);
+    expect(field(el, "rrnumber").readOnly).toBe(true);
+    type(field(el, "hexdata"), "0c0d");
+    submit($<HTMLFormElement>(el, "form")!);
+    await settle(el);
+    expect(calls(callWS, "set_dns_record")[0].service_data).toEqual({
+      config_entry_id: "e1", type: "RR", name: "odd.lan", rrnumber: 99, hexdata: "0c0d"
+    });
+  });
+
+  it.each([
+    ["CNAME files.lan", { type: "CNAME", name: "files.lan" }],
+    ["RR odd.lan", { type: "RR", name: "odd.lan", rrnumber: 99 }]
+  ])("deletes %s by its key, only after confirmation and without asking for a response", async (label, key) => {
+    const { el, callWS } = await open();
+    click($<HTMLButtonElement>(el, `button[aria-label="Delete ${label}"]`));
     await settle(el);
     expect(calls(callWS, "delete_dns_record")).toHaveLength(0);
     expect(dialogOpen(el, 1)).toBe(true);
     click($(el, "button.danger"));
     await settle(el);
     const [call] = calls(callWS, "delete_dns_record");
-    expect(call.service_data).toEqual({ config_entry_id: "e1", id: "cfg3" });
+    expect(call.service_data).toEqual({ config_entry_id: "e1", ...key });
     expect(call).not.toHaveProperty("return_response");
     expect(calls(callWS, "list_dns_records")).toHaveLength(2);
   });

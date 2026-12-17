@@ -10,26 +10,29 @@ const ALPN = ["h2", "h3"];
 
 /** Form state: every field is text (or a list) as typed; `payload` turns it into action data. */
 interface Draft {
-  id?: string; type: DnsType; name: string; address: string; target: string; priority: string;
+  editing: boolean; type: DnsType; name: string; address: string; target: string; priority: string;
   alpn: string[]; port: string; ipv4hint: string; ipv6hint: string; rrnumber: string; hexdata: string;
 }
 
 const blank = (type: DnsType = "A"): Draft => ({
-  type, name: "", address: "", target: "", priority: "1", alpn: [...ALPN], port: "", ipv4hint: "", ipv6hint: "", rrnumber: "", hexdata: ""
+  editing: false, type, name: "", address: "", target: "", priority: "1", alpn: [...ALPN], port: "", ipv4hint: "", ipv6hint: "", rrnumber: "", hexdata: ""
 });
 
 const toDraft = (r: DnsRecord): Draft => ({
-  ...blank(r.type), id: r.id, name: r.name, address: r.address ?? "", target: r.target ?? "",
+  ...blank(r.type), editing: true, name: r.name, address: r.address ?? "", target: r.target ?? "",
   priority: String(r.priority ?? 1), alpn: r.alpn ?? [], port: r.port == null ? "" : String(r.port),
   ipv4hint: (r.ipv4hint ?? []).join(", "), ipv6hint: (r.ipv6hint ?? []).join(", "),
   rrnumber: r.rrnumber == null ? "" : String(r.rrnumber), hexdata: r.hexdata ?? ""
 });
 
+/** What identifies a record on the router; the delete action takes exactly this. */
+const recordKey = (r: DnsRecord) => ({ type: r.type, name: r.name, ...(r.type === "RR" ? { rrnumber: r.rrnumber } : {}) });
+
 const list = (s: string) => s.split(/[\s,]+/).filter(Boolean);
 
 /** Optional values (port, hints) are omitted when empty, so an edit replaces the record as a whole. */
 export function payload(d: Draft): Record<string, unknown> {
-  const base = { type: d.type, name: d.name.trim(), ...(d.id ? { id: d.id } : {}) };
+  const base = { type: d.type, name: d.name.trim() };
   switch (d.type) {
     case "A":
     case "AAAA":
@@ -138,9 +141,9 @@ export class OpenWrtDnsTab extends LitElement {
     this._form = this._confirm = undefined;
   };
 
-  private _text(f: Draft, key: keyof Draft, text: string, extra: { required?: boolean; hint?: string; placeholder?: string; type?: string } = {}) {
+  private _text(f: Draft, key: keyof Draft, text: string, extra: { required?: boolean; readonly?: boolean; hint?: string; placeholder?: string; type?: string } = {}) {
     return html`<label>${text}
-      <input name=${key} type=${extra.type ?? "text"} autocomplete="off" ?autofocus=${key === "name"} ?required=${extra.required} placeholder=${extra.placeholder ?? ""} .value=${f[key] as string} @input=${this._field(key)} />
+      <input name=${key} type=${extra.type ?? "text"} autocomplete="off" ?autofocus=${key === "name" && !extra.readonly} ?required=${extra.required} ?readonly=${extra.readonly} placeholder=${extra.placeholder ?? ""} .value=${f[key] as string} @input=${this._field(key)} />
       ${extra.hint ? html`<span class="muted">${extra.hint}</span>` : nothing}
     </label>`;
   }
@@ -166,7 +169,7 @@ export class OpenWrtDnsTab extends LitElement {
           ${this._text(f, "ipv6hint", "IPv6 hints (optional)", { placeholder: "fd00::9" })}`;
       default:
         return html`
-          ${this._text(f, "rrnumber", "Record type number", { required: true, type: "number", hint: "For example 65 for HTTPS, 99 for SPF." })}
+          ${this._text(f, "rrnumber", "Record type number", { required: true, readonly: f.editing, type: "number", hint: "For example 65 for HTTPS, 99 for SPF." })}
           ${this._text(f, "hexdata", "Data (hex)", { required: true })}`;
     }
   }
@@ -209,14 +212,15 @@ export class OpenWrtDnsTab extends LitElement {
           ${rows.length ? nothing : html`<p class="muted">No records.</p>`}
         </div>` : nothing}
 
-      <openwrt-dialog .open=${!!f} heading=${f?.id ? "Edit DNS record" : "Add DNS record"} @close=${this._closeDialogs}>
+      <openwrt-dialog .open=${!!f} heading=${f?.editing ? "Edit DNS record" : "Add DNS record"} @close=${this._closeDialogs}>
         ${f ? html`<form @submit=${this._save}>
           <label>Type
-            <select name="type" ?disabled=${!!f.id} @change=${this._field("type")}>
+            <select name="type" ?disabled=${f.editing} @change=${this._field("type")}>
               ${TYPES.map((t) => html`<option value=${t} ?selected=${f.type === t}>${t}</option>`)}
             </select>
           </label>
-          ${this._text(f, "name", "Name", { required: true, placeholder: "host.example.com" })}
+          ${this._text(f, "name", "Name", { required: true, readonly: f.editing, placeholder: "host.example.com" })}
+          ${f.editing ? html`<p class="muted">The type and name identify the record. To change them, delete the record and add it again.</p>` : nothing}
           ${this._fields(f)}
           ${this._dialogError ? html`<div class="err" role="alert">${this._dialogError}</div>` : nothing}
           <div class="buttons">
@@ -229,7 +233,7 @@ export class OpenWrtDnsTab extends LitElement {
       ${confirmDialog({
         open: !!this._confirm, heading: "Delete DNS record?", busy: this._busy, error: this._dialogError,
         message: this._confirm ? `Delete the ${this._confirm.type} record ${this._confirm.name}?` : "",
-        onConfirm: () => void this._write("delete_dns_record", { id: this._confirm!.id }, false),
+        onConfirm: () => void this._write("delete_dns_record", recordKey(this._confirm!), false),
         onClose: this._closeDialogs
       })}
     `;

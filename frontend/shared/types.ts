@@ -30,14 +30,14 @@ export interface XraySnapshot {
   clients: ClientNode[];
 }
 
+/** A reservation is identified by its MAC addresses; the router has no stable section id. */
 export interface StaticLease {
-  id: string;
   macs: string[];
   ip: string;
-  hostname: string;
+  name: string;
   dns: boolean;
   leasetime: string | null;
-  active: { ip: string; hostname: string; expires: number | null } | null;
+  active: { ip: string; expires: number | null } | null;
 }
 
 export interface StaticLeases {
@@ -47,9 +47,8 @@ export interface StaticLeases {
 
 export type DnsType = "A" | "AAAA" | "CNAME" | "HTTPS" | "RR";
 
-/** One record; only the fields of its `type` are present. */
+/** One record, identified by (type, name) and, for RR, rrnumber. Only the fields of its `type` are present. */
 export interface DnsRecord {
-  id: string;
   source: "section" | "list_option";
   editable: boolean;
   type: DnsType;
