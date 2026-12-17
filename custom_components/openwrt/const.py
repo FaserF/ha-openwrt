@@ -182,3 +182,12 @@ SERVICE_DELETE_STATIC_LEASE: Final = "delete_static_lease"
 SERVICE_GET_SYSTEM_LOGS: Final = "get_system_logs"
 SERVICE_GET_RAW_DATA: Final = "get_raw_data"
 SERVICE_READ_FILE: Final = "read_file"
+
+# Optional push receiver (syslog & NetFlow)
+CONF_ENABLE_SYSLOG_RECEIVER: Final = "enable_syslog_receiver"
+CONF_SYSLOG_PORT: Final = "syslog_port"
+CONF_ENABLE_NETFLOW_RECEIVER: Final = "enable_netflow_receiver"
+CONF_NETFLOW_PORT: Final = "netflow_port"
+DEFAULT_SYSLOG_PORT: Final = 5514
+DEFAULT_NETFLOW_PORT: Final = 2055
+DATA_PUSH_MANAGER: Final = "push_manager"
