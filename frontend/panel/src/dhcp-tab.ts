@@ -1,7 +1,7 @@
 import { html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import type { StaticLease, StaticLeases } from "../../shared/types";
-import { ActionTab } from "./action-tab";
+import { ActionTab, readOnlyNote } from "./action-tab";
 import { panelStyles } from "./styles";
 
 /**
@@ -25,7 +25,7 @@ export class OpenWrtDhcpTab extends ActionTab<StaticLeases, StaticLease, Draft> 
   protected _submit(): void {
     const f = this._form!;
     const macs = macList(f.macs);
-    const clash = f.editing ? undefined : this._data?.leases.find((l) => l.macs.some((m) => macs.includes(normMac(m))));
+    const clash = f.editing ? undefined : this._data?.leases.find((l) => l.editable && l.macs.some((m) => macs.includes(normMac(m))));
     if (clash) {
       this._dialogError = `A reservation for ${label(clash)} already exists. Edit it instead of adding it again.`;
       return;
@@ -48,29 +48,36 @@ export class OpenWrtDhcpTab extends ActionTab<StaticLeases, StaticLease, Draft> 
     const rows = (d?.leases ?? []).filter(
       (l) => !q || l.name.toLowerCase().includes(q) || l.ip.includes(q) || l.macs.some((m) => m.toLowerCase().includes(q))
     );
+    // `enabled` only says whether the lan interface is served: reservations of another interface are listed anyway.
+    const nothingToManage = d && !d.dhcp.enabled && !d.leases.length;
+    const info = d && [
+      d.dhcp.subnet && `Subnet ${d.dhcp.subnet}`,
+      d.dhcp.pool_start && d.dhcp.pool_end && `Dynamic pool ${d.dhcp.pool_start} to ${d.dhcp.pool_end}`
+    ].filter(Boolean).join(" · ");
     return html`
       ${this._status()}
       <div class="toolbar">
         <label class="grow">Filter reservations
           <input type="search" placeholder="Name, IP or MAC" .value=${this._filter} @input=${(e: Event) => (this._filter = (e.target as HTMLInputElement).value)} />
         </label>
-        ${d?.dhcp.enabled === false ? nothing : html`<button type="button" ?disabled=${!d} @click=${() => this._open()}>Add reservation</button>`}
+        ${nothingToManage ? nothing : html`<button type="button" ?disabled=${!d} @click=${() => this._open()}>Add reservation</button>`}
         <button type="button" class="secondary" @click=${this._load}>Refresh</button>
       </div>
-      ${d && !d.dhcp.enabled ? html`
+      ${nothingToManage ? html`
         <div class="card">This router does not serve DHCP, so it has no reservations to manage. Pick the router that runs DHCP (usually the main router).</div>
       ` : d ? html`
-        ${d.dhcp.subnet ? html`<p class="muted">Subnet ${d.dhcp.subnet}${d.dhcp.pool_start ? html`, dynamic pool ${d.dhcp.pool_start} to ${d.dhcp.pool_end}` : nothing}</p>` : nothing}
+        ${d.dhcp.enabled ? nothing : html`<p class="muted" role="status">The DHCP server of this router is off for its lan interface. Reservations still apply to any other interface it serves.</p>`}
+        ${info ? html`<p class="muted">${info}</p>` : nothing}
         <div class="card">
           <table>
             <thead><tr><th>Name</th><th>MAC</th><th>IP</th><th>Active now</th><th><span class="sr-only">Actions</span></th></tr></thead>
             <tbody>
               ${rows.map((l) => html`<tr>
-                <td>${l.name || "—"}</td><td>${l.macs.join(", ")}</td><td>${l.ip}</td><td>${this._active(l)}</td>
-                <td class="actions">
+                <td>${l.name || "—"}</td><td>${l.macs.join(", ") || "—"}</td><td>${l.ip || "—"}</td><td>${this._active(l)}</td>
+                <td class="actions">${l.editable ? html`
                   <button type="button" class="secondary" aria-label="Edit ${label(l)}" @click=${() => this._open(l)}>Edit</button>
-                  <button type="button" class="secondary" aria-label="Delete ${label(l)}" @click=${() => this._askDelete(l)}>Delete</button>
-                </td>
+                  <button type="button" class="secondary" aria-label="Delete ${label(l)}" @click=${() => this._askDelete(l)}>Delete</button>`
+                  : readOnlyNote("This host has no plain MAC address (it is identified by a DUID or only a name, or uses wildcard MAC addresses): edit it in LuCI.")}</td>
               </tr>`)}
             </tbody>
           </table>

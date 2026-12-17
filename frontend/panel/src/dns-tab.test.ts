@@ -59,11 +59,11 @@ describe("DNS records tab", () => {
     expect(cells(el).map((r) => r[1])).toEqual(["ro.example.com"]);
   });
 
-  it("gives read-only records no buttons and a LuCI tooltip", async () => {
+  it("gives read-only records no buttons and says why", async () => {
     const { el } = await open();
     const last = $$(el, "tbody tr").slice(-1)[0];
     expect(last.querySelector("button")).toBeNull();
-    expect(last.querySelector("[title]")!.getAttribute("title")).toBe("Edit it in LuCI");
+    expect(last.querySelector("[title]")!.getAttribute("title")).toContain("several names or is set in the dnsmasq options");
     expect($$(el, "tbody tr")[0].querySelectorAll("button")).toHaveLength(2);
   });
 
@@ -185,5 +185,63 @@ describe("DNS records tab safeguards", () => {
     await settle(el);
     await add(el, "RR", { name: "odd.lan", rrnumber: "100", hexdata: "0a0b" });
     expect(calls(callWS, "set_dns_record")).toHaveLength(1);
+  });
+});
+
+describe("DNS records tab with the final actions", () => {
+  const readOnly = (o: Partial<DnsRecord>) => rec({ editable: false, ...o });
+
+  it("lists read-only name overrides, one row per name, without buttons", async () => {
+    const records = [
+      readOnly({ name: "a.lan", address: "192.0.2.21" }),
+      readOnly({ name: "b.lan", address: "192.0.2.21" }),
+      readOnly({ source: "list_option", name: "c.lan", address: "2001:db8::21", type: "AAAA" })
+    ];
+    const { el } = await open(records);
+    expect(cells(el).map((r) => r.slice(0, 3))).toEqual([
+      ["A", "a.lan", "192.0.2.21"], ["A", "b.lan", "192.0.2.21"], ["AAAA", "c.lan", "2001:db8::21"]
+    ]);
+    expect($$(el, "tbody button")).toHaveLength(0);
+    expect($$(el, "tbody tr").every((r) => r.textContent!.includes("Read-only: edit in LuCI"))).toBe(true);
+  });
+
+  it("shows a raw record whose type is not a number as stored, read-only", async () => {
+    const { el } = await open([readOnly({ type: "RR", name: "odd.lan", address: undefined, rrnumber: "TYPEabc", hexdata: "0a0b" })]);
+    expect(cells(el)[0].slice(0, 3)).toEqual(["RR", "odd.lan", "TYPEabc \\# 2 0a0b"]);
+    expect($$(el, "tbody button")).toHaveLength(0);
+  });
+
+  it("lets the backend refuse a name that a read-only record already holds", async () => {
+    const message = "The record nas.lan cannot be changed here: it has several names or is set in the dnsmasq options. Edit it in LuCI.";
+    const { el, callWS } = await open([readOnly({})], (m) => {
+      if (m.service === "set_dns_record") throw { code: "service_validation_error", message: "Validation error: " + message };
+      return { records: [readOnly({})] };
+    });
+    await add(el, "A", { name: "nas.lan", address: "192.0.2.77" });
+    expect(calls(callWS, "set_dns_record")).toHaveLength(1);
+    expect($(el, "form [role=alert]")!.textContent).toBe("Validation error: " + message);
+  });
+
+  it("does not suggest type 65 for a raw record", async () => {
+    const { el } = await open([]);
+    click(button(el, "Add record"));
+    await settle(el);
+    type(field(el, "type") as unknown as HTMLSelectElement, "RR");
+    await settle(el);
+    expect($(el, "form")!.textContent).not.toMatch(/\b65\b/);
+  });
+
+  it.each([
+    "These data are an HTTPS record. Use the HTTPS type, so that it can be edited as fields.",
+    "dnsmasq answers record type 16 itself, so a raw record of that type is not accepted.",
+    "This record is too long: dnsmasq reads at most about 1000 characters of a record's line in its config. Use fewer values or shorter data."
+  ])("shows the refusal of a raw record inline: %s", async (message) => {
+    const { el } = await open([], (m) => {
+      if (m.service === "set_dns_record") throw { code: "service_validation_error", message: "Validation error: " + message };
+      return { records: [] };
+    });
+    await add(el, "RR", { name: "c.lan", rrnumber: "99", hexdata: "0a0b" });
+    expect($(el, "form [role=alert]")!.textContent).toBe("Validation error: " + message);
+    expect(dialogOpen(el)).toBe(true);
   });
 });

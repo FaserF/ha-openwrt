@@ -4,7 +4,7 @@ import "./index";
 import type { OpenWrtDhcpTab } from "./dhcp-tab";
 import { $, $$, calls, click, mockHass, mount, settle, submit, type } from "./test-helpers";
 
-const lease = (o = {}) => ({ macs: ["aa:bb:cc:dd:ee:ff"], ip: "192.0.2.50", name: "nas", dns: false, leasetime: null, active: null, ...o });
+const lease = (o = {}) => ({ macs: ["aa:bb:cc:dd:ee:ff"], ip: "192.0.2.50", name: "nas", dns: false, leasetime: null, editable: true, active: null, ...o });
 const TV = lease({ name: "tv", ip: "192.0.2.60", macs: ["11:22:33:44:55:66", "00:11:22:33:44:67"] });
 const data = (leases: unknown[], enabled = true): StaticLeases => ({
   dhcp: { enabled, subnet: "192.0.2.0/24", pool_start: "192.0.2.100", pool_end: "192.0.2.250" },
@@ -207,5 +207,82 @@ describe("DHCP reservations tab safeguards", () => {
   it("names the actions column for screen readers", async () => {
     const { el } = await open(() => data([TV]));
     expect($(el, "thead th:last-child .sr-only")!.textContent).toBe("Actions");
+  });
+});
+
+describe("DHCP reservations tab with the final actions", () => {
+  it("gives a host that a MAC cannot identify no buttons and says why", async () => {
+    const duid = lease({ name: "printer", macs: [], ip: "192.0.2.90", editable: false });
+    const { el } = await open(() => data([TV, duid]));
+    const row = $$(el, "tbody tr")[1];
+    expect(row.querySelector("button")).toBeNull();
+    expect(row.textContent).toContain("Read-only: edit in LuCI");
+    expect(row.querySelector("[title]")!.getAttribute("title")).toContain("DUID");
+    expect($$(el, "tbody tr")[0].querySelectorAll("button")).toHaveLength(2);
+  });
+
+  it("does not count a read-only host as an existing reservation when adding", async () => {
+    const wildcard = lease({ name: "any", macs: ["02:00:00:00:00:77"], editable: false });
+    const { el, callWS } = await open(() => data([wildcard]));
+    click(button(el, "Add reservation"));
+    await settle(el);
+    type(field(el, "macs"), "02:00:00:00:00:77");
+    type(field(el, "ip"), "192.0.2.80");
+    submit($<HTMLFormElement>(el, "form")!);
+    await settle(el);
+    expect(calls(callWS, "set_static_lease")).toHaveLength(1);
+  });
+
+  it("shows an IP that is not an address as stored", async () => {
+    const { el } = await open(() => data([lease({ name: "blocked", ip: "ignore" })]));
+    expect(cells(el)[0].slice(0, 3)).toEqual(["blocked", "aa:bb:cc:dd:ee:ff", "ignore"]);
+  });
+
+  it.each([
+    ["a router with no netmask", { subnet: null, pool_start: null, pool_end: null }, ""],
+    ["a pool without an end", { subnet: "192.0.2.0/24", pool_start: "192.0.2.100", pool_end: null }, "Subnet 192.0.2.0/24"],
+    ["a subnet and a pool", { subnet: "192.0.2.0/24", pool_start: "192.0.2.100", pool_end: "192.0.2.249" }, "Subnet 192.0.2.0/24 · Dynamic pool 192.0.2.100 to 192.0.2.249"]
+  ])("prints no null for %s", async (_, dhcp, expected) => {
+    const { el } = await open(() => ({ dhcp: { enabled: true, ...dhcp }, leases: [lease()] }));
+    const text = $(el, ".muted:not([role=status])")?.textContent ?? "";
+    expect(text).toBe(expected);
+    expect(el.shadowRoot!.textContent).not.toContain("null");
+  });
+
+  it("still lists the reservations when only the lan interface is not served", async () => {
+    const { el } = await open(() => data([lease()], false));
+    expect(cells(el)).toHaveLength(1);
+    expect($(el, "[role=status]")!.textContent).toContain("off for its lan interface");
+    expect(button(el, "Add reservation")).toBeDefined();
+  });
+
+  it.each([
+    "02:00:00:00:00:05 already belongs to another static lease.",
+    "192.0.2.99 is outside every DHCP pool of the router, so a reservation for it would be ignored."
+  ])("shows the refusal of an add inline: %s", async (message) => {
+    const { el } = await open((m) => {
+      if (m.service === "set_static_lease") throw { code: "service_validation_error", message: "Validation error: " + message };
+      return data([]);
+    });
+    click(button(el, "Add reservation"));
+    await settle(el);
+    type(field(el, "macs"), "02:00:00:00:00:05");
+    type(field(el, "ip"), "192.0.2.99");
+    submit($<HTMLFormElement>(el, "form")!);
+    await settle(el);
+    expect($(el, "form [role=alert]")!.textContent).toBe("Validation error: " + message);
+  });
+
+  it("shows why a MAC in several reservations cannot be deleted", async () => {
+    const message = "02:00:00:00:00:05 is in more than one static lease, so it is not clear which to delete. Remove the duplicate in LuCI.";
+    const { el } = await open((m) => {
+      if (m.service === "delete_static_lease") throw { code: "service_validation_error", message: "Validation error: " + message };
+      return data([lease({ macs: ["02:00:00:00:00:05"] })]);
+    });
+    click($<HTMLButtonElement>(el, 'button[aria-label="Delete nas"]'));
+    await settle(el);
+    click($(el, "button.danger"));
+    await settle(el);
+    expect($$(el, "openwrt-dialog")[1].querySelector("[role=alert]")!.textContent).toBe("Validation error: " + message);
   });
 });

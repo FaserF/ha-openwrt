@@ -1,7 +1,7 @@
 import { css, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import type { DnsRecord, DnsType } from "../../shared/types";
-import { ActionTab } from "./action-tab";
+import { ActionTab, readOnlyNote } from "./action-tab";
 import { panelStyles } from "./styles";
 
 const TYPES: DnsType[] = ["A", "AAAA", "CNAME", "HTTPS", "RR"];
@@ -66,7 +66,8 @@ function summary(r: DnsRecord): string {
         r.ipv4hint?.length ? `ipv4hint=${r.ipv4hint.join(",")}` : "", r.ipv6hint?.length ? `ipv6hint=${r.ipv6hint.join(",")}` : ""
       ].filter((p) => p !== "").join(" ");
     default:
-      return `TYPE${r.rrnumber} \\# ${(r.hexdata ?? "").length / 2} ${r.hexdata}`;
+      // a raw record whose type is not a number comes with the text as stored
+      return `${typeof r.rrnumber === "number" ? "TYPE" + r.rrnumber : r.rrnumber || "?"} \\# ${(r.hexdata ?? "").length / 2} ${r.hexdata}`;
   }
 }
 
@@ -82,7 +83,7 @@ export class OpenWrtDnsTab extends ActionTab<{ records: DnsRecord[] }, DnsRecord
   protected _submit(): void {
     const f = this._form!;
     const clash = f.editing ? undefined : this._data?.records.find(
-      (r) => r.type === f.type && normName(r.name) === normName(f.name) && (f.type !== "RR" || r.rrnumber === Number(f.rrnumber))
+      (r) => r.editable && r.type === f.type && normName(r.name) === normName(f.name) && (f.type !== "RR" || r.rrnumber === Number(f.rrnumber))
     );
     if (clash) {
       this._dialogError = `A ${clash.type} record for ${clash.name} already exists. Edit it instead of adding it again.`;
@@ -124,7 +125,7 @@ export class OpenWrtDnsTab extends ActionTab<{ records: DnsRecord[] }, DnsRecord
           ${this._text(f, "ipv6hint", "IPv6 hints (optional)", { placeholder: "2001:db8::9" })}`;
       default:
         return html`
-          ${this._text(f, "rrnumber", "Record type number", { required: true, readonly: f.editing, type: "number", hint: "For example 65 for HTTPS, 99 for SPF." })}
+          ${this._text(f, "rrnumber", "Record type number", { required: true, readonly: f.editing, type: "number", hint: "A number from 1 to 65535, for example 99. Use the HTTPS type for HTTPS records." })}
           ${this._text(f, "hexdata", "Data (hex)", { required: true })}`;
     }
   }
@@ -160,7 +161,7 @@ export class OpenWrtDnsTab extends ActionTab<{ records: DnsRecord[] }, DnsRecord
                 <td class="actions">${r.editable ? html`
                   <button type="button" class="secondary" aria-label="Edit ${r.type} ${r.name}" @click=${() => this._openForm(toDraft(r))}>Edit</button>
                   <button type="button" class="secondary" aria-label="Delete ${r.type} ${r.name}" @click=${() => this._askDelete(r)}>Delete</button>`
-                  : html`<span class="muted" title="Edit it in LuCI">Read-only: edit in LuCI</span>`}</td>
+                  : readOnlyNote("This record has several names or is set in the dnsmasq options: edit it in LuCI.")}</td>
               </tr>`)}
             </tbody>
           </table>

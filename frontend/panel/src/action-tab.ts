@@ -4,6 +4,9 @@ import type { HassLike } from "../../shared/types";
 import { callAction, errMsg } from "./actions";
 import "./dialog";
 
+/** Shown in place of the buttons of a row that can only be edited in LuCI; `why` is the tooltip. */
+export const readOnlyNote = (why: string) => html`<span class="muted" title=${why}>Read-only: edit in LuCI</span>`;
+
 /**
  * What the DHCP and DNS tabs share: list the items of one router through an openwrt action
  * (the newest answer wins), add/edit in a form dialog, delete after a confirmation, and show

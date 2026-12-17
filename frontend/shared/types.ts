@@ -33,8 +33,11 @@ export interface XraySnapshot {
 /** A reservation is identified by its MAC addresses; the router has no stable section id. */
 export interface StaticLease {
   macs: string[];
+  /** As stored, so it can also be `ignore` or empty. */
   ip: string;
   name: string;
+  /** False for a host a MAC address cannot identify (DUID, name only, wildcard MACs): edit it in LuCI. */
+  editable: boolean;
   dns: boolean;
   leasetime: string | null;
   active: { ip: string; expires: number | null } | null;
@@ -60,6 +63,7 @@ export interface DnsRecord {
   port?: number | null;
   ipv4hint?: string[];
   ipv6hint?: string[];
-  rrnumber?: number;
+  /** A string for a raw record whose type is not a number, listed as stored (read-only). */
+  rrnumber?: number | string;
   hexdata?: string;
 }

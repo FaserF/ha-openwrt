@@ -9,7 +9,7 @@ import { $, $$, click, defer, hassOf, mount, settle, submit, type } from "./test
 const list = (...names: string[]): { response: StaticLeases } => ({
   response: {
     dhcp: { enabled: true, subnet: null, pool_start: null, pool_end: null },
-    leases: names.map((name, i) => ({ macs: ["02:00:00:00:00:0" + i], ip: "192.0.2." + (i + 10), name, dns: false, leasetime: null, active: null }))
+    leases: names.map((name, i) => ({ macs: ["02:00:00:00:00:0" + i], ip: "192.0.2." + (i + 10), name, dns: false, leasetime: null, editable: true, active: null }))
   }
 });
 const names = (el: OpenWrtDhcpTab) => $$(el, "tbody tr td:first-child").map((td) => td.textContent!.trim());
