@@ -20,16 +20,20 @@ from ..const import (
     CONF_CONSIDER_HOME,
     CONF_CUSTOM_FIRMWARE_REPO,
     CONF_DHCP_SOFTWARE,
+    CONF_ENABLE_NETFLOW_RECEIVER,
+    CONF_ENABLE_SYSLOG_RECEIVER,
     CONF_FORCE_WIRELESS_MACS,
     CONF_GPS_MODEM_ENABLED,
     CONF_GPS_MODEM_PORT,
     CONF_GPS_POLL_INTERVAL,
     CONF_MANUAL_TRACKED_DEVICES,
     CONF_MQTT_PRESENCE,
+    CONF_NETFLOW_PORT,
     CONF_REDEPLOY_MQTT,
     CONF_REDEPLOY_USER,
     CONF_REVERSE_DNS,
     CONF_SKIP_RANDOM_MAC,
+    CONF_SYSLOG_PORT,
     CONF_TARGET_OVERRIDE,
     CONF_TRACK_DEVICES,
     CONF_TRACK_WIRED,
@@ -161,6 +165,22 @@ class OpenWrtOptionsFlow(
                 CONF_SKIP_RANDOM_MAC,
                 default=current.get(CONF_SKIP_RANDOM_MAC, DEFAULT_SKIP_RANDOM_MAC),
             ): bool,
+            vol.Optional(
+                CONF_ENABLE_SYSLOG_RECEIVER,
+                default=current.get(CONF_ENABLE_SYSLOG_RECEIVER, False),
+            ): bool,
+            vol.Optional(
+                CONF_SYSLOG_PORT,
+                default=current.get(CONF_SYSLOG_PORT, 5514),
+            ): vol.All(vol.Coerce(int), vol.Range(min=1024, max=65535)),
+            vol.Optional(
+                CONF_ENABLE_NETFLOW_RECEIVER,
+                default=current.get(CONF_ENABLE_NETFLOW_RECEIVER, False),
+            ): bool,
+            vol.Optional(
+                CONF_NETFLOW_PORT,
+                default=current.get(CONF_NETFLOW_PORT, 2055),
+            ): vol.All(vol.Coerce(int), vol.Range(min=1024, max=65535)),
         }
 
         # MQTT presence only feeds device trackers, so it needs Device Tracking.
