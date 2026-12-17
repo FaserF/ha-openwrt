@@ -411,6 +411,10 @@ class OpenWrtClient(
         """Delete a section."""
         await self._uci_cli("delete", {"config": config, "section": section_id})
 
+    async def uci_changes(self, config: str) -> list[Any]:
+        """Return the staged, not yet committed changes of a config."""
+        return (await self._uci_cli("changes", {"config": config})).get("changes", [])
+
     async def uci_commit(self, config: str) -> None:
         """Commit the staged changes of a config."""
         await self._uci_cli("commit", {"config": config})

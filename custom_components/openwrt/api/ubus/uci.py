@@ -33,6 +33,11 @@ class UbusUciMixin:
         """Delete a section."""
         await self._call("uci", "delete", {"config": config, "section": section_id})
 
+    async def uci_changes(self, config: str) -> list[Any]:
+        """Return the staged, not yet committed changes of a config."""
+        result = await self._call("uci", "changes", {"config": config})
+        return result.get("changes", [])
+
     async def uci_commit(self, config: str) -> None:
         """Commit the staged changes of a config."""
         await self._call("uci", "commit", {"config": config})

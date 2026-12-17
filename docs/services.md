@@ -69,10 +69,9 @@ dhcp:
   pool_start: 192.0.2.100
   pool_end: 192.0.2.249
 leases:
-  - id: cfg0e2a1b # use it as `id` in the other actions
-    macs: ["aa:bb:cc:dd:ee:ff"]
+  - macs: ["aa:bb:cc:dd:ee:ff"]
     ip: 192.0.2.50
-    hostname: nas
+    name: nas
     dns: false
     leasetime: null # or e.g. "12h"
     active: # the live lease for one of the MACs, or null
@@ -83,13 +82,12 @@ leases:
 
 ## `openwrt.set_static_lease`
 
-Creates a static lease, or updates one: the lease with the given `id`, otherwise the one that shares a MAC address. It validates the input, rejects an IP address or MAC address that belongs to another lease, and reloads dnsmasq once the change is saved. A change that fails before it is saved is discarded. Optionally returns the lease, in the shape of `list_static_leases`.
+Creates a static lease, or updates the one that shares a MAC address with `mac`. The MAC address is the key of a lease: changing it means deleting the lease and adding a new one. It validates the input, rejects an IP address or MAC address that belongs to another lease, and reloads the DHCP server once the change is saved. A change that fails before it is saved is discarded, and an update that changes nothing saves and reloads nothing. It does not write while the router has unsaved DHCP changes, for example from an open LuCI session: save or discard them first. Optionally returns the lease, in the shape of `list_static_leases`.
 
 - **`config_entry_id`**: The router.
-- **`mac`**: MAC address of the device. A list sets several MAC addresses (one device with several network cards) and replaces the stored ones. A single MAC address that already belongs to the lease keeps its other MAC addresses.
-- **`ip`**: IPv4 address to assign.
+- **`mac`**: MAC address of the device. A list sets several MAC addresses (one device with several network cards). It is always the complete set: the MAC addresses of the lease that are not in it are removed.
+- **`ip`**: IPv4 address to assign. Unspecified, loopback, multicast, link-local and reserved addresses are refused.
 - **`name`**: (Optional) Hostname of the device. When updating, it is kept if omitted.
-- **`id`**: (Optional) ID of the lease to update, as `list_static_leases` returns it.
 - **`dns`**: (Optional) Also publish the hostname as a local DNS name. When updating, it is kept if omitted.
 - **`leasetime`**: (Optional) Lease time in seconds, with a unit of `m`, `h`, `d` or `w` (`12h`), or `infinite`. When updating, it is kept if omitted.
 
@@ -99,11 +97,10 @@ Deprecated: use `openwrt.set_static_lease`, which takes the same fields. It stil
 
 ## `openwrt.delete_static_lease`
 
-Deletes the static lease with the given `id`, or every static lease that has the given MAC address. Without a matching lease, a MAC address does nothing and an unknown `id` is an error.
+Deletes every static lease that has the given MAC address. A MAC address without a lease does nothing. Like `set_static_lease`, it does not run while the router has unsaved DHCP changes.
 
 - **`config_entry_id`**: The router (the deprecated `entry_id` is still accepted).
-- **`mac`**: MAC address of the device. Give this or `id`.
-- **`id`**: ID of the lease, as `list_static_leases` returns it. Give this or `mac`.
+- **`mac`**: MAC address of the device. A list deletes the leases of all its addresses.
 
 These four actions are only available to administrators.
 

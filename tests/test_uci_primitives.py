@@ -56,6 +56,16 @@ async def test_ssh_uci_get_all_returns_the_sections(ssh_client):
         assert await ssh_client.uci_get_all("dhcp") == sections
 
 
+async def test_ssh_uci_changes_reads_the_staged_changes(ssh_client):
+    with patch.object(ssh_client, "_exec", new_callable=AsyncMock) as run:
+        run.return_value = _sh('{"changes": []}')
+        assert await ssh_client.uci_changes("dhcp") == []
+        run.return_value = _sh("{}")  # as ubus answers when nothing is staged
+        assert await ssh_client.uci_changes("dhcp") == []
+        run.return_value = _sh('{"changes": [["remove", "cfg1"]]}')
+        assert await ssh_client.uci_changes("dhcp") == [["remove", "cfg1"]]
+
+
 async def test_ssh_uci_failure_raises_with_the_routers_message(ssh_client):
     with patch.object(ssh_client, "_exec", new_callable=AsyncMock) as run:
         run.return_value = _sh("Command failed: Invalid argument", 255)
@@ -87,6 +97,14 @@ async def test_ubus_uci_get_all_unwraps_values(ubus_client):
         call.return_value = {"values": sections}
         assert await ubus_client.uci_get_all("dhcp") == sections
     call.assert_awaited_once_with("uci", "get", {"config": "dhcp"})
+
+
+async def test_ubus_uci_changes_returns_the_staged_changes(ubus_client):
+    changes = [["set", "cfg1", "ip", "192.0.2.10"]]
+    with patch.object(ubus_client, "_call", new_callable=AsyncMock) as call:
+        call.return_value = {"changes": changes}
+        assert await ubus_client.uci_changes("dhcp") == changes
+    call.assert_awaited_once_with("uci", "changes", {"config": "dhcp"})
 
 
 async def test_ubus_uci_add_returns_the_new_section_id(ubus_client):
@@ -149,6 +167,31 @@ async def test_luci_uci_add_sets_each_option_on_the_new_section(luci_client):
         ("uci", "set", ["dhcp", "cfg0e2a1b", "mac", "aa:bb:cc:dd:ee:ff"]),
         ("uci", "set", ["dhcp", "cfg0e2a1b", "ip", "192.0.2.10"]),
     ]
+
+
+@pytest.mark.parametrize(
+    ("answer", "changes"),
+    [
+        ([], []),
+        ({}, []),
+        ({"dhcp": [["remove", "cfg1"]]}, [["remove", "cfg1"]]),
+        ([["remove", "cfg1"]], [["remove", "cfg1"]]),
+    ],
+)
+async def test_luci_uci_changes_accepts_a_list_or_a_dict_by_config(
+    luci_client, answer, changes
+):
+    with patch.object(luci_client, "_rpc_call", new_callable=AsyncMock) as rpc:
+        rpc.return_value = answer
+        assert await luci_client.uci_changes("dhcp") == changes
+    rpc.assert_awaited_once_with("uci", "changes", ["dhcp"])
+
+
+async def test_luci_uci_changes_failure_raises(luci_client):
+    with patch.object(luci_client, "_rpc_call", new_callable=AsyncMock) as rpc:
+        rpc.return_value = None
+        with pytest.raises(LuciRpcError, match="uci changes failed"):
+            await luci_client.uci_changes("dhcp")
 
 
 @pytest.mark.parametrize(
