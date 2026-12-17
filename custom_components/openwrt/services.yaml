@@ -230,6 +230,23 @@ add_static_lease:
       required: true
       selector:
         text: {}
+
+read_file:
+  description: Reads a text file from the OpenWrt router using the existing authenticated RPC session and returns its contents.
+  fields:
+    entry_id:
+      description: The config entry ID of the OpenWrt router.
+      example: 1234567890abcdef1234567890abcdef
+      required: true
+      selector:
+        config_entry:
+          integration: openwrt
+    path:
+      description: Absolute POSIX path of the file to read on the router.
+      example: "/tmp/wan_metrics.txt"
+      required: true
+      selector:
+        text: {}
     ip:
       description: The IPv4 address to assign.
       example: "192.0.2.100"
@@ -256,6 +273,23 @@ delete_static_lease:
     mac:
       description: The MAC address of the device.
       example: "AA:BB:CC:DD:EE:FF"
+      required: true
+      selector:
+        text: {}
+
+read_file:
+  description: Reads a text file from the OpenWrt router using the existing authenticated RPC session and returns its contents.
+  fields:
+    entry_id:
+      description: The config entry ID of the OpenWrt router.
+      example: 1234567890abcdef1234567890abcdef
+      required: true
+      selector:
+        config_entry:
+          integration: openwrt
+    path:
+      description: Absolute POSIX path of the file to read on the router.
+      example: "/tmp/wan_metrics.txt"
       required: true
       selector:
         text: {}

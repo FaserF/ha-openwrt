@@ -39,6 +39,7 @@ from .const import (
     SERVICE_WOL,
 )
 from .coordinator import OpenWrtDataCoordinator
+from .file_services import register_read_file_service
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -624,7 +625,8 @@ uci commit dhcp
                 (
                     interface
                     for interface in data.wireless_interfaces
-                    if device.interface in (
+                    if device.interface
+                    in (
                         interface.name,
                         interface.section,
                         interface.ifname,
@@ -667,12 +669,10 @@ uci commit dhcp
             "latency_ms": data.latency.latency_ms if data.latency else None,
             "wireless_ssids": ", ".join(dict.fromkeys(ssids)),
             "wireless_channels": ", ".join(dict.fromkeys(channels)),
-                    "connected_devices_count": len(connected),
+            "connected_devices_count": len(connected),
             "wireless_clients_count": sum(1 for d in connected if d.is_wireless),
             "wireless_client_macs": [
-                device.mac
-                for device in connected
-                if device.is_wireless and device.mac
+                device.mac for device in connected if device.is_wireless and device.mac
             ],
             "wireless_clients": wireless_clients,
             "vpn_interfaces_count": len(data.vpn_interfaces),
@@ -694,3 +694,5 @@ uci commit dhcp
         ),
         supports_response=SupportsResponse.ONLY,
     )
+
+    register_read_file_service(hass)
