@@ -8,6 +8,34 @@ export interface ReadmeSection {
   html: string;
 }
 
+export interface HaSubpageConfig {
+  enabled: boolean;
+  id: string;
+  label: string;
+}
+
+export interface HaPanelConfig {
+  showInSidebar: boolean;
+  startTab: "overview" | "custom" | "settings" | "about";
+  overviewMode: "default" | "subpage" | "disabled";
+  customSubpage: HaSubpageConfig;
+  title: string;
+  icon: string;
+}
+
+export interface HaStepDoc {
+  title?: string;
+  description?: string;
+  data: Record<string, string>;
+  dataDescriptions: Record<string, string>;
+}
+
+export interface HaFieldDocs {
+  steps: Record<string, HaStepDoc>;
+  flatLabels: Record<string, string>;
+  flatDescriptions: Record<string, string>;
+}
+
 export interface HaRepoMeta {
   name: string;
   domain: string;
@@ -19,6 +47,9 @@ export interface HaRepoMeta {
   license: string;
   credits: string[];
   readmeSections: ReadmeSection[];
+  readmeConfigSectionId: string;
+  panelConfig: HaPanelConfig;
+  fieldDocs: HaFieldDocs;
 }
 
 function escapeHtml(s: string): string {
@@ -106,21 +137,124 @@ function parseReadmeSections(md: string): ReadmeSection[] {
   return sections;
 }
 
-function findManifest(repoRoot: string): Record<string, any> {
+function detectConfigSectionId(sections: ReadmeSection[]): string {
+  const match = sections.find((s) =>
+    /^(config|configuration|options|settings|setup|usage)/i.test(s.id) ||
+    /(configuration|options|settings|setup)/i.test(s.title),
+  );
+  return match?.id ?? sections[0]?.id ?? "overview";
+}
+
+function findIntegrationDir(repoRoot: string): string | null {
   const ccDir = resolve(repoRoot, "custom_components");
-  if (!existsSync(ccDir)) return {};
+  if (!existsSync(ccDir)) return null;
   for (const dir of readdirSync(ccDir, { withFileTypes: true })) {
     if (!dir.isDirectory()) continue;
-    const mPath = resolve(ccDir, dir.name, "manifest.json");
-    if (existsSync(mPath)) {
-      try {
-        return JSON.parse(readFileSync(mPath, "utf-8"));
-      } catch {
-        return {};
+    if (existsSync(resolve(ccDir, dir.name, "manifest.json"))) {
+      return resolve(ccDir, dir.name);
+    }
+  }
+  return null;
+}
+
+function readJsonSafe(path: string): Record<string, any> {
+  if (!existsSync(path)) return {};
+  try {
+    return JSON.parse(readFileSync(path, "utf-8"));
+  } catch {
+    return {};
+  }
+}
+
+function extractFieldDocs(compDir: string | null): HaFieldDocs {
+  const empty: HaFieldDocs = { steps: {}, flatLabels: {}, flatDescriptions: {} };
+  if (!compDir) return empty;
+  const sources = [
+    readJsonSafe(resolve(compDir, "strings.json")),
+    readJsonSafe(resolve(compDir, "translations", "en.json")),
+  ];
+  for (const src of sources) {
+    for (const flowKey of ["config", "options"] as const) {
+      const steps = src?.[flowKey]?.step;
+      if (!steps || typeof steps !== "object") continue;
+      for (const [stepId, stepObj] of Object.entries<any>(steps)) {
+        if (!stepObj || typeof stepObj !== "object") continue;
+        const existing = empty.steps[stepId] ?? { data: {}, dataDescriptions: {} };
+        if (typeof stepObj.title === "string") existing.title = stepObj.title;
+        if (typeof stepObj.description === "string") existing.description = stepObj.description;
+        if (stepObj.data && typeof stepObj.data === "object") {
+          for (const [k, v] of Object.entries<any>(stepObj.data)) {
+            if (typeof v === "string") {
+              existing.data[k] = v;
+              empty.flatLabels[k] = v;
+            }
+          }
+        }
+        if (stepObj.data_description && typeof stepObj.data_description === "object") {
+          for (const [k, v] of Object.entries<any>(stepObj.data_description)) {
+            if (typeof v === "string") {
+              existing.dataDescriptions[k] = v;
+              empty.flatDescriptions[k] = v;
+            }
+          }
+        }
+        empty.steps[stepId] = existing;
       }
     }
   }
-  return {};
+  return empty;
+}
+
+function parsePanelConfig(repoRoot: string, defaultTitle: string): HaPanelConfig {
+  const defaults: HaPanelConfig = {
+    showInSidebar: false,
+    startTab: "overview",
+    overviewMode: "default",
+    customSubpage: { enabled: true, id: "custom", label: "Details" },
+    title: defaultTitle,
+    icon: "mdi:puzzle",
+  };
+  const cfgPath = resolve(repoRoot, ".github", "repo-config.yml");
+  if (!existsSync(cfgPath)) return defaults;
+  const txt = readFileSync(cfgPath, "utf-8");
+  const getVal = (key: string): string | undefined => {
+    const m = txt.match(new RegExp(`^[ \\t]+${key}:[ \\t]*["']?([^"'#\\r\\n]+)["']?`, "m"));
+    return m?.[1]?.trim();
+  };
+  const sidebar = getVal("show_in_sidebar");
+  if (sidebar === "true") defaults.showInSidebar = true;
+  if (sidebar === "false") defaults.showInSidebar = false;
+
+  const overviewMode = getVal("overview_mode");
+  if (overviewMode === "default" || overviewMode === "subpage" || overviewMode === "disabled") {
+    defaults.overviewMode = overviewMode;
+  }
+  const startTab = getVal("start_tab");
+  if (startTab === "overview" || startTab === "custom" || startTab === "settings" || startTab === "about") {
+    defaults.startTab = startTab;
+  }
+  if (defaults.overviewMode === "disabled" && defaults.startTab === "overview") {
+    defaults.startTab = "custom";
+  }
+  if (defaults.overviewMode === "subpage" && defaults.startTab === "overview") {
+    defaults.startTab = "custom";
+  }
+  const title = getVal("title");
+  if (title && txt.includes("panel:")) defaults.title = title;
+  const icon = getVal("icon");
+  if (icon) defaults.icon = icon;
+
+  const subSection = txt.match(/custom_subpage:\s*\r?\n((?:[ \t]+.+\r?\n?)*)/);
+  if (subSection) {
+    const block = subSection[1];
+    const subEnabled = block.match(/enabled:\s*(true|false)/)?.[1];
+    if (subEnabled === "false") defaults.customSubpage.enabled = false;
+    const subId = block.match(/id:\s*["']?([^"'#\r\n]+)["']?/)?.[1]?.trim();
+    if (subId) defaults.customSubpage.id = subId;
+    const subLabel = block.match(/label:\s*["']?([^"'#\r\n]+)["']?/)?.[1]?.trim();
+    if (subLabel) defaults.customSubpage.label = subLabel;
+  }
+  return defaults;
 }
 
 function extractGithubRepo(url?: string): string {
@@ -166,13 +300,16 @@ export function haRepoMetaPlugin(frontendDir = process.cwd()): Plugin {
     load(id) {
       if (id !== resolvedId) return;
       const repoRoot = resolve(frontendDir, "..");
-      const manifest = findManifest(repoRoot);
+      const compDir = findIntegrationDir(repoRoot);
+      const manifest = compDir ? readJsonSafe(resolve(compDir, "manifest.json")) : {};
       const readmePath = resolve(repoRoot, "README.md");
       const readmeTxt = existsSync(readmePath) ? readFileSync(readmePath, "utf-8") : "";
       const docUrl = String(manifest.documentation || "");
       const issueUrl = String(manifest.issue_tracker || (docUrl ? `${docUrl.replace(/\/$/, "")}/issues` : ""));
+      const name = String(manifest.name || "Home Assistant Integration");
+      const readmeSections = parseReadmeSections(readmeTxt);
       const meta: HaRepoMeta = {
-        name: String(manifest.name || "Home Assistant Integration"),
+        name,
         domain: String(manifest.domain || "integration"),
         version: String(manifest.version || "0.0.0"),
         githubRepo: extractGithubRepo(docUrl || issueUrl),
@@ -181,7 +318,10 @@ export function haRepoMetaPlugin(frontendDir = process.cwd()): Plugin {
         codeowners: Array.isArray(manifest.codeowners) ? manifest.codeowners.map(String) : [],
         license: extractLicense(repoRoot),
         credits: extractCredits(repoRoot),
-        readmeSections: parseReadmeSections(readmeTxt),
+        readmeSections,
+        readmeConfigSectionId: detectConfigSectionId(readmeSections),
+        panelConfig: parsePanelConfig(repoRoot, name),
+        fieldDocs: extractFieldDocs(compDir),
       };
       return `export default ${JSON.stringify(meta)};`;
     },

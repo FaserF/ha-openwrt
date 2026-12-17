@@ -188,8 +188,13 @@ export function renderAboutView(
 
             <div class="ha-glass-card">
               <div class="ha-hero-eyebrow">Credits & Attribution</div>
-              <p style="margin:8px 0 0;font-size:0.86rem;line-height:1.5">
-                Built with the <strong>HA-UI Standard</strong>${meta.codeowners.length ? ` (${meta.codeowners.join(", ")})` : ""}.
+              <p style="margin:8px 0 0;font-size:0.86rem;line-height:1.55">
+                Powered by the
+                <a href="https://github.com/FaserF/repo-template" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:600;text-decoration:none">
+                  HA-UI Standard (FaserF/repo-template) ↗
+                </a>
+                — a unified, glassmorphic Home Assistant panel &amp; configuration framework maintained by
+                <a href="https://github.com/FaserF" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:600;text-decoration:none">@FaserF</a>${meta.codeowners.length ? ` (${meta.codeowners.join(", ")})` : ""}.
               </p>
               ${meta.credits.length
                 ? html`

@@ -704,3 +704,46 @@ export function renderHaNav<T extends string>(
     </div>
   `;
 }
+
+export interface HaInitialPanelRoute {
+  tab: "overview" | "custom" | "system";
+  sysTab: "config" | "about";
+  entryId?: string;
+}
+
+/**
+ * Resolve initial panel tab & config_entry from URL query params (e.g. HA Configure redirect `?config_entry=...`)
+ * or fallback to repo-config.yml `panelConfig.startTab`.
+ */
+export function resolveInitialPanelRoute(
+  panelConfig?: { startTab?: string; overviewMode?: string; customSubpage?: { enabled?: boolean } },
+  search = typeof window !== "undefined" ? window.location.search : "",
+): HaInitialPanelRoute {
+  const params = new URLSearchParams(search);
+  const entryId = params.get("config_entry") || undefined;
+  const tabParam = (params.get("tab") || params.get("view") || "").toLowerCase();
+
+  if (entryId || tabParam === "settings" || tabParam === "config") {
+    return { tab: "system", sysTab: "config", entryId };
+  }
+  if (tabParam === "about") {
+    return { tab: "system", sysTab: "about" };
+  }
+  if (tabParam === "custom" && panelConfig?.customSubpage?.enabled !== false) {
+    return { tab: "custom", sysTab: "config" };
+  }
+  if (tabParam === "overview" && panelConfig?.overviewMode !== "disabled") {
+    return { tab: "overview", sysTab: "config" };
+  }
+
+  const start = panelConfig?.startTab;
+  if (start === "settings") return { tab: "system", sysTab: "config" };
+  if (start === "about") return { tab: "system", sysTab: "about" };
+  if (start === "custom" && panelConfig?.customSubpage?.enabled !== false) {
+    return { tab: "custom", sysTab: "config" };
+  }
+  if (panelConfig?.overviewMode === "disabled" && panelConfig?.customSubpage?.enabled !== false) {
+    return { tab: "custom", sysTab: "config" };
+  }
+  return { tab: "overview", sysTab: "config" };
+}

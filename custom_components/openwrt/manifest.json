@@ -19,6 +19,7 @@
   "dependencies": [
     "http",
     "network",
+    "panel_custom",
     "ssdp"
   ],
   "dhcp": [
