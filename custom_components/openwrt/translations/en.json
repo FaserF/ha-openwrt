@@ -29,7 +29,7 @@
           "connection_type": "Connection Type"
         },
         "data_description": {
-          "connection_type": "ubus is the fastest and needs uhttpd-mod-ubus. LuCI RPC needs luci-mod-rpc. SSH needs no web server but is slower and loads the router more."
+          "connection_type": "ubus is the fastest and needs uhttpd-mod-ubus. LuCI RPC needs luci-mod-rpc. SSH needs no web server but is slower and loads the router more. uapi signs in with an API token instead of a password, but tracks clients by DHCP lease only and has no reboot or backups."
         }
       },
       "credentials": {
@@ -294,9 +294,6 @@
     },
     "abort": {
       "already_configured": "This router is already configured.",
-      "already_in_progress": "Configuration flow is already in progress for this router.",
-      "reauth_successful": "Re-authentication was successful.",
-      "reconfigure_successful": "Reconfiguration was successful.",
       "unique_id_mismatch": "The router at this address is not the one this entry was set up with. If the router got a new address, change it with **Reconfigure**.",
       "mqtt_remove_failed": "Could not remove MQTT presence from the router, so nothing was changed. Check the router's connection and try again.\n\n**Error:** {error}",
       "no_host": "Discovered device has no valid host address.",
@@ -1462,7 +1459,7 @@
       "message": "{ip} is not an IPv4 address a device can be given."
     },
     "invalid_hostname": {
-      "message": "{name} is not a valid hostname. Use letters, digits and hyphens, up to 63 characters."
+      "message": "{name} is not a valid hostname. Use dot-separated labels of letters, digits, hyphens and underscores, up to 253 characters."
     },
     "invalid_leasetime": {
       "message": "{leasetime} is not a valid lease time. Use seconds, a number with m, h, d or w, or infinite."
@@ -1490,6 +1487,12 @@
     },
     "mac_in_several_leases": {
       "message": "{mac} is in more than one static lease, so it is not clear which to delete. Remove the duplicate in LuCI."
+    },
+    "reserved_hostname": {
+      "message": "{name} would be read by dnsmasq as an option or an address, not as a hostname."
+    },
+    "lease_not_editable": {
+      "message": "The lease with {mac} cannot be changed by MAC address, because it has wildcard or no MAC addresses. Edit it in LuCI."
     },
     "invalid_dns_name": {
       "message": "{name} is not a valid DNS name. Use dot-separated labels of letters, digits, hyphens and underscores, up to 63 characters each and 253 in all."

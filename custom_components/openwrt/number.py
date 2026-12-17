@@ -116,7 +116,9 @@ async def async_setup_entry(
                     tracked_keys.discard(f"txpower_{radio}")
 
         # Keep tracked_keys in sync with the radios currently present in the data.
-        tracked_keys.intersection_update({f"txpower_{radio}" for radio in current_radios})
+        tracked_keys.intersection_update(
+            {f"txpower_{radio}" for radio in current_radios}
+        )
 
     # Register listener and run initial discovery
     entry.async_on_unload(coordinator.async_add_listener(_async_add_new_entities))

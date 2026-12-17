@@ -394,7 +394,7 @@ def _records(sections: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
 
 async def _save(client: OpenWrtClient, change: Callable[[], Awaitable[None]]) -> None:
     """Commit a change, then reload dnsmasq: it serves DNS even when odhcpd serves DHCP."""
-    await _apply(client, change, "dnsmasq")
+    await _apply(client, change, ("dnsmasq",))
 
 
 async def _handle_list(call: ServiceCall) -> ServiceResponse:

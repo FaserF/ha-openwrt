@@ -29,7 +29,7 @@
           "connection_type": "Verbindungstyp"
         },
         "data_description": {
-          "connection_type": "ubus ist am schnellsten und braucht uhttpd-mod-ubus. LuCI RPC braucht luci-mod-rpc. SSH kommt ohne Webserver aus, ist aber langsamer und belastet den Router mehr."
+          "connection_type": "ubus ist am schnellsten und braucht uhttpd-mod-ubus. LuCI RPC braucht luci-mod-rpc. SSH kommt ohne Webserver aus, ist aber langsamer und belastet den Router mehr. uapi meldet sich mit einem API-Token statt eines Passworts an, erkennt Geräte nur über DHCP-Leases und bietet keinen Neustart und keine Backups."
         }
       },
       "credentials": {
@@ -294,9 +294,6 @@
     },
     "abort": {
       "already_configured": "Dieser Router ist bereits konfiguriert.",
-      "already_in_progress": "Ein Einrichtungs-Vorgang für diesen Router läuft bereits.",
-      "reauth_successful": "Die erneute Authentifizierung war erfolgreich.",
-      "reconfigure_successful": "Die Neukonfiguration war erfolgreich.",
       "unique_id_mismatch": "Der Router unter dieser Adresse ist nicht der, mit dem dieser Eintrag eingerichtet wurde. Wenn der Router eine neue Adresse hat, ändere sie über **Neu konfigurieren**.",
       "mqtt_remove_failed": "Die MQTT-Präsenzerkennung konnte nicht vom Router entfernt werden, daher wurde nichts geändert. Prüfe die Verbindung zum Router und versuche es erneut.\n\n**Fehler:** {error}",
       "no_host": "Das entdeckte Gerät hat keine gültige Host-Adresse.",
@@ -1462,7 +1459,7 @@
       "message": "{ip} ist keine IPv4-Adresse, die ein Gerät erhalten kann."
     },
     "invalid_hostname": {
-      "message": "{name} ist kein gültiger Hostname. Erlaubt sind Buchstaben, Ziffern und Bindestriche, bis zu 63 Zeichen."
+      "message": "{name} ist kein gültiger Hostname. Erlaubt sind durch Punkte getrennte Labels aus Buchstaben, Ziffern, Bindestrichen und Unterstrichen, bis zu 253 Zeichen."
     },
     "invalid_leasetime": {
       "message": "{leasetime} ist keine gültige Lease-Dauer. Erlaubt sind Sekunden, eine Zahl mit m, h, d oder w, oder infinite."
@@ -1490,6 +1487,12 @@
     },
     "mac_in_several_leases": {
       "message": "{mac} ist in mehr als einem statischen Lease enthalten, daher ist unklar, welcher gelöscht werden soll. Entferne das Duplikat in LuCI."
+    },
+    "reserved_hostname": {
+      "message": "{name} würde von dnsmasq als Option oder Adresse gelesen, nicht als Hostname."
+    },
+    "lease_not_editable": {
+      "message": "Der Lease mit {mac} kann nicht über die MAC-Adresse geändert werden, da er Platzhalter-MAC-Adressen oder keine hat. Bearbeite ihn in LuCI."
     },
     "invalid_dns_name": {
       "message": "{name} ist kein gültiger DNS-Name. Erlaubt sind durch Punkte getrennte Labels aus Buchstaben, Ziffern, Bindestrichen und Unterstrichen, je bis zu 63 Zeichen und insgesamt 253."

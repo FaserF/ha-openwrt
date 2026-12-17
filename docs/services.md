@@ -81,7 +81,7 @@ leases:
       expires: 1781000000 # seconds since the epoch, null for an infinite lease
 ```
 
-Hosts that LuCI allows but a MAC address cannot identify (keyed by DUID or hostname, or with wildcard MAC addresses) are listed with `editable: false`. `set_static_lease` and `delete_static_lease` never match or change them; edit them in LuCI. `ip` is shown as stored, so it can be `ignore` or empty.
+Hosts that LuCI allows but a MAC address cannot identify (keyed by DUID or hostname, or with wildcard MAC addresses) are listed with `editable: false`. `set_static_lease` and `delete_static_lease` never match or change them, and refuse (`lease_not_editable`) a `mac` that one of them has; edit them in LuCI. `ip` is shown as stored, so it can be `ignore` or empty.
 
 ## `openwrt.set_static_lease`
 
@@ -91,7 +91,8 @@ How it writes:
 
 - It does nothing while the router has unsaved DHCP changes, from an open LuCI session or an interrupted write, and says so. Revert them in LuCI or with `uci revert dhcp` on the router.
 - A change that fails before it is saved is discarded, and so is one that is cancelled.
-- After it saved the change it reloads the DHCP server: odhcpd when it is the main DHCP server (`maindhcp` set), else dnsmasq. If the reload fails, the change stays saved and the action reports it. Any later `set_static_lease` or `delete_static_lease`, even one that changes nothing, reloads first; deleting the entry that broke the reload is a way to recover.
+- Once the change is saved it reloads dnsmasq, and odhcpd first when that is the main DHCP server (`maindhcp` set), because the names of the leases are served by dnsmasq either way. A change the router rejects reloads nothing. If a reload fails, the change stays saved and the action reports it.
+- A reload that did not finish (it failed, was cancelled, or the commit's answer was lost) is remembered, and the next `set_static_lease` or `delete_static_lease` does it: after its own change, or alone when it changes nothing. Deleting the entry that broke the reload is a way to recover. The memory is in Home Assistant only: reloading the integration or restarting Home Assistant forgets it, and the router then picks the change up with its next reload.
 - An update that changes nothing saves nothing.
 
 Fields:
@@ -99,7 +100,7 @@ Fields:
 - **`config_entry_id`**: The router.
 - **`mac`**: MAC address of the device. A list sets several MAC addresses (one device with several network cards). It is always the complete set: the MAC addresses of the lease that are not in it are removed.
 - **`ip`**: IPv4 address to assign. Unspecified, loopback, multicast, link-local and reserved addresses are refused, and so is an address that lies in the network of none of the router's DHCP pools, because dnsmasq ignores such a reservation. That check is skipped when a pool's network cannot be told (for example a pool on an interface that gets its address by DHCP) or the network config cannot be read, and when an update leaves the address as it is.
-- **`name`**: (Optional) Hostname of the device. When updating, it is kept if omitted.
+- **`name`**: (Optional) Hostname of the device, as LuCI takes it: dot-separated labels of letters, digits, hyphens and underscores, up to 253 characters, with no wildcard. A name dnsmasq would read as an option or an address (`ignore`, `infinite`, a lease time such as `12h` or `30`, an IPv4 address) is refused. When updating, it is kept if omitted.
 - **`dns`**: (Optional) Also publish the hostname as a local DNS name. A new lease with a `name` is published unless this is `false`, as LuCI does; when updating, it is kept if omitted.
 - **`leasetime`**: (Optional) Lease time in seconds, with a unit of `m`, `h`, `d` or `w` (`12h`), or `infinite`. When updating, it is kept if omitted.
 
@@ -109,7 +110,7 @@ Deprecated: use `openwrt.set_static_lease`. It is the same action: it takes the 
 
 ## `openwrt.delete_static_lease`
 
-Deletes every static lease that has one of the given MAC addresses. A MAC address without a lease does nothing, and a MAC address that two leases share (LuCI allows it for different interfaces) is refused, because it is not clear which to delete. Like `set_static_lease`, it does not run while the router has unsaved DHCP changes, and it reloads the DHCP server afterwards.
+Deletes every static lease that has one of the given MAC addresses. A MAC address without a lease does nothing, and a MAC address that two leases share (LuCI allows it for different interfaces) is refused, because it is not clear which to delete. Like `set_static_lease`, it does not run while the router has unsaved DHCP changes, and it reloads the DHCP server afterwards in the same way.
 
 - **`config_entry_id`**: The router (the deprecated `entry_id` is still accepted).
 - **`mac`**: MAC address of the device. A list deletes the leases of all its addresses.

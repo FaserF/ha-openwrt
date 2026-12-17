@@ -175,12 +175,8 @@ def test_register_services_registers_the_dns_actions(hass):
     dns.assert_called_once_with(hass)
 
 
-def _ensure_list(value):
-    return [] if value is None else value if isinstance(value, list) else [value]
-
-
 # the validators of conftest's mocked config_validation validate nothing: use strict ones
-CV = SimpleNamespace(**vars(CV_DHCP), ensure_list=_ensure_list)
+CV = CV_DHCP
 
 
 def register() -> dict[str, Any]:
