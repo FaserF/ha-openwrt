@@ -6,6 +6,7 @@ import logging
 import os
 import shlex
 import time
+from typing import Any
 
 import voluptuous as vol
 from homeassistant.core import (
@@ -615,7 +616,7 @@ uci commit dhcp
         )
 
         # Collect detailed information about connected wireless clients.
-        wireless_clients = []
+        wireless_clients: list[Any] = []
 
         for device in connected:
             if not device.is_wireless or not device.mac:
