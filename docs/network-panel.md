@@ -1,6 +1,6 @@
 # Network X-Ray panel
 
-The integration adds an **OpenWrt X-Ray** entry to the Home Assistant sidebar. It is only shown to administrators. If you hide it with **Edit sidebar**, the panel is still there: open **Settings** > **Devices & services**, then use the gear on the OpenWrt card. The panel has three tabs.
+The integration adds an **OpenWrt X-Ray** entry to the Home Assistant sidebar. It is only shown to administrators. If you hide it with **Edit sidebar**, the panel is still there: open **Settings** > **Devices & services**, select **OpenWrt**, and use **OpenWrt settings** at the top of its page. The panel has three tabs.
 
 ## Overview
 

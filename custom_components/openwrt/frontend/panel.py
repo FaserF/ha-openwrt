@@ -46,8 +46,9 @@ async def async_setup_panel(
         hass,
         webcomponent_name=PANEL_ELEMENT,
         frontend_url_path=PANEL_URL_PATH,
-        # The gear on the integration's card in Settings > Devices & services
-        # opens the panel, also after somebody hides its sidebar item.
+        # Adds an "OpenWrt settings" button to the integration's page in
+        # Settings > Devices & services, which opens the panel even after
+        # somebody hides its sidebar item.
         config_panel_domain=DOMAIN,
         sidebar_title=PANEL_TITLE if show_in_sidebar else None,
         sidebar_icon=PANEL_ICON if show_in_sidebar else None,
