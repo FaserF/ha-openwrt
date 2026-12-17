@@ -1,1 +1,36 @@
-name: Issue Triageon:  issues:    types: [opened]  workflow_dispatch:    inputs:      issue_number:        description: "Issue number to triage"        required: true        type: stringpermissions:  contents: read  issues: write  pull-requests: writejobs:  triage:    if: |      github.event_name == 'workflow_dispatch' ||      (        github.actor != 'faserf-hermes-agent[bot]' &&        !endsWith(github.actor, '[bot]') &&        !startsWith(github.actor, 'app/') &&        github.event.issue.user.type != 'Bot' &&        !endsWith(github.event.issue.user.login, '[bot]') &&        !startsWith(github.event.issue.user.login, 'app/') &&        !contains(github.event.issue.title, 'Dependency Dashboard') &&        !contains(github.event.issue.title, 'Renovate') &&        !contains(github.event.issue.title, 'Dependabot')      )    uses: FaserF/repo-template/.github/workflows/reusable-issue-triage.yml@main    with:      issue_number: ${{ github.event.inputs.issue_number || '' }}    secrets: inherit
+name: Issue Triage
+
+on:
+  issues:
+    types: [opened]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: "Issue number to triage"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  triage:
+    if: |
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.actor != 'faserf-hermes-agent[bot]' &&
+        !endsWith(github.actor, '[bot]') &&
+        !startsWith(github.actor, 'app/') &&
+        github.event.issue.user.type != 'Bot' &&
+        !endsWith(github.event.issue.user.login, '[bot]') &&
+        !startsWith(github.event.issue.user.login, 'app/') &&
+        !contains(github.event.issue.title, 'Dependency Dashboard') &&
+        !contains(github.event.issue.title, 'Renovate') &&
+        !contains(github.event.issue.title, 'Dependabot')
+      )
+    uses: FaserF/repo-template/.github/workflows/reusable-issue-triage.yml@main
+    with:
+      issue_number: ${{ github.event.inputs.issue_number || '' }}
+    secrets: inherit

@@ -29,7 +29,7 @@
           "connection_type": "Connection Type"
         },
         "data_description": {
-          "connection_type": "ubus is the fastest and needs uhttpd-mod-ubus. LuCI RPC needs luci-mod-rpc. SSH needs no web server but is slower and loads the router more."
+          "connection_type": "ubus is the fastest and needs uhttpd-mod-ubus. LuCI RPC needs luci-mod-rpc. SSH needs no web server but is slower and loads the router more. uapi signs in with an API token instead of a password, but tracks clients by DHCP lease only and has no reboot or backups."
         }
       },
       "credentials": {
@@ -294,9 +294,6 @@
     },
     "abort": {
       "already_configured": "This router is already configured.",
-      "already_in_progress": "Configuration flow is already in progress for this router.",
-      "reauth_successful": "Re-authentication was successful.",
-      "reconfigure_successful": "Reconfiguration was successful.",
       "unique_id_mismatch": "The router at this address is not the one this entry was set up with. If the router got a new address, change it with **Reconfigure**.",
       "mqtt_remove_failed": "Could not remove MQTT presence from the router, so nothing was changed. Check the router's connection and try again.\n\n**Error:** {error}",
       "no_host": "Discovered device has no valid host address.",
