@@ -337,7 +337,11 @@
           "gps_modem_port": "GPS-Modem Serieller Port",
           "gps_poll_interval": "GPS-Modem Abfrageintervall (Sekunden)",
           "reverse_dns": "Hostnamen per Reverse-DNS auflösen",
-          "use_hostname_as_name": "Router-Hostnamen als Gerätenamen verwenden und Untergeräte präfixieren"
+          "use_hostname_as_name": "Router-Hostnamen als Gerätenamen verwenden und Untergeräte präfixieren",
+          "enable_syslog_receiver": "UDP-Syslog-Push-Empfänger aktivieren",
+          "syslog_port": "UDP-Syslog-Port",
+          "enable_netflow_receiver": "NetFlow/IPFIX-Push-Empfänger aktivieren",
+          "netflow_port": "UDP-NetFlow/IPFIX-Port"
         },
         "data_description": {
           "update_interval": "Wie oft Home Assistant den Router abfragt. Kürzere Intervalle aktualisieren schneller, belasten den Router aber mehr.",

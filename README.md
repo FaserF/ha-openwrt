@@ -122,7 +122,6 @@ Supports **OpenWrt 25.12** and newer (older versions are supported via `opkg` fa
 
 <div align="center">
 
-
 </div>
 
 ---
@@ -140,7 +139,6 @@ Supports **OpenWrt 25.12** and newer (older versions are supported via `opkg` fa
 ### Home Assistant Marketplace (fka HACS) (Recommended)
 
 This integration is fully compatible with the official **Home Assistant Marketplace (fka HACS)** (and classic Home Assistant Marketplace (fka HACS) setups).
-
 
 > [!NOTE]
 > This integration is available as a custom repository. The pull request for default inclusion is [pending / approved](https://github.com/hacs/default/pull/6270).
@@ -1074,7 +1072,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 <!-- readme:install-start -->
 <!-- ha-marketplace:exclude-start -->
-## 📦 Installation
+## 📌 📦 Installation
 
 ### Home Assistant Marketplace (fka HACS) (Recommended)
 
@@ -1087,7 +1085,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 <!-- readme:install-end -->
 
 <!-- readme:support-start -->
-## ❤️ Support This Project
+## 📌 ❤️ Support This Project
 
 > I maintain this project in my **free time** — bug hunting, new features, and testing on real hardware. Every donation helps keep open-source projects independent and 100% free.
 
@@ -1112,7 +1110,7 @@ Interact with `faserf-hermes-agent[bot]` in issues and pull requests:
 
 Contributions, issues, and feature requests are welcome via the [issues page](https://github.com/FaserF/ha-openwrt/issues).
 
-## 📄 License
+## 📌 📄 License
 
 Distributed under the [MIT License](LICENSE).
 <!-- readme:footer-end -->
