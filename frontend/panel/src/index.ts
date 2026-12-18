@@ -25,7 +25,7 @@ import {
   renderToast,
   resolveInitialPanelRoute,
   submitIntegrationOptionsFlow,
-} from "../../shared/ha-ui";
+} from "@faserf/ha-ui";
 import type { HassLike, XraySnapshot } from "../../shared/types";
 import { renderOpenWrtClients } from "./clients-view";
 import { renderOpenWrtOverview } from "./overview-view";

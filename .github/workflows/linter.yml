@@ -9,6 +9,7 @@ on:
 permissions:
   contents: read
 
+  packages: read
 jobs:
   lint:
     uses: FaserF/repo-template/.github/workflows/reusable-linter.yml@v1

@@ -1,6 +1,6 @@
 import { defineConfig } from "vite";
 import { compression } from "vite-plugin-compression2";
-import { haRepoMetaPlugin } from "./shared/vite-repo-meta.ts";
+import { haRepoMetaPlugin } from "@faserf/ha-ui/vite-repo-meta";
 
 export default defineConfig({
   base: "./",

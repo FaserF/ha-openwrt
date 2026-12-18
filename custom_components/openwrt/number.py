@@ -115,10 +115,14 @@ async def async_setup_entry(
                     entity_registry.async_remove(entity.entity_id)
                     tracked_keys.discard(f"txpower_{radio}")
 
-        # Keep tracked_keys in sync with the radios currently present in the data.
-        tracked_keys.intersection_update(
-            {f"txpower_{radio}" for radio in current_radios}
-        )
+        # Keep tracked_keys in sync with the radios currently present in the data
+        # without discarding non-radio keys such as sqm_*.
+        stale_txpower_keys = {
+            k
+            for k in tracked_keys
+            if k.startswith("txpower_") and k[len("txpower_") :] not in current_radios
+        }
+        tracked_keys.difference_update(stale_txpower_keys)
 
     # Register listener and run initial discovery
     entry.async_on_unload(coordinator.async_add_listener(_async_add_new_entities))

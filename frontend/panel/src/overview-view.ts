@@ -4,7 +4,7 @@ import {
   renderHeroCard,
   renderProgressRing,
   renderStatusPill,
-} from "../../shared/ha-ui";
+} from "@faserf/ha-ui";
 import type { XraySnapshot } from "../../shared/types";
 
 function fmtUptime(secs: number): string {

@@ -4,7 +4,7 @@ import {
   renderEmptyState,
   renderSearchFilterBar,
   renderStatusPill,
-} from "../../shared/ha-ui";
+} from "@faserf/ha-ui";
 import type { ClientNode } from "../../shared/types";
 
 function signalTone(sig: number | null): "pos" | "warn" | "neg" | "neutral" {
