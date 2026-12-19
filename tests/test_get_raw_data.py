@@ -74,7 +74,7 @@ async def test_get_raw_data_service(hass) -> None:
     hass.services = MagicMock()
     registered = {}
 
-    def _capture_register(domain, service, handler, **kwargs):
+    def _capture_register(domain, service, handler, *args, **kwargs):
         registered[(domain, service)] = handler
 
     hass.services.async_register = _capture_register
