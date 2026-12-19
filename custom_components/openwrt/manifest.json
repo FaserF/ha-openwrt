@@ -102,7 +102,7 @@
       "macaddress": "04BF6D*"
     }
   ],
-  "documentation": "https://github.com/FaserF/ha-openwrt",
+  "documentation": "https://faserf.github.io/ha-openwrt/",
   "integration_type": "hub",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/FaserF/ha-openwrt/issues",
