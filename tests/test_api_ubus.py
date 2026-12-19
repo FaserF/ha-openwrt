@@ -2039,13 +2039,13 @@ async def test_ubus_static_leases_skip_invalid_hosts(ubus_client: UbusClient) ->
         },
         "blocked": {
             ".type": "host",
-            "mac": "02-00-00-00-00-02",
+            "mac": "02:00:00:00:00:02",
             "name": "blocked",
             "ip": "ignore",
         },
         "list_ip": {
             ".type": "host",
-            "mac": "02:00:00:00:00:03",
+            "mac": "02-00-00-00-00-03",
             "name": "odd",
             "ip": ["192.168.1.3", "192.168.1.4"],
         },
@@ -2057,9 +2057,8 @@ async def test_ubus_static_leases_skip_invalid_hosts(ubus_client: UbusClient) ->
     ):
         await ubus_client._get_devices_from_static_leases(devices)
 
-    # Dashes are normalised; "ignore" and a list are no address
-    assert set(devices) == {"02:00:00:00:00:02", "02:00:00:00:00:03"}
-    assert devices["02:00:00:00:00:02"].ip == ""
+    # Dashes are normalised; a list is no address
+    assert set(devices) == {"02:00:00:00:00:03"}
     assert devices["02:00:00:00:00:03"].ip == ""
 
 

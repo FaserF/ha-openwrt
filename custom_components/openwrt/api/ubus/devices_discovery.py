@@ -158,8 +158,8 @@ class UbusDevicesDiscoveryMixin:
             for _section, values in sections.items():
                 if not isinstance(values, dict) or values.get(".type") != "host":
                     continue
-                # dnsmasq skips disabled hosts
-                if values.get("enable") == "0":
+                # dnsmasq skips disabled hosts and never serves ip 'ignore'
+                if values.get("enable") == "0" or values.get("ip") == "ignore":
                     continue
                 macs = values.get("mac")
                 if not macs:
@@ -168,7 +168,7 @@ class UbusDevicesDiscoveryMixin:
                 # mac can be a space-separated string or a list
                 mac_list = macs.split() if isinstance(macs, str) else macs
                 ip = values.get("ip")
-                if not isinstance(ip, str) or ip == "ignore":
+                if not isinstance(ip, str):
                     ip = ""
                 name = values.get("name")
                 hostname = name if isinstance(name, str) else ""
