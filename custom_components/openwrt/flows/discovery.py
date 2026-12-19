@@ -484,7 +484,10 @@ class DiscoveryFlowMixin:
         entry = self.hass.config_entries.async_entry_for_domain_unique_id(
             DOMAIN, unique_id
         )
-        if entry is not None and not is_ip_address(entry.data.get(CONF_HOST, "")):
+        if entry is None:
+            return {CONF_HOST: host}
+        # The clients put the host into a URL, so IPv6 is stored in brackets
+        if not is_ip_address(entry.data.get(CONF_HOST, "").strip("[]")):
             return None
         return {CONF_HOST: host}
 

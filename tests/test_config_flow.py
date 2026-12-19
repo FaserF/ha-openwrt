@@ -913,6 +913,8 @@ def _router_discovery(step: str) -> MagicMock:
         ("openwrt.lan", None),
         # Configured by IP: follow the router to its new address
         ("192.168.1.2", {"host": "192.168.1.1"}),
+        # Configured by IPv6, stored in brackets for the URL
+        ("[fd00::1]", {"host": "192.168.1.1"}),
         # Not configured yet: the abort check finds no entry to update
         (None, {"host": "192.168.1.1"}),
     ],
