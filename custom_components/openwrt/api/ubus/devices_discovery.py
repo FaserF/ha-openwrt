@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any
 
 from ..base import ConnectedDevice
@@ -17,6 +18,8 @@ from .exceptions import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+_MAC_ADDRESS = re.compile(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}")
 
 
 class UbusDevicesDiscoveryMixin:
@@ -81,6 +84,8 @@ class UbusDevicesDiscoveryMixin:
                     dev = devices[mac]
                     dev.neighbor_state = dev.neighbor_state or neigh.state
                     dev.interface = dev.interface or neigh.interface
+                    # A static host entry without an ip option knows no address
+                    dev.ip = dev.ip or neigh.ip
                     # Mark wired devices as connected when the kernel's ARP table
                     # shows a recent (/active) entry.
                     if not dev.is_wireless and neigh.state.upper() in active_states:
@@ -138,33 +143,51 @@ class UbusDevicesDiscoveryMixin:
         self, devices: dict[str, ConnectedDevice]
     ) -> None:
         """Populate device list from static DHCP leases in UCI."""
+        if self.dhcp_software == "none":
+            return
         try:
             config = await self._call("uci", "get", {"config": "dhcp"})
             if not config or not isinstance(config, dict):
                 return
 
-            for _section, values in config.items():
-                if values.get(".type") == "host":
-                    macs = values.get("mac")
-                    if not macs:
+            # ubus returns the sections under "values"
+            sections = config.get("values", config)
+            if not isinstance(sections, dict):
+                return
+
+            for _section, values in sections.items():
+                if not isinstance(values, dict) or values.get(".type") != "host":
+                    continue
+                # dnsmasq skips disabled hosts
+                if values.get("enable") == "0":
+                    continue
+                macs = values.get("mac")
+                if not macs:
+                    continue
+
+                # mac can be a space-separated string or a list
+                mac_list = macs.split() if isinstance(macs, str) else macs
+                ip = values.get("ip")
+                if not isinstance(ip, str) or ip == "ignore":
+                    ip = ""
+                name = values.get("name")
+                hostname = name if isinstance(name, str) else ""
+
+                for mac in mac_list:
+                    if not isinstance(mac, str):
                         continue
-
-                    # mac can be a space-separated string or a list
-                    if isinstance(macs, str):
-                        mac_list = macs.split()
-                    else:
-                        mac_list = macs
-
-                    for mac in mac_list:
-                        mac_lower = mac.lower()
-                        if mac_lower not in devices:
-                            devices[mac_lower] = ConnectedDevice(
-                                mac=mac_lower,
-                                ip=values.get("ip", ""),
-                                hostname=values.get("name", ""),
-                                is_wireless=False,
-                                connected=False,
-                            )
+                    mac_lower = mac.lower().replace("-", ":")
+                    # dnsmasq also accepts wildcards such as 00:11:22:*:*:*
+                    if not _MAC_ADDRESS.fullmatch(mac_lower):
+                        continue
+                    if mac_lower not in devices:
+                        devices[mac_lower] = ConnectedDevice(
+                            mac=mac_lower,
+                            ip=ip,
+                            hostname=hostname,
+                            is_wireless=False,
+                            connected=False,
+                        )
         except (
             UbusTimeoutError,
             UbusConnectionError,
