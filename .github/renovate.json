@@ -101,6 +101,19 @@
       ],
       "depNameTemplate": "FaserF/repo-template",
       "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "Track FaserF/repo-template Python wheel URLs in manifest.json and requirements*.txt",
+      "managerFilePatterns": [
+        "/^custom_components/[^/]+/manifest\\.json$/",
+        "/^requirements.*\\.txt$/"
+      ],
+      "matchStrings": [
+        "faserf-(?:ha-templates|addon-sdk)\\s*@\\s*https://github\\.com/FaserF/repo-template/releases/download/(?<currentValue>v[^/]+)/"
+      ],
+      "depNameTemplate": "FaserF/repo-template",
+      "datasourceTemplate": "github-releases"
     }
   ]
 }
