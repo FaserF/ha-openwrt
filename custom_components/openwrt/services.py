@@ -40,6 +40,7 @@ from .const import (
     SERVICE_WOL,
 )
 from .coordinator import OpenWrtDataCoordinator
+from .file_services import register_read_file_service
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -694,3 +695,5 @@ uci commit dhcp
         ),
         supports_response=SupportsResponse.ONLY,
     )
+
+    register_read_file_service(hass)

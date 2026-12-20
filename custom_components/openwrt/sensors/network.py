@@ -17,12 +17,15 @@ from homeassistant.const import (
     UnitOfDataRate,
     UnitOfInformation,
 )
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from ..api.base import NetworkInterface
+from ..api.network_utils import format_ipv6_prefix_assignments
 from ..const import (
     CONF_ENABLE_VPN,
     CONF_MQTT_PRESENCE,
+    DOMAIN,
 )
 from ..coordinator import OpenWrtDataCoordinator
 from .base import (
@@ -109,6 +112,35 @@ def _async_setup_network_sensors(
         if key not in tracked_keys:
             tracked_keys.add(key)
             entities.extend(_create_net_sensors(coordinator, entry, iface))
+        _async_setup_net_address_sensors(
+            coordinator, entry, entities, iface, tracked_keys
+        )
+
+
+def _async_setup_net_address_sensors(
+    coordinator: OpenWrtDataCoordinator,
+    entry: ConfigEntry,
+    entities: list[SensorEntity],
+    iface: NetworkInterface,
+    tracked_keys: set[str],
+) -> None:
+    """Discover address sensors independently from other interface sensors."""
+    address_sensors: list[OpenWrtSensorEntity] = []
+    _create_net_address_sensors(coordinator, entry, iface, address_sensors)
+    if not address_sensors:
+        return
+
+    ent_reg = er.async_get(coordinator.hass)
+    for sensor in address_sensors:
+        unique_id = sensor.unique_id
+        if not unique_id:
+            continue
+        if unique_id in tracked_keys and ent_reg.async_get_entity_id(
+            "sensor", DOMAIN, unique_id
+        ):
+            continue
+        tracked_keys.add(unique_id)
+        entities.append(sensor)
 
 
 def _create_net_sensors(
@@ -116,16 +148,12 @@ def _create_net_sensors(
     entry: ConfigEntry,
     iface: NetworkInterface,
 ) -> list[OpenWrtSensorEntity]:
-    """Create sensors for a network interface."""
+    """Create one-time traffic, status, and rate sensors for an interface."""
     sensors: list[OpenWrtSensorEntity] = []
     iface_name = iface.name
 
     # Traffic sensors (RX/TX)
     _create_net_traffic_sensors(coordinator, entry, iface_name, sensors)
-
-    # Address sensors (IPv4/IPv6) - only create if interface has IP or protocol
-    if iface.ipv4_address or iface.ipv6_address or iface.protocol:
-        _create_net_address_sensors(coordinator, entry, iface, sensors)
 
     # Status sensors (Speed/Uptime)
     _create_net_status_sensors(coordinator, entry, iface_name, sensors)
@@ -261,6 +289,30 @@ def _create_net_address_sensors(
                     ),
                     available_fn=lambda data, n=iface_name: any(
                         i.name == n and i.ipv6_address for i in data.network_interfaces
+                    ),
+                    attrs_fn=lambda data, n=iface_name: next(
+                        (
+                            {
+                                "dns_servers": (
+                                    ", ".join(i.dns_servers)
+                                    if i.dns_servers
+                                    else "none"
+                                ),
+                                "ipv6_prefix": (
+                                    ", ".join(i.ipv6_prefix)
+                                    if i.ipv6_prefix
+                                    else "none"
+                                ),
+                                "ipv6_prefix_assignments": (
+                                    format_ipv6_prefix_assignments(
+                                        i.ipv6_prefix_assignment
+                                    )
+                                ),
+                            }
+                            for i in data.network_interfaces
+                            if i.name == n
+                        ),
+                        {},
                     ),
                 ),
             )

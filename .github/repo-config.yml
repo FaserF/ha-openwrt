@@ -1,0 +1,25 @@
+type: ha-integration
+frontend:
+  enabled: true
+  mode: ha-panel
+deprecated: false
+ha_integration:
+  domain: openwrt
+pages:
+  enabled: true
+sponsors:
+  enabled: true
+  github: FaserF
+  paypal: FaserF
+readme:
+  managed: true
+  owner: FaserF
+  repo_name: ha-openwrt
+  title: OpenWrt
+  tagline: Home Assistant integration for OpenWrt devices
+  docs_url: https://faserf.github.io/ha-openwrt/
+  banner:
+    mode: capsule
+  quick_links: true
+  show_support: true
+  show_agent_commands: true

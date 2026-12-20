@@ -44,7 +44,7 @@ When using the **Ubus** connection method, some sensors may be unavailable (show
 
 ## Required Permissions
 
-For ubus accounts, see the [permissions guide](permissions.md) and [example ACL](examples/ubus-acl.json) for method, UCI configuration and file-path grants. The full-feature example includes root-equivalent shell execution; choose permissions for the features you intend to use.
+For ubus accounts, see the [permissions guide](permissions.md) and [example ACL](https://github.com/FaserF/ha-openwrt/blob/main/docs/examples/ubus-acl.json) for method, UCI configuration and file-path grants. The full-feature example includes root-equivalent shell execution; choose permissions for the features you intend to use.
 
 The integration uses the following subsystems:
 

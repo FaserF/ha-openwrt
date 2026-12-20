@@ -2,7 +2,7 @@
 
 Use this guide to give an existing rpcd login the permissions needed by the
 OpenWrt integration over HTTP/HTTPS, including client discovery. Download the
-[example ACL](examples/ubus-acl.json), review its authority below, then install it
+[example ACL](https://github.com/FaserF/ha-openwrt/blob/main/docs/examples/ubus-acl.json), review its authority below, then install it
 and assign its `homeassistant` group to your login. You need administrative access
 to the router, a working ubus HTTP endpoint, and rpcd's file plugin for file calls.
 For general setup, see [Configuration](configuration.md).

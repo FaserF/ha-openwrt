@@ -30,12 +30,19 @@ from .api.luci_rpc import LuciRpcError
 from .api.ssh import SshError
 from .api.ubus import UbusError
 from .const import (
+    CONF_ENABLE_NETFLOW_RECEIVER,
+    CONF_ENABLE_SYSLOG_RECEIVER,
     CONF_MQTT_MANAGED,
     CONF_MQTT_PASSWORD,
     CONF_MQTT_PRESENCE,
     CONF_MQTT_USERNAME,
+    CONF_NETFLOW_PORT,
+    CONF_SYSLOG_PORT,
     DATA_CLIENT,
     DATA_COORDINATOR,
+    DATA_PUSH_MANAGER,
+    DEFAULT_NETFLOW_PORT,
+    DEFAULT_SYSLOG_PORT,
     DOMAIN,
     PLATFORMS,
     SERVICE_REBOOT,
@@ -49,6 +56,7 @@ from .helpers.mqtt_broker import (
     broker_user_display_name,
 )
 from .llm_api import async_setup_llm_api
+from .push_receiver import OpenWrtPushManager
 from .services import register_services
 from .ws_api import async_setup_ws_api
 
@@ -303,10 +311,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Clear any stale unit_of_measurement overrides from previous versions
     _async_migrate_entity_units(hass, entry)
 
+    push_manager = OpenWrtPushManager(
+        hass=hass,
+        entry_id=entry.entry_id,
+        enable_syslog=bool(entry.options.get(CONF_ENABLE_SYSLOG_RECEIVER, False)),
+        syslog_port=int(entry.options.get(CONF_SYSLOG_PORT, DEFAULT_SYSLOG_PORT)),
+        enable_netflow=bool(entry.options.get(CONF_ENABLE_NETFLOW_RECEIVER, False)),
+        netflow_port=int(entry.options.get(CONF_NETFLOW_PORT, DEFAULT_NETFLOW_PORT)),
+    )
+    await push_manager.async_start()
+
     hass.data.setdefault(DOMAIN, {})
     hass.data[DOMAIN][entry.entry_id] = {
         DATA_COORDINATOR: coordinator,
         DATA_CLIENT: client,
+        DATA_PUSH_MANAGER: push_manager,
     }
 
     await coordinator._async_setup()
@@ -326,6 +345,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(await async_setup_frontend(hass))
+    async_setup_ws_api(hass)
     if (unload_llm := await async_setup_llm_api(hass)) is not None:
         entry.async_on_unload(unload_llm)
 
@@ -374,6 +394,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> 
 
     if unload_ok:
         entry_data = hass.data[DOMAIN].pop(entry.entry_id)
+        if push_manager := entry_data.get(DATA_PUSH_MANAGER):
+            await push_manager.async_stop()
         coordinator: OpenWrtDataCoordinator = entry_data[DATA_COORDINATOR]
         await coordinator.async_shutdown()
 
