@@ -49,24 +49,49 @@ async def ws_xray_snapshot(
         host = entry.data.get(CONF_HOST, entry_id) if entry else entry_id
         dev_info = getattr(data, "device_info", None)
         sys_res = getattr(data, "system_resources", None)
-        conn_devs = list(getattr(data, "connected_devices", []) or [])
+        raw_devs = (
+            getattr(data, "all_connected_devices", None)
+            or getattr(data, "connected_devices", None)
+            or []
+        )
+        conn_devs = [d for d in raw_devs if getattr(d, "connected", True)]
         ssid_by_iface = {
             getattr(w, "name", ""): getattr(w, "ssid", "")
             for w in (getattr(data, "wireless_interfaces", []) or [])
             if getattr(w, "name", "")
         }
+        uptime = int(
+            getattr(sys_res, "uptime", 0) or getattr(dev_info, "uptime", 0) or 0
+        )
+        cpu_raw = float(getattr(sys_res, "cpu_usage", 0) or 0)
+        if cpu_raw <= 0:
+            load_1m = float(getattr(sys_res, "load_1min", 0) or 0)
+            if load_1m > 0:
+                cpu_raw = min(100.0, load_1m * 25.0)
+        mem_raw = float(getattr(sys_res, "memory_used_percent", 0) or 0)
+        if mem_raw <= 0:
+            mem_tot = float(getattr(sys_res, "memory_total", 0) or 0)
+            mem_used = float(getattr(sys_res, "memory_used", 0) or 0)
+            mem_avail = float(getattr(sys_res, "memory_available", 0) or 0)
+            if mem_tot > 0:
+                used = mem_used if mem_used > 0 else max(0.0, mem_tot - mem_avail)
+                mem_raw = (used / mem_tot) * 100.0
+
+        router_name = (
+            getattr(dev_info, "hostname", "")
+            or (entry.title if entry else "")
+            or host
+        )
         routers.append(
             {
                 "entry_id": entry_id,
-                "host": host,
-                "model": getattr(dev_info, "model", "OpenWrt"),
-                "firmware": getattr(dev_info, "firmware_version", ""),
-                "uptime": getattr(dev_info, "uptime", 0),
-                "cpu_load": round(float(getattr(sys_res, "cpu_usage", 0) or 0), 1),
-                "mem_pct": round(
-                    float(getattr(sys_res, "memory_used_percent", 0) or 0), 1
-                ),
-                "online": bool(getattr(coord, "last_update_success", False)),
+                "host": f"{router_name} ({host})" if router_name != host else host,
+                "model": getattr(dev_info, "model", "") or "OpenWrt",
+                "firmware": getattr(dev_info, "firmware_version", "") or "",
+                "uptime": uptime,
+                "cpu_load": round(cpu_raw, 1),
+                "mem_pct": round(mem_raw, 1),
+                "online": bool(getattr(coord, "last_update_success", False) or data is not None),
                 "client_count": len(conn_devs),
             }
         )

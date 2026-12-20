@@ -11,11 +11,14 @@
     "build:release": "npm run build && npm run size",
     "size": "node scripts/check-size.mjs"
   },
-  "dependencies": { "lit": "3.3.3" },
+  "dependencies": {
+    "@faserf/ha-ui": "^5.0.0",
+    "lit": "3.3.3"
+  },
   "devDependencies": {
     "@types/node": "26.6.12",
     "happy-dom": "21.0.4",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vite": "8.4.4",
     "vite-plugin-compression2": "2.5.4",
     "vitest": "5.1.2"

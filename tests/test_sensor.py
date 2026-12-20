@@ -257,7 +257,10 @@ def test_wifi_sensor_section_and_ifname_matching() -> None:
 def test_net_ipv4_sensor_availability() -> None:
     """Test that IPv4 and IPv6 address sensors are only created when an IP is present."""
     from custom_components.openwrt.api.base import NetworkInterface
-    from custom_components.openwrt.sensor import _create_net_sensors
+    from custom_components.openwrt.sensor import (
+        _create_net_address_sensors,
+        _create_net_sensors,
+    )
 
     coordinator = MagicMock()
     entry = MagicMock()
@@ -268,6 +271,28 @@ def test_net_ipv4_sensor_availability() -> None:
         protocol="static",
         ipv4_address="192.168.1.1",
         ipv6_address="2001:db8::1",
+        dns_servers=["2001:4860:4860::8888"],
+        ipv6_prefix=["2001:db8:abcd::/56"],
+        ipv6_prefix_assignment=[
+            {
+                "address": "2001:db8::",
+                "mask": 64,
+                "preferred": 50705,
+                "valid": 50705,
+                "local-address": {
+                    "address": "2001:db8::1",
+                    "mask": 64,
+                },
+            },
+            {
+                "address": "fd12:3456:789a::",
+                "mask": 64,
+                "local-address": {
+                    "address": "fd12:3456:789a::1",
+                    "mask": 64,
+                },
+            },
+        ],
     )
     iface_no_ip_proto = NetworkInterface(
         name="wwan", protocol="dhcp", ipv4_address="", ipv6_address=""
@@ -281,32 +306,126 @@ def test_net_ipv4_sensor_availability() -> None:
     )
     coordinator.last_update_success = True
 
-    sensors_with_ip = _create_net_sensors(coordinator, entry, iface_with_ip)
+    interface_sensors = _create_net_sensors(coordinator, entry, iface_with_ip)
+    assert not any(
+        sensor.entity_description.key in {"net_lan_ipv4", "net_lan_ipv6"}
+        for sensor in interface_sensors
+    )
+
+    address_sensors_with_ip = []
+    _create_net_address_sensors(
+        coordinator, entry, iface_with_ip, address_sensors_with_ip
+    )
     ipv4_sensor_with_ip = next(
-        s for s in sensors_with_ip if s.entity_description.key == "net_lan_ipv4"
+        s for s in address_sensors_with_ip if s.entity_description.key == "net_lan_ipv4"
     )
     assert ipv4_sensor_with_ip.entity_registry_enabled_default is True
     assert ipv4_sensor_with_ip.available is True
     assert ipv4_sensor_with_ip.native_value == "192.168.1.1"
 
     ipv6_sensor_with_ip = next(
-        s for s in sensors_with_ip if s.entity_description.key == "net_lan_ipv6"
+        s for s in address_sensors_with_ip if s.entity_description.key == "net_lan_ipv6"
     )
     assert ipv6_sensor_with_ip.entity_registry_enabled_default is False
     assert ipv6_sensor_with_ip.available is True
     assert ipv6_sensor_with_ip.native_value == "2001:db8::1"
+    assert ipv6_sensor_with_ip.extra_state_attributes == {
+        "dns_servers": "2001:4860:4860::8888",
+        "ipv6_prefix": "2001:db8:abcd::/56",
+        "ipv6_prefix_assignments": [
+            {
+                "prefix": "2001:db8::/64",
+                "local_address": "2001:db8::1/64",
+                "preferred": 50705,
+                "valid": 50705,
+            },
+            {
+                "prefix": "fd12:3456:789a::/64",
+                "local_address": "fd12:3456:789a::1/64",
+            },
+        ],
+    }
 
-    sensors_no_ip = _create_net_sensors(coordinator, entry, iface_no_ip_proto)
-    assert not any(s.entity_description.key == "net_wwan_ipv4" for s in sensors_no_ip)
-    assert not any(s.entity_description.key == "net_wwan_ipv6" for s in sensors_no_ip)
-
-    sensors_physical = _create_net_sensors(coordinator, entry, iface_physical_only)
-    assert not any(
-        s.entity_description.key == "net_lan1_ipv4" for s in sensors_physical
+    address_sensors_no_ip = []
+    _create_net_address_sensors(
+        coordinator, entry, iface_no_ip_proto, address_sensors_no_ip
     )
     assert not any(
-        s.entity_description.key == "net_lan1_ipv6" for s in sensors_physical
+        s.entity_description.key == "net_wwan_ipv4" for s in address_sensors_no_ip
     )
+    assert not any(
+        s.entity_description.key == "net_wwan_ipv6" for s in address_sensors_no_ip
+    )
+
+    address_sensors_physical = []
+    _create_net_address_sensors(
+        coordinator, entry, iface_physical_only, address_sensors_physical
+    )
+    assert not any(
+        s.entity_description.key == "net_lan1_ipv4" for s in address_sensors_physical
+    )
+    assert not any(
+        s.entity_description.key == "net_lan1_ipv6" for s in address_sensors_physical
+    )
+
+
+def test_network_address_sensor_is_added_when_address_appears_later() -> None:
+    """Address sensors are retried independently from one-time interface sensors."""
+    from custom_components.openwrt.api.base import NetworkInterface
+    from custom_components.openwrt.sensors.network import _async_setup_network_sensors
+
+    coordinator = MagicMock()
+    coordinator.hass = MagicMock()
+    coordinator.data = OpenWrtData(
+        network_interfaces=[NetworkInterface(name="lan", protocol="dhcp")]
+    )
+    entry = MagicMock()
+    entry.entry_id = "test_entry"
+    entry.options = {}
+    tracked_keys: set[str] = set()
+    entity_registry = MagicMock()
+    entity_registry.async_get_entity_id.return_value = None
+
+    with patch(
+        "custom_components.openwrt.sensors.network.er.async_get",
+        return_value=entity_registry,
+    ):
+        first_entities: list = []
+        _async_setup_network_sensors(
+            coordinator, entry, first_entities, MagicMock(), tracked_keys
+        )
+        assert not any(
+            sensor.entity_description.key == "net_lan_ipv6" for sensor in first_entities
+        )
+
+        coordinator.data = OpenWrtData(
+            network_interfaces=[
+                NetworkInterface(
+                    name="lan",
+                    protocol="dhcp",
+                    ipv6_address="2001:db8::1",
+                )
+            ]
+        )
+        second_entities: list = []
+        _async_setup_network_sensors(
+            coordinator, entry, second_entities, MagicMock(), tracked_keys
+        )
+
+        assert [
+            sensor.entity_description.key
+            for sensor in second_entities
+            if sensor.entity_description.key.startswith("net_lan_")
+        ] == ["net_lan_ipv6"]
+
+        entity_registry.async_get_entity_id.return_value = "sensor.lan_ipv6"
+        third_entities: list = []
+        _async_setup_network_sensors(
+            coordinator, entry, third_entities, MagicMock(), tracked_keys
+        )
+        assert not any(
+            sensor.entity_description.key == "net_lan_ipv6" for sensor in third_entities
+        )
 
 
 async def test_wifi_sensor_cleanup_preserves_sensors_matching_ifname_or_radio() -> None:
@@ -756,6 +875,67 @@ async def test_temperature_sensor_returns_after_cleanup() -> None:
         e.entity_description.key for c in add_entities.call_args_list for e in c.args[0]
     ]
     assert "temperature" in added
+
+
+@pytest.mark.parametrize(
+    ("family", "interfaces", "last_update_success", "should_remove"),
+    [
+        ("ipv4", [("lan", "")], True, False),
+        ("ipv6", [("lan", "")], True, False),
+        ("ipv6", [("wan", "")], True, True),
+        ("ipv6", [], True, False),
+        ("ipv6", [("wan", "")], False, False),
+    ],
+)
+async def test_network_address_cleanup_preserves_registry_when_address_is_missing(
+    family: str,
+    interfaces: list[tuple[str, str]],
+    last_update_success: bool,
+    should_remove: bool,
+) -> None:
+    """Only prune address entities when a successful snapshot omits the interface."""
+    from custom_components.openwrt.api.base import NetworkInterface
+    from custom_components.openwrt.sensor import async_setup_entry
+
+    hass = MagicMock()
+    entry = MagicMock()
+    entry.entry_id = "test_entry"
+    entry.data = {}
+    entry.options = {}
+    coordinator = MagicMock()
+    coordinator.data = OpenWrtData(
+        network_interfaces=[
+            NetworkInterface(name=name, ipv6_address=address)
+            for name, address in interfaces
+        ]
+    )
+    coordinator.last_update_success = last_update_success
+    coordinator.hass = hass
+    hass.data = {"openwrt": {entry.entry_id: {"coordinator": coordinator}}}
+    jobs: list = []
+    hass.add_job = jobs.append
+    entity_registry = MagicMock()
+    address_entity = MagicMock(
+        domain="sensor",
+        entity_id=f"sensor.lan_{family}",
+        unique_id=f"test_entry_net_lan_{family}",
+    )
+
+    with (
+        patch(
+            "custom_components.openwrt.sensor.er.async_get",
+            return_value=entity_registry,
+        ),
+        patch(
+            "custom_components.openwrt.sensor.er.async_entries_for_config_entry",
+            return_value=[address_entity],
+        ),
+    ):
+        await async_setup_entry(hass, entry, MagicMock())
+        for job in jobs:
+            job()
+
+    assert entity_registry.async_remove.called is should_remove
 
 
 async def test_ssh_ignores_a_zero_hwmon_reading() -> None:

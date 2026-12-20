@@ -345,6 +345,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(await async_setup_frontend(hass))
+    async_setup_ws_api(hass)
     if (unload_llm := await async_setup_llm_api(hass)) is not None:
         entry.async_on_unload(unload_llm)
 

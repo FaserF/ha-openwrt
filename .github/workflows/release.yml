@@ -73,15 +73,16 @@ on:
 permissions:
   contents: write
 
+  packages: write
 jobs:
   release:
-    uses: FaserF/repo-template/.github/workflows/reusable-release.yml@v1.5.3
+    uses: FaserF/repo-template/.github/workflows/reusable-release.yml@v5
     with:
       tag_name: ${{ github.event_name == 'push' && github.ref_name || '' }}
       channel: ${{ github.event_name == 'workflow_dispatch' && inputs.channel || 'stable' }}
       bump_level: ${{ github.event_name == 'workflow_dispatch' && inputs.bump_level || 'patch' }}
       version_override: ${{ github.event_name == 'workflow_dispatch' && inputs.version_override || '' }}
-      sync_counterpart: ${{ github.event_name == 'workflow_dispatch' && inputs.sync_counterpart != false || true }}
+      sync_counterpart: ${{ github.event_name != 'workflow_dispatch' || inputs.sync_counterpart != false }}
       re_release: ${{ github.event_name == 'workflow_dispatch' && inputs.re_release || false }}
       prerelease: ${{ github.event_name == 'workflow_dispatch' && inputs.prerelease || 'auto' }}
       draft: ${{ github.event_name == 'workflow_dispatch' && inputs.draft || false }}
