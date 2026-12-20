@@ -571,7 +571,7 @@ class OpenWrtDataCoordinator(
             now_time = self.hass.loop.time()
             if now_time - self._last_gps_check >= gps_interval:
                 self._last_gps_check = now_time
-                from .helpers.gps import async_update_gps_location
+                from ..helpers.gps import async_update_gps_location
 
                 data.qmodem_info.gps_last_update_attempted = dt_util.now()
 
