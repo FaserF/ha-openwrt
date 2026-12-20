@@ -371,32 +371,29 @@ async def async_setup_entry(
                     tracked_keys.discard(unique_id)
                     continue
 
-            # Cleanup orphaned network address sensors for physical devices, removed interfaces, or interfaces without an IP
-            if unique_id.startswith(f"{entry.entry_id}_net_") and coordinator.data:
-                if unique_id.endswith("_ipv4"):
+            # Cleanup orphaned network address sensors for physical devices and removed interfaces.
+            # Make sure to keep address sensor registry entries while an interface is present but
+            # temporarily has no address. Only prune them when the interface itself is gone.
+            if (
+                unique_id.startswith(f"{entry.entry_id}_net_")
+                and coordinator.data
+                and coordinator.last_update_success
+                and coordinator.data.network_interfaces
+            ):
+                network_key = unique_id.removeprefix(f"{entry.entry_id}_net_")
+                interface_name, separator, family = network_key.rpartition("_")
+                if separator and family in {"ipv4", "ipv6"}:
                     matched_iface = next(
                         (
-                            i
-                            for i in coordinator.data.network_interfaces
-                            if f"_net_{i.name}_ipv4" in unique_id
+                            iface
+                            for iface in coordinator.data.network_interfaces
+                            if iface.name == interface_name
                         ),
                         None,
                     )
-                    if not matched_iface or not matched_iface.ipv4_address:
+                    if not matched_iface:
                         ent_reg.async_remove(ent.entity_id)
-                        continue
-                elif unique_id.endswith("_ipv6"):
-                    matched_iface = next(
-                        (
-                            i
-                            for i in coordinator.data.network_interfaces
-                            if f"_net_{i.name}_ipv6" in unique_id
-                        ),
-                        None,
-                    )
-                    if not matched_iface or not matched_iface.ipv6_address:
-                        ent_reg.async_remove(ent.entity_id)
-                        continue
+                        tracked_keys.discard(unique_id)
 
     hass.add_job(_async_cleanup_entities)
 

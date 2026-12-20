@@ -16,6 +16,7 @@ from ..base import (
     WireGuardPeer,
     parse_mwan_track_metrics,
 )
+from ..network_utils import format_ipv6_prefixes, get_ipv6_assigned_address
 from .exceptions import LuciRpcError
 from .network_wireless import LuciRpcNetworkWirelessMixin
 
@@ -220,6 +221,16 @@ class LuciRpcNetworkMixin(LuciRpcNetworkWirelessMixin):
                     if ipv6:
                         iface.ipv6_address = ipv6[0].get("address", "")
                     iface.dns_servers = iface_data.get("dns-server", [])
+                    iface.ipv6_prefix = format_ipv6_prefixes(
+                        iface_data.get("ipv6-prefix", [])
+                    )
+                    iface.ipv6_prefix_assignment = iface_data.get(
+                        "ipv6-prefix-assignment", []
+                    )
+                    if not iface.ipv6_address:
+                        iface.ipv6_address = get_ipv6_assigned_address(
+                            iface.ipv6_prefix_assignment
+                        )
                     interfaces.append(iface)
 
         except Exception:  # noqa: BLE001

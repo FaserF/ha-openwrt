@@ -88,6 +88,34 @@ async def test_ssh_get_device_info(ssh_client: SshClient):
 
 
 @pytest.mark.asyncio
+async def test_ssh_network_interfaces_fallback_to_ipv6_prefix_assignment(
+    ssh_client: SshClient,
+) -> None:
+    """Use the first assigned local address when ubus has no IPv6 addresses."""
+    dump = (
+        '{"interface":[{"interface":"lan","up":true,"ipv6-address":[] ,'
+        '"ipv6-prefix":[{"address":"2001:db8:abcd::","mask":56}],'
+        '"ipv6-prefix-assignment":['
+        '{"address":"2001:db8::","mask":64,'
+        '"preferred":50705,"valid":50705,'
+        '"local-address":{"address":"2001:db8::1","mask":64}},'
+        '{"address":"fd12:3456:789a::","mask":64,'
+        '"local-address":{"address":"fd12:3456:789a::1","mask":64}}]}]}'
+    )
+    with patch.object(
+        ssh_client,
+        "_exec",
+        new_callable=AsyncMock,
+        side_effect=[dump, ""],
+    ):
+        interfaces = await ssh_client.get_network_interfaces()
+
+    assert interfaces[0].ipv6_address == "2001:db8::1"
+    assert interfaces[0].ipv6_prefix == ["2001:db8:abcd::/56"]
+    assert len(interfaces[0].ipv6_prefix_assignment) == 2
+
+
+@pytest.mark.asyncio
 async def test_ssh_keeps_disabled_radio_when_another_radio_is_active(
     ssh_client: SshClient,
 ) -> None:
