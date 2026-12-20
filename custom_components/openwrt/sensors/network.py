@@ -111,11 +111,7 @@ def _async_setup_network_sensors(
         key = f"net_iface_{iface.name}"
         if key not in tracked_keys:
             tracked_keys.add(key)
-            entities.extend(
-                _create_net_sensors(
-                    coordinator, entry, iface, include_address_sensors=False
-                )
-            )
+            entities.extend(_create_net_sensors(coordinator, entry, iface))
         _async_setup_net_address_sensors(
             coordinator, entry, entities, iface, tracked_keys
         )
@@ -151,21 +147,13 @@ def _create_net_sensors(
     coordinator: OpenWrtDataCoordinator,
     entry: ConfigEntry,
     iface: NetworkInterface,
-    *,
-    include_address_sensors: bool = True,
 ) -> list[OpenWrtSensorEntity]:
-    """Create sensors for a network interface."""
+    """Create one-time traffic, status, and rate sensors for an interface."""
     sensors: list[OpenWrtSensorEntity] = []
     iface_name = iface.name
 
     # Traffic sensors (RX/TX)
     _create_net_traffic_sensors(coordinator, entry, iface_name, sensors)
-
-    # Address sensors (IPv4/IPv6) - only create if interface has IP or protocol
-    if include_address_sensors and (
-        iface.ipv4_address or iface.ipv6_address or iface.protocol
-    ):
-        _create_net_address_sensors(coordinator, entry, iface, sensors)
 
     # Status sensors (Speed/Uptime)
     _create_net_status_sensors(coordinator, entry, iface_name, sensors)
