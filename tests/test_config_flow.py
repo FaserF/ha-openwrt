@@ -886,3 +886,65 @@ async def test_selective_tracking_populates_saved_macs(hass) -> None:
 
         assert manual_key.default() == saved_manual
         assert tracked_key.default() == saved_tracked
+
+
+def _router_discovery(step: str) -> MagicMock:
+    """Return discovery info for the router at 192.168.1.1 from one source."""
+    info = MagicMock()
+    if step == "ssdp":
+        info.ssdp_location = "http://192.168.1.1:5000/rootDesc.xml"
+        info.upnp = {"serialNumber": "D4BC52123456"}
+    elif step == "dhcp":
+        info.ip = "192.168.1.1"
+        info.hostname = "OpenWrt"
+        info.macaddress = "D4BC52123456"
+    else:
+        info.host = "192.168.1.1"
+        info.name = "OpenWrt._luci._tcp.local."
+        info.properties = {"mac": "D4:BC:52:12:34:56"}
+    return info
+
+
+@pytest.mark.parametrize("step", ["ssdp", "dhcp", "zeroconf"])
+@pytest.mark.parametrize(
+    ("configured_host", "expected_updates"),
+    [
+        # Configured by hostname: keep it, its TLS certificate may name it
+        ("openwrt.lan", None),
+        # Configured by IP: follow the router to its new address
+        ("192.168.1.2", {"host": "192.168.1.1"}),
+        # Configured by IPv6, stored in brackets for the URL
+        ("[fd00::1]", {"host": "192.168.1.1"}),
+        # Not configured yet: the abort check finds no entry to update
+        (None, {"host": "192.168.1.1"}),
+    ],
+)
+async def test_discovery_keeps_configured_hostname(
+    hass, step, configured_host, expected_updates
+) -> None:
+    """Test discovery replaces a configured IP but never a configured hostname."""
+    from custom_components.openwrt.config_flow import OpenWrtConfigFlow
+
+    flow = OpenWrtConfigFlow()
+    flow.hass = hass
+    flow.context = {}
+    entry = None
+    if configured_host is not None:
+        entry = MagicMock()
+        entry.data = {"host": configured_host}
+    hass.config_entries.async_entry_for_domain_unique_id.return_value = entry
+
+    with (
+        patch.object(flow, "_async_abort_entries_match"),
+        patch.object(flow, "async_set_unique_id") as set_unique_id,
+        patch.object(flow, "_abort_if_unique_id_configured") as abort,
+        patch.object(flow, "_async_probe_router", return_value=None),
+    ):
+        result = await getattr(flow, f"async_step_{step}")(_router_discovery(step))
+
+    assert result["reason"] == "not_openwrt"
+    set_unique_id.assert_called_once_with("d4:bc:52:12:34:56")
+    abort.assert_called_once_with(updates=expected_updates)
+    hass.config_entries.async_entry_for_domain_unique_id.assert_called_once_with(
+        "openwrt", "d4:bc:52:12:34:56"
+    )

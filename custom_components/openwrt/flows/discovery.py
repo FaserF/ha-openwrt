@@ -19,7 +19,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.helpers.service_info.ssdp import SsdpServiceInfo
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
-from homeassistant.util.network import is_private
+from homeassistant.util.network import is_ip_address, is_private
 
 from ..const import (
     CONF_CONNECTION_TYPE,
@@ -474,6 +474,23 @@ class DiscoveryFlowMixin:
                 continue
         return False
 
+    def _host_update(self, unique_id: str, host: str) -> dict[str, Any] | None:
+        """Return the host update for the router this discovery matched.
+
+        Discovery reports the address it saw. A router configured by hostname
+        keeps it: the hostname can be what its TLS certificate is issued for,
+        so replacing it with the IP fails certificate verification.
+        """
+        entry = self.hass.config_entries.async_entry_for_domain_unique_id(
+            DOMAIN, unique_id
+        )
+        if entry is None:
+            return {CONF_HOST: host}
+        # The clients put the host into a URL, so IPv6 is stored in brackets
+        if not is_ip_address(entry.data.get(CONF_HOST, "").strip("[]")):
+            return None
+        return {CONF_HOST: host}
+
     async def async_step_ssdp(
         self,
         discovery_info: SsdpServiceInfo,
@@ -495,7 +512,9 @@ class DiscoveryFlowMixin:
                 dr.format_mac(serial) if ":" in serial or len(serial) == 12 else serial
             )
             await self.async_set_unique_id(unique_id)
-            self._abort_if_unique_id_configured(updates={CONF_HOST: host})
+            self._abort_if_unique_id_configured(
+                updates=self._host_update(unique_id, host)
+            )
         else:
             await self.async_set_unique_id(host)
             self._abort_if_unique_id_configured()
@@ -528,8 +547,9 @@ class DiscoveryFlowMixin:
         host = discovery_info.ip
         mac = discovery_info.macaddress
         self._async_abort_entries_match({CONF_HOST: host})
-        await self.async_set_unique_id(dr.format_mac(mac))
-        self._abort_if_unique_id_configured(updates={CONF_HOST: host})
+        unique_id = dr.format_mac(mac)
+        await self.async_set_unique_id(unique_id)
+        self._abort_if_unique_id_configured(updates=self._host_update(unique_id, host))
 
         probe_result = await self._async_probe_router(host, discovery_info.hostname)
         if not probe_result:
@@ -558,8 +578,11 @@ class DiscoveryFlowMixin:
         # Zeroconf properties might have MAC
         mac = discovery_info.properties.get("mac")
         if mac:
-            await self.async_set_unique_id(dr.format_mac(mac))
-            self._abort_if_unique_id_configured(updates={CONF_HOST: host})
+            unique_id = dr.format_mac(mac)
+            await self.async_set_unique_id(unique_id)
+            self._abort_if_unique_id_configured(
+                updates=self._host_update(unique_id, host)
+            )
         else:
             await self.async_set_unique_id(host)
             self._abort_if_unique_id_configured()
