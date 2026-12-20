@@ -270,6 +270,26 @@ def test_net_ipv4_sensor_availability() -> None:
         ipv6_address="2001:db8::1",
         dns_servers=["2001:4860:4860::8888"],
         ipv6_prefix=["2001:db8:abcd::/56"],
+        ipv6_prefix_assignment=[
+            {
+                "address": "2001:db8::",
+                "mask": 64,
+                "preferred": 50705,
+                "valid": 50705,
+                "local-address": {
+                    "address": "2001:db8::1",
+                    "mask": 64,
+                },
+            },
+            {
+                "address": "fd12:3456:789a::",
+                "mask": 64,
+                "local-address": {
+                    "address": "fd12:3456:789a::1",
+                    "mask": 64,
+                },
+            },
+        ],
     )
     iface_no_ip_proto = NetworkInterface(
         name="wwan", protocol="dhcp", ipv4_address="", ipv6_address=""
@@ -300,6 +320,18 @@ def test_net_ipv4_sensor_availability() -> None:
     assert ipv6_sensor_with_ip.extra_state_attributes == {
         "dns_servers": "2001:4860:4860::8888",
         "ipv6_prefix": "2001:db8:abcd::/56",
+        "ipv6_prefix_assignments": [
+            {
+                "prefix": "2001:db8::/64",
+                "local_address": "2001:db8::1/64",
+                "preferred": 50705,
+                "valid": 50705,
+            },
+            {
+                "prefix": "fd12:3456:789a::/64",
+                "local_address": "fd12:3456:789a::1/64",
+            },
+        ],
     }
 
     sensors_no_ip = _create_net_sensors(coordinator, entry, iface_no_ip_proto)

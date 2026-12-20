@@ -20,6 +20,7 @@ from homeassistant.const import (
 from homeassistant.util import dt as dt_util
 
 from ..api.base import NetworkInterface
+from ..api.network_utils import format_ipv6_prefix_assignments
 from ..const import (
     CONF_ENABLE_VPN,
     CONF_MQTT_PRESENCE,
@@ -274,6 +275,11 @@ def _create_net_address_sensors(
                                     ", ".join(i.ipv6_prefix)
                                     if i.ipv6_prefix
                                     else "none"
+                                ),
+                                "ipv6_prefix_assignments": (
+                                    format_ipv6_prefix_assignments(
+                                        i.ipv6_prefix_assignment
+                                    )
                                 ),
                             }
                             for i in data.network_interfaces

@@ -257,17 +257,38 @@ async def test_ubus_get_device_info_mac_shell_fallback(ubus_client: UbusClient):
 
 
 @pytest.mark.asyncio
-async def test_ubus_network_interfaces_include_ipv6_prefix(ubus_client: UbusClient):
+async def test_ubus_network_interfaces_fallback_to_ipv6_prefix_assignment(
+    ubus_client: UbusClient,
+):
     """Format IPv6 prefixes and prefix lengths from the ubus interface dump."""
     with patch.object(ubus_client, "_call", new_callable=AsyncMock) as mock_call:
         mock_call.side_effect = [
             {
                 "interface": [
                     {
-                        "interface": "wan",
+                        "interface": "lan",
                         "up": True,
-                        "ipv6-prefix": [
-                            {"address": "2001:db8:abcd::", "mask": 56}
+                        "ipv6-address": [],
+                        "ipv6-prefix": [{"address": "2001:db8:abcd::", "mask": 56}],
+                        "ipv6-prefix-assignment": [
+                            {
+                                "address": "2001:db8::",
+                                "mask": 64,
+                                "preferred": 50705,
+                                "valid": 50705,
+                                "local-address": {
+                                    "address": "2001:db8::1",
+                                    "mask": 64,
+                                },
+                            },
+                            {
+                                "address": "fd12:3456:789a::",
+                                "mask": 64,
+                                "local-address": {
+                                    "address": "fd12:3456:789a::1",
+                                    "mask": 64,
+                                },
+                            },
                         ],
                     }
                 ]
@@ -277,7 +298,9 @@ async def test_ubus_network_interfaces_include_ipv6_prefix(ubus_client: UbusClie
 
         interfaces = await ubus_client.get_network_interfaces()
 
+    assert interfaces[0].ipv6_address == "2001:db8::1"
     assert interfaces[0].ipv6_prefix == ["2001:db8:abcd::/56"]
+    assert len(interfaces[0].ipv6_prefix_assignment) == 2
 
 
 @pytest.mark.asyncio
