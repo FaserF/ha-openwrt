@@ -28,7 +28,7 @@ The Home Assistant OpenWrt integration includes an **automated provisioning feat
 4. Configure UCI and RPC permissions.
 5. Restart the required services (`rpcd` and `uhttpd`) to apply the changes.
 
-This separates integration credentials from your root password, but grants broad permissions for the supported monitoring and control features. Read the [permissions guide](docs/permissions.md) before granting this level of access. HTTPS protects credentials in transit; it does not reduce the authority granted by the ACL.
+This separates integration credentials from your root password, but grants broad permissions for the supported monitoring and control features. Read the [permissions guide](https://github.com/FaserF/ha-openwrt/blob/main/docs/permissions.md) before granting this level of access. HTTPS protects credentials in transit; it does not reduce the authority granted by the ACL.
 
 ### Manual Alternative: Creating a Dedicated Ubus User
 
@@ -42,8 +42,8 @@ If you prefer to set up the permissions manually, follow these steps:
    passwd homeassistant
    ```
 
-2. **Choose the ACL permissions** using the [permissions guide](docs/permissions.md)
-   and [example ACL](docs/examples/ubus-acl.json). Method grants, UCI configuration
+2. **Choose the ACL permissions** using the [permissions guide](https://github.com/FaserF/ha-openwrt/blob/main/docs/permissions.md)
+   and [example ACL](https://github.com/FaserF/ha-openwrt/blob/main/docs/examples/ubus-acl.json). Method grants, UCI configuration
    grants, and file-path grants are separate checks. The full-feature example
    authorizes `/bin/sh` and is root-equivalent; a narrower profile supports only
    the operations it permits. Preserve unrelated groups when updating an existing

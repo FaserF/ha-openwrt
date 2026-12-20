@@ -49,7 +49,7 @@ working: interface totals and the client list are fetched separately.
    information. Expect individual client devices to appear once discovery
    succeeds and the configured filters allow them.
 
-The [example ACL](examples/ubus-acl.json) also covers optional controls and shell
+The [example ACL](https://github.com/FaserF/ha-openwrt/blob/main/docs/examples/ubus-acl.json) also covers optional controls and shell
 commands. Read its authority warning before installing the full profile; native
 Wi-Fi discovery does not by itself require unrestricted shell execution.
 
