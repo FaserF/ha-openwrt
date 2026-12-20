@@ -1,4 +1,4 @@
-# Security Best Practices for Home Assistant OpenWrt Integration
+## Security Best Practices for Home Assistant OpenWrt Integration
 
 When integrating your OpenWrt router with Home Assistant, it is highly recommended to follow security best practices to protect your network infrastructure. Giving Home Assistant root access to your router can be a significant security risk.
 
