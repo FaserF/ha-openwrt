@@ -88,6 +88,24 @@ async def test_ssh_get_device_info(ssh_client: SshClient):
 
 
 @pytest.mark.asyncio
+async def test_ssh_network_interfaces_include_ipv6_prefix(ssh_client: SshClient) -> None:
+    """Parse IPv6 prefixes and prefix lengths from the ubus interface dump."""
+    dump = (
+        '{"interface":[{"interface":"wan","up":true,"ipv6-prefix":['
+        '{"address":"2001:db8:abcd::","mask":56}]}]}'
+    )
+    with patch.object(
+        ssh_client,
+        "_exec",
+        new_callable=AsyncMock,
+        side_effect=[dump, ""],
+    ):
+        interfaces = await ssh_client.get_network_interfaces()
+
+    assert interfaces[0].ipv6_prefix == ["2001:db8:abcd::/56"]
+
+
+@pytest.mark.asyncio
 async def test_ssh_keeps_disabled_radio_when_another_radio_is_active(
     ssh_client: SshClient,
 ) -> None:

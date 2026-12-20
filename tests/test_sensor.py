@@ -268,6 +268,8 @@ def test_net_ipv4_sensor_availability() -> None:
         protocol="static",
         ipv4_address="192.168.1.1",
         ipv6_address="2001:db8::1",
+        dns_servers=["2001:4860:4860::8888"],
+        ipv6_prefix=["2001:db8:abcd::/56"],
     )
     iface_no_ip_proto = NetworkInterface(
         name="wwan", protocol="dhcp", ipv4_address="", ipv6_address=""
@@ -295,6 +297,10 @@ def test_net_ipv4_sensor_availability() -> None:
     assert ipv6_sensor_with_ip.entity_registry_enabled_default is False
     assert ipv6_sensor_with_ip.available is True
     assert ipv6_sensor_with_ip.native_value == "2001:db8::1"
+    assert ipv6_sensor_with_ip.extra_state_attributes == {
+        "dns_servers": "2001:4860:4860::8888",
+        "ipv6_prefix": "2001:db8:abcd::/56",
+    }
 
     sensors_no_ip = _create_net_sensors(coordinator, entry, iface_no_ip_proto)
     assert not any(s.entity_description.key == "net_wwan_ipv4" for s in sensors_no_ip)

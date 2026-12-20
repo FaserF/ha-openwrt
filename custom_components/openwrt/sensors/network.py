@@ -262,6 +262,25 @@ def _create_net_address_sensors(
                     available_fn=lambda data, n=iface_name: any(
                         i.name == n and i.ipv6_address for i in data.network_interfaces
                     ),
+                    attrs_fn=lambda data, n=iface_name: next(
+                        (
+                            {
+                                "dns_servers": (
+                                    ", ".join(i.dns_servers)
+                                    if i.dns_servers
+                                    else "none"
+                                ),
+                                "ipv6_prefix": (
+                                    ", ".join(i.ipv6_prefix)
+                                    if i.ipv6_prefix
+                                    else "none"
+                                ),
+                            }
+                            for i in data.network_interfaces
+                            if i.name == n
+                        ),
+                        {},
+                    ),
                 ),
             )
         )

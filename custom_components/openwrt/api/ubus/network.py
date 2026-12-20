@@ -15,6 +15,7 @@ from ..base import (
     WireGuardPeer,
     parse_mwan_track_metrics,
 )
+from ..network_utils import format_ipv6_prefixes
 from .exceptions import UbusError
 from .network_wireless import UbusNetworkWirelessMixin
 
@@ -194,9 +195,9 @@ class UbusNetworkMixin(UbusNetworkWirelessMixin):
                 iface.ipv6_address = ipv6_addrs[0].get("address", "")
 
             iface.dns_servers = iface_data.get("dns-server", [])
-            iface.ipv6_prefix = [
-                p.get("address", "") for p in iface_data.get("ipv6-prefix", [])
-            ]
+            iface.ipv6_prefix = format_ipv6_prefixes(
+                iface_data.get("ipv6-prefix", [])
+            )
             iface.ipv6_prefix_assignment = iface_data.get("ipv6-prefix-assignment", [])
 
             # Apply statistics and link status

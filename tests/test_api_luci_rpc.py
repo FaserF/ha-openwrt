@@ -552,7 +552,7 @@ async def test_luci_get_network_interfaces_stats(luci_client: LuciRpcClient):
             if "ubus call network.interface dump" in command:
                 return (
                     '{"interface": ['
-                    '  {"interface": "lan", "up": true, "proto": "static", "l3_device": "br-lan", "uptime": 3600, "ipv4-address": [{"address": "192.168.1.1"}]},'
+                    '  {"interface": "lan", "up": true, "proto": "static", "l3_device": "br-lan", "uptime": 3600, "ipv4-address": [{"address": "192.168.1.1"}], "ipv6-prefix": [{"address": "2001:db8:abcd::", "mask": 56}]},'
                     '  {"interface": "wan", "up": true, "proto": "dhcp", "l3_device": "eth2", "uptime": 1800}'
                     "]}"
                 )
@@ -575,6 +575,7 @@ async def test_luci_get_network_interfaces_stats(luci_client: LuciRpcClient):
         assert lan.tx_bytes == 2097152
         assert lan.rx_packets == 100
         assert lan.tx_packets == 200
+        assert lan.ipv6_prefix == ["2001:db8:abcd::/56"]
 
         wan = next(i for i in ifaces if i.name == "wan")
         assert wan.device == "eth2"

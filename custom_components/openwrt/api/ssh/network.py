@@ -18,6 +18,7 @@ from ..base import (
     WireGuardPeer,
     parse_mwan_track_metrics,
 )
+from ..network_utils import format_ipv6_prefixes
 from .network_wireless import SshNetworkWirelessMixin
 
 _LOGGER = logging.getLogger(__name__)
@@ -221,6 +222,9 @@ class SshNetworkMixin(SshNetworkWirelessMixin):
                     if ipv6:
                         iface.ipv6_address = ipv6[0].get("address", "")
                     iface.dns_servers = iface_data.get("dns-server", [])
+                    iface.ipv6_prefix = format_ipv6_prefixes(
+                        iface_data.get("ipv6-prefix", [])
+                    )
                     interfaces.append(iface)
 
             # 2. Fetch all device statistics and link status
