@@ -12,8 +12,8 @@
     "size": "node scripts/check-size.mjs"
   },
   "dependencies": {
-    "lit": "3.3.3",
-    "@faserf/ha-ui": "^2.2.0"
+    "@faserf/ha-ui": "^5.0.0",
+    "lit": "3.3.3"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
