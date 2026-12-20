@@ -94,6 +94,7 @@ async def test_ssh_network_interfaces_fallback_to_ipv6_prefix_assignment(
     """Use the first assigned local address when ubus has no IPv6 addresses."""
     dump = (
         '{"interface":[{"interface":"lan","up":true,"ipv6-address":[] ,'
+        '"ipv6-prefix":[{"address":"2001:db8:abcd::","mask":56}],'
         '"ipv6-prefix-assignment":['
         '{"address":"2001:db8::","mask":64,'
         '"preferred":50705,"valid":50705,'
@@ -110,6 +111,7 @@ async def test_ssh_network_interfaces_fallback_to_ipv6_prefix_assignment(
         interfaces = await ssh_client.get_network_interfaces()
 
     assert interfaces[0].ipv6_address == "2001:db8::1"
+    assert interfaces[0].ipv6_prefix == ["2001:db8:abcd::/56"]
     assert len(interfaces[0].ipv6_prefix_assignment) == 2
 
 
