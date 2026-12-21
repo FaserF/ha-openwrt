@@ -100,7 +100,7 @@ class DeviceRegistryMixin(_Base):
                     )
                     client_device = conns[0] if conns else None
                 elif hasattr(device_registry.devices, "get_entry"):
-                    client_device = device_registry.devices.get_entry(  # type: ignore[call-arg]
+                    client_device = device_registry.devices.get_entry(
                         connections={(dr.CONNECTION_NETWORK_MAC, mac)},
                         config_entry_id=self.config_entry.entry_id,
                     )
@@ -262,7 +262,7 @@ class DeviceRegistryMixin(_Base):
             name=new_name,
             sw_version=device_info.firmware_version,
             hw_version=device_info.board_name,
-            via_device_id=via_device_id,  # type: ignore[call-arg]
+            via_device_id=via_device_id,
             configuration_url=f"http://{self.config_entry.data[CONF_HOST]}",
         )
         if (

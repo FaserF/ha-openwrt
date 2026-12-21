@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.helpers import device_registry as dr
 
 from ..api.base import OpenWrtData
-from ..api.models.network import NlbwmonTraffic
+from ..api.models.network import ConnectedDevice, DhcpLease, NlbwmonTraffic
 from ..const import (
     CONF_REVERSE_DNS,
     CONF_USERNAME,
@@ -442,7 +442,7 @@ class FeaturesMixin(_Base):
 
         tasks = []
 
-        async def resolve_device(device) -> None:
+        async def resolve_device(device: ConnectedDevice) -> None:
             try:
                 resolved = await self.hass.async_add_executor_job(
                     socket.gethostbyaddr, device.ip
@@ -457,7 +457,7 @@ class FeaturesMixin(_Base):
                     err,
                 )
 
-        async def resolve_lease(lease) -> None:
+        async def resolve_lease(lease: DhcpLease) -> None:
             try:
                 resolved = await self.hass.async_add_executor_job(
                     socket.gethostbyaddr, lease.ip

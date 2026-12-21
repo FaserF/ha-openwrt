@@ -22,11 +22,11 @@ try:
     from homeassistant.helpers.typing import Undefined  # type: ignore[attr-defined]
 except ImportError:
     try:
-        from homeassistant.helpers.typing import (  # type: ignore[attr-defined,no-redef]
+        from homeassistant.helpers.typing import (
             UNDEFINED as Undefined,
         )
     except ImportError:
-        from homeassistant.helpers.empty import (  # type: ignore[attr-defined,no-redef]
+        from homeassistant.helpers.empty import (
             EMPTY as Undefined,
         )
 from homeassistant.helpers.update_coordinator import CoordinatorEntity

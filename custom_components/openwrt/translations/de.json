@@ -358,7 +358,7 @@
           "asu_url": "Der Server, der Firmware-Images mit deinen installierten Paketen baut. Die Vorgabe nur ändern, wenn du einen eigenen betreibst.",
           "target_override": "Nur nötig, wenn der Router ein Target meldet, für das die Update-Prüfung keine Images findet. Sonst leer lassen.",
           "skip_random_mac": "Überspringt Geräte mit privater (zufälliger) WLAN-Adresse, die sich ändern kann und alte Tracker zurücklässt.",
-          "enable_syslog_receiver": "Home Assistant lauscht an einem UDP-Port auf Syslog-Meldungen des Routers und löst für jede Meldung das Ereignis openwrt_syslog_received aus. Trage im Router die Adresse von Home Assistant und diesen Port als externen Protokollserver ein.",
+          "enable_syslog_receiver": "Home Assistant lauscht an einem UDP-Port auf Syslog-Meldungen des Routers und löst für jede Meldung das Ereignis openwrt_syslog_received aus. Trage im Router unter „Externer Protokollserver IP“ die Adresse von Home Assistant und unter „Externer Protokollserver Port“ diesen Port ein.",
           "syslog_port": "Port zwischen 1024 und 65535, auf dem Home Assistant lauscht. Wird nur verwendet, wenn der Syslog-Empfang eingeschaltet ist.",
           "enable_netflow_receiver": "Home Assistant lauscht an einem UDP-Port auf NetFlow-Pakete (v5, v9) und IPFIX-Pakete des Routers und löst für jedes Paket das Ereignis openwrt_netflow_received mit Version und Größe aus.",
           "netflow_port": "Port zwischen 1024 und 65535, auf dem Home Assistant lauscht. Wird nur verwendet, wenn der NetFlow-Empfang eingeschaltet ist.",
@@ -1300,9 +1300,49 @@
         }
       }
     },
+    "list_static_leases": {
+      "name": "Statische Leases auflisten",
+      "description": "Gibt den Zustand des DHCP-Servers und die statischen Leases (Reservierungen) des Routers zurück, jeweils mit dem aktuellen Live-Lease.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Gerät",
+          "description": "Der OpenWrt-Router, der DHCP bereitstellt."
+        }
+      }
+    },
+    "set_static_lease": {
+      "name": "Statischen Lease setzen",
+      "description": "Erstellt einen statischen DHCP-Lease oder aktualisiert den, der eine MAC-Adresse teilt.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Gerät",
+          "description": "Der OpenWrt-Router, der DHCP bereitstellt."
+        },
+        "mac": {
+          "name": "MAC-Adresse",
+          "description": "Alle MAC-Adressen des Geräts, die den Lease identifizieren (eine bei den meisten Geräten, mehrere bei einem Gerät mit mehreren Netzwerkkarten). Der Lease behält genau diese."
+        },
+        "ip": {
+          "name": "IP-Adresse",
+          "description": "Die zuzuweisende IPv4-Adresse."
+        },
+        "name": {
+          "name": "Hostname",
+          "description": "Hostname des Geräts. Beim Aktualisieren bleibt er erhalten, wenn er fehlt."
+        },
+        "dns": {
+          "name": "In DNS veröffentlichen",
+          "description": "Ob der Hostname zusätzlich als lokaler DNS-Name veröffentlicht wird. Ein neuer Lease mit Hostname wird veröffentlicht, außer dies ist false; beim Aktualisieren bleibt der Wert erhalten, wenn er fehlt."
+        },
+        "leasetime": {
+          "name": "Lease-Dauer",
+          "description": "Lease-Dauer in Sekunden oder mit der Einheit m, h, d oder w, oder infinite. Beim Aktualisieren bleibt der Wert erhalten, wenn er fehlt."
+        }
+      }
+    },
     "add_static_lease": {
-      "name": "Statischen DHCP-Lease hinzufügen",
-      "description": "Fügt einen statischen DHCP-Lease hinzu und ersetzt einen vorhandenen Lease für dieselbe MAC-Adresse.",
+      "name": "Statischen DHCP-Lease hinzufügen (veraltet)",
+      "description": "Veraltet, stattdessen Statischen Lease setzen verwenden. Tut dasselbe, mit denselben Feldern (im YAML-Modus auch dns und leasetime) und entry_id statt config_entry_id, und aktualisiert den Lease, der eine MAC-Adresse teilt, an Ort und Stelle.",
       "fields": {
         "entry_id": {
           "name": "Gerät",
@@ -1318,23 +1358,67 @@
         },
         "name": {
           "name": "Hostname",
-          "description": "Optionaler Hostname für den Lease."
+          "description": "Optionaler Hostname für den Lease. Beim Aktualisieren bleibt er erhalten, wenn er fehlt."
         }
       }
     },
     "delete_static_lease": {
       "name": "Statischen DHCP-Lease löschen",
-      "description": "Löscht den statischen DHCP-Lease für eine MAC-Adresse.",
+      "description": "Löscht jeden statischen DHCP-Lease mit einer dieser MAC-Adressen.",
       "fields": {
-        "entry_id": {
+        "config_entry_id": {
           "name": "Gerät",
-          "description": "Der OpenWrt-Router."
+          "description": "Der OpenWrt-Router, der DHCP bereitstellt."
         },
         "mac": {
           "name": "MAC-Adresse",
-          "description": "Die MAC-Adresse des Geräts."
+          "description": "Die MAC-Adressen des Geräts. Jeder Lease mit einer davon wird gelöscht."
         }
       }
+    }
+  },
+  "exceptions": {
+    "invalid_mac": {
+      "message": "{mac} ist keine gültige MAC-Adresse."
+    },
+    "invalid_ip": {
+      "message": "{ip} ist keine IPv4-Adresse, die ein Gerät erhalten kann."
+    },
+    "invalid_hostname": {
+      "message": "{name} ist kein gültiger Hostname. Erlaubt sind durch Punkte getrennte Labels aus Buchstaben, Ziffern, Bindestrichen und Unterstrichen, bis zu 253 Zeichen."
+    },
+    "invalid_leasetime": {
+      "message": "{leasetime} ist keine gültige Lease-Dauer. Erlaubt sind Sekunden, eine Zahl mit m, h, d oder w, oder infinite."
+    },
+    "mac_in_use": {
+      "message": "{mac} gehört bereits zu einem anderen statischen Lease."
+    },
+    "ip_in_use": {
+      "message": "{ip} ist bereits für ein anderes Gerät reserviert."
+    },
+    "router_error": {
+      "message": "Der Router meldete einen Fehler: {error}"
+    },
+    "reload_failed": {
+      "message": "Die Änderung wurde gespeichert, aber der DHCP-Server wurde nicht neu geladen: {error}"
+    },
+    "staged_changes": {
+      "message": "Der Router hat nicht übernommene Änderungen in seiner dhcp-Konfiguration, von einem unterbrochenen Schreibvorgang oder aus einer Shell. Bei SSH oder LuCI RPC führe `uci revert dhcp` aus (oder übernimm sie in LuCI). Bei ubus lade diesen Integrationseintrag neu (oder starte rpcd neu), um den Session-Staging-Bereich zu leeren, und versuche es erneut."
+    },
+    "no_mac": {
+      "message": "Gib mindestens eine MAC-Adresse an."
+    },
+    "ip_outside_pools": {
+      "message": "{ip} liegt außerhalb aller DHCP-Pools des Routers, eine Reservierung dafür würde ignoriert."
+    },
+    "mac_in_several_leases": {
+      "message": "{mac} ist in mehr als einem statischen Lease enthalten, daher ist unklar, welcher gelöscht werden soll. Entferne das Duplikat in LuCI."
+    },
+    "reserved_hostname": {
+      "message": "{name} würde von dnsmasq als Option oder Adresse gelesen, nicht als Hostname."
+    },
+    "lease_not_editable": {
+      "message": "Der Lease mit {mac} kann nicht über die MAC-Adresse geändert werden, da er Platzhalter-MAC-Adressen oder keine hat. Bearbeite ihn in LuCI."
     }
   }
 }
