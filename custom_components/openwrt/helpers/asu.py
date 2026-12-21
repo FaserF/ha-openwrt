@@ -17,6 +17,11 @@ _LOGGER = logging.getLogger(__name__)
 
 DEFAULT_ASU_URL = "https://sysupgrade.openwrt.org"
 
+# A build takes a few minutes once it starts, but the public server queues up
+# to 200 requests and LuCI waits for them without a limit. An hour covers a
+# busy queue; the server keeps the job, so a later install resumes it.
+ASU_BUILD_TIMEOUT = 3600.0
+
 
 def _integration_version() -> str:
     """Return the numeric part of this integration's manifest version."""
@@ -197,7 +202,7 @@ class AsuClient:
     async def poll_build_status(
         self,
         request_hash: str,
-        timeout: float = 600.0,
+        timeout: float = ASU_BUILD_TIMEOUT,
         step: float = 5.0,
         image_types: tuple[str, ...] = ("sysupgrade",),
         rootfs_type: str = "",
@@ -206,7 +211,7 @@ class AsuClient:
 
         Args:
             request_hash: The hash from request_build.
-            timeout: Maximum time to wait in seconds (builds can take 2-5 min).
+            timeout: Maximum time to wait in seconds.
             step: Seconds between polling attempts.
             image_types: Image types sysupgrade accepts on this target.
             rootfs_type: The router's root filesystem, preferred when built.
@@ -218,6 +223,8 @@ class AsuClient:
         deadline = asyncio.get_running_loop().time() + timeout
 
         _LOGGER.debug("Polling ASU build status for %s", request_hash)
+        last_detail = ""
+        last_status = ""
 
         while asyncio.get_running_loop().time() < deadline:
             resp = await self._request("GET", path)
@@ -241,8 +248,18 @@ class AsuClient:
                 msg = f"ASU build failed: {status}"
                 raise AsuClientError(msg)
 
-            _LOGGER.debug("ASU build status: %s", status)
+            position = resp.get("queue_position")
+            current = f"{status} (queue position {position})" if position else status
+            if current != last_status:
+                # The position can change on every poll, so only a new state is info.
+                level = logging.INFO if status != last_detail else logging.DEBUG
+                _LOGGER.log(level, "ASU build %s: %s", request_hash, current)
+                last_detail, last_status = status, current
             await asyncio.sleep(step)
 
-        msg = f"Timeout waiting for ASU build ({timeout}s)"
+        msg = (
+            f"Timeout waiting for ASU build ({timeout:.0f}s), the server last "
+            f"reported: {last_status or 'nothing'}. The server keeps the build, "
+            "so installing again resumes it."
+        )
         raise AsuClientError(msg)
