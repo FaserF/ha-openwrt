@@ -1374,6 +1374,92 @@
           "description": "Die MAC-Adressen des Geräts. Jeder Lease mit einer davon wird gelöscht."
         }
       }
+    },
+    "list_dns_records": {
+      "name": "DNS-Einträge auflisten",
+      "description": "Gibt die lokalen DNS-Einträge des Routers zurück (A, AAAA, CNAME, HTTPS und andere Resource Records), jeweils mit der Angabe, ob sie bearbeitet werden können.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Gerät",
+          "description": "Der OpenWrt-Router, der DNS bereitstellt."
+        }
+      }
+    },
+    "set_dns_record": {
+      "name": "DNS-Eintrag setzen",
+      "description": "Erstellt einen lokalen DNS-Eintrag oder aktualisiert den mit diesem Typ und Namen. Eine Aktualisierung ersetzt alle Felder dieses Eintrags.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Gerät",
+          "description": "Der OpenWrt-Router, der DNS bereitstellt."
+        },
+        "type": {
+          "name": "Typ",
+          "description": "Der Eintragstyp. Zusammen mit dem Namen bestimmt er, welcher Eintrag aktualisiert wird."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Der DNS-Name, für den der Eintrag gilt."
+        },
+        "address": {
+          "name": "Adresse",
+          "description": "A- und AAAA-Einträge: die IPv4- oder IPv6-Adresse des Namens."
+        },
+        "target": {
+          "name": "Ziel",
+          "description": "CNAME-Einträge: der Name, auf den verwiesen wird. HTTPS-Einträge: der Name, der den Dienst bereitstellt. Ein Punkt (der Standard) steht für den Namen selbst und ist nur mit einer Priorität ab 1 erlaubt."
+        },
+        "priority": {
+          "name": "Priorität",
+          "description": "HTTPS-Einträge. Ab 1 ist es ein Dienst, und die niedrigste Zahl wird zuerst versucht. 0 ist ein Alias auf einen Zielnamen, der dann ein Ziel und keine anderen HTTPS-Felder braucht."
+        },
+        "alpn": {
+          "name": "ALPN",
+          "description": "HTTPS-Einträge: die Protokolle, die der Dienst spricht."
+        },
+        "port": {
+          "name": "Port",
+          "description": "HTTPS-Einträge: der Port des Dienstes, wenn er nicht der Standardport ist."
+        },
+        "ipv4hint": {
+          "name": "IPv4-Hinweise",
+          "description": "HTTPS-Einträge: IPv4-Adressen, die ein Client probieren kann, bevor er das Ziel auflöst."
+        },
+        "ipv6hint": {
+          "name": "IPv6-Hinweise",
+          "description": "HTTPS-Einträge: IPv6-Adressen, die ein Client probieren kann, bevor er das Ziel auflöst."
+        },
+        "rrnumber": {
+          "name": "Nummer des Eintragstyps",
+          "description": "RR-Einträge: der numerische Eintragstyp. Zusammen mit dem Namen bestimmt er, welcher Eintrag aktualisiert wird."
+        },
+        "hexdata": {
+          "name": "Daten",
+          "description": "RR-Einträge: die Daten des Eintrags als Hexadezimalziffern. Sie können leer sein."
+        }
+      }
+    },
+    "delete_dns_record": {
+      "name": "DNS-Eintrag löschen",
+      "description": "Löscht die lokalen DNS-Einträge mit diesem Typ und Namen.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Gerät",
+          "description": "Der OpenWrt-Router, der DNS bereitstellt."
+        },
+        "type": {
+          "name": "Typ",
+          "description": "Der Eintragstyp."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Der DNS-Name des Eintrags."
+        },
+        "rrnumber": {
+          "name": "Nummer des Eintragstyps",
+          "description": "RR-Einträge: der numerische Eintragstyp."
+        }
+      }
     }
   },
   "exceptions": {
@@ -1418,6 +1504,48 @@
     },
     "lease_not_editable": {
       "message": "Der Lease mit {mac} kann nicht über die MAC-Adresse geändert werden, da er Platzhalter-MAC-Adressen oder keine hat. Bearbeite ihn in LuCI."
+    },
+    "invalid_dns_name": {
+      "message": "{name} ist kein gültiger DNS-Name. Erlaubt sind durch Punkte getrennte Labels aus Buchstaben, Ziffern, Bindestrichen und Unterstrichen, je bis zu 63 Zeichen und insgesamt 253."
+    },
+    "invalid_dns_address": {
+      "message": "{address} ist keine gültige {family}-Adresse."
+    },
+    "missing_field": {
+      "message": "Ein {type}-Eintrag braucht {field}."
+    },
+    "out_of_range": {
+      "message": "{field} muss eine ganze Zahl von {min} bis {max} sein."
+    },
+    "invalid_alpn": {
+      "message": "{alpn} ist keine gültige ALPN-Protokoll-ID. Gib jedes Protokoll einzeln an (h2, h3), mit druckbaren Zeichen ohne Leerzeichen und Kommas."
+    },
+    "reserved_rrnumber": {
+      "message": "dnsmasq beantwortet den Eintragstyp {rrnumber} selbst, deshalb wird ein Roheintrag dieses Typs nicht angenommen."
+    },
+    "invalid_hexdata": {
+      "message": "Die Daten müssen aus Hexadezimalziffern in Paaren bestehen, z. B. 0a1b2c."
+    },
+    "cname_conflict": {
+      "message": "{name} kann nicht zugleich ein CNAME und ein Adresseintrag sein."
+    },
+    "cname_loop": {
+      "message": "{name} mit dem Ziel {target} würde eine CNAME-Schleife bilden."
+    },
+    "record_too_long": {
+      "message": "Dieser Eintrag ist zu lang: dnsmasq liest von der Zeile eines Eintrags in seiner Konfiguration höchstens etwa {max} Zeichen. Nimm weniger Werte oder kürzere Daten."
+    },
+    "alias_needs_target": {
+      "message": "Ein HTTPS-Eintrag mit Priorität 0 ist ein Alias und braucht einen Zielnamen, der kein Punkt ist. Verwende für einen Dienst Priorität 1 oder höher."
+    },
+    "alias_has_parameters": {
+      "message": "Ein HTTPS-Eintrag mit Priorität 0 ist ein Alias, und Clients ignorieren seine ALPN-, Port- und Hinweis-Angaben. Entferne sie, oder verwende für einen Dienst Priorität 1 oder höher."
+    },
+    "rr_is_https": {
+      "message": "Diese Daten sind ein HTTPS-Eintrag. Verwende den Typ HTTPS, damit er in Feldern bearbeitet werden kann."
+    },
+    "dns_record_not_editable": {
+      "message": "Der Eintrag {name} kann hier nicht geändert werden: Er hat mehrere Namen oder ist in den dnsmasq-Optionen gesetzt. Bearbeite ihn in LuCI."
     }
   }
 }
