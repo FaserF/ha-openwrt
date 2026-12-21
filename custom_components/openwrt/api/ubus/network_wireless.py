@@ -20,7 +20,7 @@ def _valid_txpower(value: Any) -> int:
     """Return a positive dBm value, or zero when OpenWrt has no reading."""
     try:
         power = int(float(value))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return 0
     return power if power > 0 else 0
 
@@ -377,7 +377,7 @@ class UbusNetworkWirelessMixin:
                                     wifi.clients_count = count
                                     break
 
-            except (TimeoutError, UbusError):
+            except TimeoutError, UbusError:
                 _LOGGER.debug(
                     "Failed to fetch detailed info for wifi interface %s", wifi.name
                 )

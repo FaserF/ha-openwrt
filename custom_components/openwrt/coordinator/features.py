@@ -326,7 +326,7 @@ class FeaturesMixin(_Base):
                         continue
                     try:
                         obj = json.loads(ln)
-                    except (json.JSONDecodeError, ValueError):
+                    except json.JSONDecodeError, ValueError:
                         continue
                     if isinstance(obj, dict):
                         alerts.append(obj)

@@ -142,7 +142,7 @@ class LuciRpcFeaturesMixin(LuciRpcFeaturesServicesMixin):
 
                 try:
                     enabled = bool(int(val.get("enabled", "1")))
-                except (ValueError, TypeError):
+                except ValueError, TypeError:
                     enabled = True
                 rules.append(
                     FirewallRule(

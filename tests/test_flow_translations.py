@@ -412,7 +412,7 @@ def test_every_menu_step_exists() -> None:
             method = getattr(flows[section], f"async_step_{step}", None)
             try:
                 inspect.signature(method).bind(None, None)  # type: ignore[arg-type]
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 broken.append(f"{flows[section].__name__}.async_step_{step}")
     assert not broken, f"missing or takes no user_input: {sorted(broken)}"
 
