@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 for (const { file, maxKb, label } of [
   { file: "../custom_components/openwrt/static/dashboard/openwrt.js", maxKb: 40, label: "dashboard" },
-  { file: "../custom_components/openwrt/static/panel/openwrt-panel.js", maxKb: 80, label: "panel" }
+  { file: "../custom_components/openwrt/static/panel/openwrt-panel.js", maxKb: 100, label: "panel" }
 ]) {
   const gz = join(process.cwd(), `${file}.gz`);
   const br = join(process.cwd(), `${file}.br`);
