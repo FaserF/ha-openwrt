@@ -29,8 +29,10 @@ import {
 import type { HassLike, XraySnapshot } from "../../shared/types";
 import { renderOpenWrtClients } from "./clients-view";
 import { renderOpenWrtOverview } from "./overview-view";
+import "./dhcp-tab";
+import "./dns-tab";
 
-type TabId = "overview" | "clients" | "system";
+type TabId = "overview" | "clients" | "dhcp" | "dns" | "system";
 
 @customElement("openwrt-xray-panel")
 export class OpenWrtXrayPanel extends LitElement {
@@ -50,6 +52,7 @@ export class OpenWrtXrayPanel extends LitElement {
   };
   @state() private _cfg: ConfigViewState = { values: {} };
   @state() private _preferredEntryId?: string;
+  @state() private _entryId = "";
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -77,7 +80,11 @@ export class OpenWrtXrayPanel extends LitElement {
     this._busy = true;
     this._err = "";
     try {
-      this._snap = await this.hass.callWS<XraySnapshot>({ type: "openwrt/xray_snapshot" });
+      const snap = await this.hass.callWS<XraySnapshot>({ type: "openwrt/xray_snapshot" });
+      this._snap = snap;
+      if (!snap.routers.some((r) => r.entry_id === this._entryId)) {
+        this._entryId = snap.routers[0]?.entry_id ?? "";
+      }
     } catch (err) {
       this._err = err instanceof Error ? err.message : String(err);
     } finally {
@@ -161,9 +168,11 @@ export class OpenWrtXrayPanel extends LitElement {
   protected render() {
     const routers = this._snap?.routers ?? [];
     const anyOnline = routers.some((r) => r.online);
-    const tabs: HaNavItem<"overview" | "clients">[] = [
+    const tabs: HaNavItem<"overview" | "clients" | "dhcp" | "dns">[] = [
       { id: "overview", label: "Overview", badge: routers.length || undefined, icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>` },
       { id: "clients", label: "Clients", badge: this._snap?.clients?.length || undefined, icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 6h18V4H4c-1.1 0-2 .9-2 2v11H0v3h14v-3H4V6zm19 2h-6c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h6c.55 0 1-.45 1-1V9c0-.55-.45-1-1-1zm-1 9h-4v-7h4v7z"/></svg>` },
+      { id: "dhcp", label: "DHCP", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h16v4H4V4zm0 6h16v4H4v-4zm0 6h16v4H4v-4z"/></svg>` },
+      { id: "dns", label: "DNS", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm7.93 9h-3.95a15.7 15.7 0 00-1.38-5.01A8.03 8.03 0 0119.93 11zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.07 13h3.95c.14 1.75.6 3.44 1.38 5.01A8.03 8.03 0 014.07 13zm3.95-2H4.07a8.03 8.03 0 015.33-5.01A15.7 15.7 0 008.02 11zm3.98 8.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.1-.66-.16-1.32-.16-2s.06-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 4.01c.78-1.57 1.24-3.26 1.38-5.01h3.95a8.03 8.03 0 01-5.33 5.01z"/></svg>` },
     ];
     const icon = svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/></svg>`;
     const actions = html`
@@ -197,7 +206,23 @@ export class OpenWrtXrayPanel extends LitElement {
                   (q) => (this._filter = q),
                   (b) => (this._band = b),
                 )
-              : html`
+              : this._tab === "dhcp" || this._tab === "dns"
+                ? html`
+                    ${routers.length > 1
+                      ? html`<div style="margin-bottom:12px;">
+                          <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.88rem;">
+                            Router
+                            <select .value=${this._entryId} @change=${(e: Event) => (this._entryId = (e.target as HTMLSelectElement).value)}>
+                              ${routers.map((r) => html`<option value=${r.entry_id} ?selected=${r.entry_id === this._entryId}>${r.host}${r.model ? ` (${r.model})` : ""}</option>`)}
+                            </select>
+                          </label>
+                        </div>`
+                      : nothing}
+                    ${this._tab === "dhcp"
+                      ? html`<openwrt-dhcp-tab .hass=${this.hass} .entryId=${this._entryId}></openwrt-dhcp-tab>`
+                      : html`<openwrt-dns-tab .hass=${this.hass} .entryId=${this._entryId}></openwrt-dns-tab>`}
+                  `
+                : html`
                   <div class="ha-subtabs">
                     <button class="ha-subtab ${this._sysTab === "config" ? "active" : ""}" @click=${() => this._openSystem("config")}>
                       Integration Config
