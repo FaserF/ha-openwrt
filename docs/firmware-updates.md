@@ -34,6 +34,8 @@ The plain sysupgrade image from downloads.openwrt.org only contains the default 
 - refuses an ASU build if it cannot read the router's package list, because ASU would then build the stock package set.
 - flashes the ASU image that sysupgrade takes on the router's target: the `sysupgrade` image, or on x86, armsr and loongarch64 the `combined-efi` image after an EFI boot and the `combined` image otherwise, built with the router's own root filesystem (`rootfs_type`) when ASU offers it.
 
+The ASU build takes a few minutes once it starts, but the public server queues requests and can hold hundreds right after a release. The integration waits up to an hour and logs the queue position whenever it changes (at info level). If it gives up, installing again resumes the same build on the server.
+
 When an install is refused, upgrade by hand with `owut` or the LuCI Attended Sysupgrade page.
 
 ### Automated Backups

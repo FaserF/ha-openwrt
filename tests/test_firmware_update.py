@@ -1,6 +1,7 @@
 """Tests for firmware update backup failure and URL resolution."""
 
 import asyncio
+import logging
 from unittest.mock import ANY, AsyncMock, MagicMock, patch
 
 import aiohttp
@@ -549,6 +550,48 @@ async def test_asu_poll_refuses_without_verified_sysupgrade_image(
         pytest.raises(AsuClientError),
     ):
         await client.poll_build_status("f00d")
+
+
+@pytest.mark.asyncio
+async def test_asu_poll_waits_through_the_queue(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A queued build is polled until it is done, and its queue position logged."""
+    from custom_components.openwrt.helpers.asu import AsuClient
+
+    client = AsuClient(hass)
+    images = [{"name": "fw-sysupgrade.bin", "type": "sysupgrade", "sha256": SHA}]
+    responses = [
+        {"status": 202, "detail": "queued", "queue_position": 7},
+        {"status": 202, "detail": "queued", "queue_position": 3},
+        {"status": 202, "detail": "started"},
+        _asu_done(images),
+    ]
+    with (
+        patch.object(client, "_request", AsyncMock(side_effect=responses)),
+        caplog.at_level(logging.INFO),
+    ):
+        image = await client.poll_build_status("f00d", step=0)
+
+    assert image.sha256 == SHA
+    assert "queued (queue position 7)" in caplog.text
+    assert "queued (queue position 3)" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_asu_poll_timeout_names_the_last_status(hass: HomeAssistant) -> None:
+    """The timeout says where the build stood and that installing again resumes it."""
+    from custom_components.openwrt.helpers.asu import AsuClient, AsuClientError
+
+    client = AsuClient(hass)
+    queued = {"status": 202, "detail": "queued", "queue_position": 41}
+    with (
+        patch.object(client, "_request", AsyncMock(return_value=queued)),
+        pytest.raises(
+            AsuClientError, match=r"queued \(queue position 41\).*installing again"
+        ),
+    ):
+        await client.poll_build_status("f00d", timeout=0.05, step=0.01)
 
 
 def _install_entity(hass: HomeAssistant, data: OpenWrtData) -> OpenWrtUpdateEntity:
