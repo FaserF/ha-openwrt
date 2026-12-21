@@ -116,8 +116,8 @@ fallbacks and optional controls:
 | Identity and resources | `system.info/board` | `system.reboot` |
 | Interfaces and topology | `network.device.status/fdb`, `network.interface.dump`, `lldp.show` | `network.interface.up/down` |
 | Wi-Fi and clients | `network.wireless.status`, `iwinfo.devices/info/assoclist`, `hostapd.*.get_clients/get_status/wps_status` | `network.wireless.notify`, `hostapd.*.del_client/wps_start/wps_cancel/wps_push` |
-| DHCP | `dhcp.ipv4leases/ipv6leases` | Static lease controls use shell commands |
-| Configuration | `uci.get` | `uci.add/set/commit/revert` |
+| DHCP | `dhcp.ipv4leases/ipv6leases` | Static lease controls use native `uci` writes to `dhcp` and `rc.init` (`reload`) |
+| Configuration | `uci.get/changes` | `uci.add/set/delete/commit/revert` |
 | Sessions and permission checks | `session.access/list` | — |
 | Services | `rc.list`, `service.list` | `rc.init`, `service.reloading` |
 | Optional monitoring | `mwan3.status`, `upnp.get_mappings`, `adblock.status`, `nlbwmon.get_data`, `luci.getMountPoints` | Package-specific shell commands |
@@ -129,7 +129,7 @@ handling.
 
 Native UCI reads cover `wireless`, `network`, `dhcp`, `system`, `firewall`, `sqm`,
 `mwan3`, `openvpn`, `attendedsysupgrade` and `tailscale`. Native writes cover
-`wireless`, `firewall`, `sqm` and `system`. Keep the `system` write grant for LED
+`wireless`, `firewall`, `sqm`, `system` and `dhcp`. Keep the `system` write grant for LED
 capability detection: the current session ACL parser uses it to enable LED
 controls, so authorizing brightness file writes alone is insufficient.
 
@@ -145,10 +145,16 @@ init scripts; most other commands run through `/bin/sh -c`.
 
 A bare `/bin/sh` execution grant permits arbitrary arguments. On stock OpenWrt,
 commands run as root; file and UCI allowlists do not constrain what the shell can
-read or change. Generic `openwrt.uci_get`/`openwrt.uci_set` services and static
-lease controls use this shell path. Removing a config from `write.uci` therefore
-does not prevent shell-based changes to it. See the [OpenWrt shell-execution
+read or change. The generic `openwrt.uci_get`/`openwrt.uci_set` services use this
+shell path. Removing a config from `write.uci` therefore does not prevent
+shell-based changes to it. See the [OpenWrt shell-execution
 advisory](https://github.com/openwrt/luci/security/advisories/GHSA-vj96-f37g-37f6).
+
+The static lease actions (`openwrt.list_static_leases`, `set_static_lease`,
+`delete_static_lease`) do not use the shell: they call `uci.get/changes` and
+`uci.add/set/delete/commit/revert` natively. They need `dhcp` in `write.uci` as
+well as in `read.uci`, the `rc.init` method to reload `dnsmasq` (and `odhcpd`), and
+read access to `network` for the subnet and pool.
 
 rpcd checks both the requested file path and its resolved target for reads,
 metadata and writes. The example includes process-directory ARP targets,

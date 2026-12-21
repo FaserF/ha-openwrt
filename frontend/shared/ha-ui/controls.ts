@@ -21,19 +21,20 @@ export const haControlStyles = css`
   }
   .ha-search-input {
     width: 100%;
+    min-height: var(--faserf-tap-min, 44px);
     padding: 9px 12px 9px 34px;
-    border-radius: 12px;
-    border: 1px solid var(--ha-ui-glass-border);
-    background: var(--ha-ui-glass-bg);
-    color: var(--primary-text-color);
+    border-radius: var(--faserf-radius-sm, 10px);
+    border: 1px solid var(--faserf-border, var(--border));
+    background: var(--faserf-surface, var(--surface));
+    color: var(--faserf-text, var(--primary-text-color));
     font: inherit;
     font-size: 0.86rem;
-    outline: none;
     transition: border-color 150ms ease, box-shadow 150ms ease;
   }
-  .ha-search-input:focus {
-    border-color: var(--accent);
-    box-shadow: var(--ha-ui-focus-ring);
+  .ha-search-input:focus-visible {
+    border-color: var(--faserf-accent, var(--accent));
+    outline: 2px solid var(--faserf-focus-ring, var(--accent));
+    outline-offset: 2px;
   }
   .ha-search-icon {
     position: absolute;
@@ -55,22 +56,25 @@ export const haControlStyles = css`
     display: none;
   }
   .ha-chip {
-    border: 1px solid var(--ha-ui-glass-border);
-    background: var(--ha-ui-glass-bg);
-    color: var(--muted);
+    border: 1px solid var(--faserf-border, var(--border));
+    background: var(--faserf-surface, var(--surface));
+    color: var(--faserf-text-muted, var(--muted));
     border-radius: 999px;
-    padding: 5px 12px;
+    min-height: var(--faserf-tap-min, 44px);
+    padding: 6px 14px;
     font: inherit;
     font-size: 0.78rem;
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
     transition: all 160ms var(--ha-ui-spring);
   }
   .ha-chip.active {
-    background: color-mix(in srgb, var(--accent) 18%, transparent);
-    color: var(--accent);
-    border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+    background: var(--faserf-accent-soft, color-mix(in oklch, var(--accent) 16%, transparent));
+    color: var(--faserf-accent-text, var(--accent));
+    border-color: color-mix(in oklch, var(--faserf-accent, var(--accent)) 45%, transparent);
   }
   .ha-seg {
     display: inline-flex;
@@ -150,9 +154,9 @@ export const haControlStyles = css`
   }
   .ha-mobile-card {
     padding: 12px;
-    border-radius: 12px;
-    background: var(--surface-2);
-    border: 1px solid var(--ha-ui-glass-border);
+    border-radius: var(--faserf-radius-md, 14px);
+    background: var(--faserf-surface, var(--surface));
+    border: 1px solid var(--faserf-border, var(--border));
   }
   @media (min-width: 640px) {
     .ha-mobile-cards {

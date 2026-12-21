@@ -29,11 +29,12 @@ export const haAboutStyles = css`
     margin-bottom: 14px;
   }
   .ha-subtab {
-    border: 1px solid var(--ha-ui-glass-border);
-    background: var(--ha-ui-glass-bg);
-    color: var(--muted);
+    border: 1px solid var(--faserf-border, var(--border));
+    background: var(--faserf-surface, var(--surface));
+    color: var(--faserf-text-muted, var(--muted));
     border-radius: 999px;
-    padding: 6px 14px;
+    min-height: var(--faserf-tap-min, 44px);
+    padding: 8px 14px;
     font: inherit;
     font-size: 0.8rem;
     font-weight: 600;
@@ -41,8 +42,8 @@ export const haAboutStyles = css`
     transition: all 180ms var(--ha-ui-spring);
   }
   .ha-subtab.active {
-    background: var(--accent);
-    color: var(--accent-fg, #fff);
+    background: var(--faserf-accent, var(--accent));
+    color: var(--faserf-on-accent, var(--accent-fg));
     border-color: transparent;
   }
   .ha-link-grid {
@@ -56,10 +57,10 @@ export const haAboutStyles = css`
     flex-direction: column;
     gap: 4px;
     padding: 12px 14px;
-    border-radius: 12px;
-    background: var(--surface-2);
-    border: 1px solid var(--ha-ui-glass-border);
-    color: var(--primary-text-color);
+    border-radius: var(--faserf-radius-md, 14px);
+    background: var(--faserf-surface, var(--surface));
+    border: 1px solid var(--faserf-border, var(--border));
+    color: var(--faserf-text, var(--primary-text-color));
     text-decoration: none;
     transition: transform var(--ha-ui-spring-fast), border-color 180ms ease;
   }

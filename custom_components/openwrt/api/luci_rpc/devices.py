@@ -484,17 +484,9 @@ class LuciRpcDevicesMixin:
                     ["ubus call dhcp ipv4leases 2>/dev/null"],
                 )
                 if stdout and stdout.strip().startswith("{"):
-                    data = json.loads(stdout)
-                    if data and isinstance(data, dict):
-                        for lease_data in data.get("dhcp_leases", []):
-                            leases.append(
-                                DhcpLease(
-                                    hostname=lease_data.get("hostname", ""),
-                                    mac=lease_data.get("mac", "").lower(),
-                                    ip=lease_data.get("ipaddr", ""),
-                                    expires=lease_data.get("expires", 0),
-                                ),
-                            )
+                    from ..models.network import parse_odhcpd_leases
+
+                    leases.extend(parse_odhcpd_leases(json.loads(stdout), "v4"))
                     if leases and self.dhcp_software == "odhcpd":
                         return leases
             except Exception:  # noqa: BLE001

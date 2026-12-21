@@ -473,46 +473,16 @@ class UbusDevicesMixin(UbusDevicesDiscoveryMixin):
 
         # Try odhcpd via ubus
         if self.dhcp_software in ("auto", "odhcpd") and self.packages.dhcp is not False:
+            from ..models.network import parse_odhcpd_leases
+
             try:
                 # IPv4 leases
                 result = await self._call("dhcp", "ipv4leases")
-                for lease_data in result.get("device", {}).values():
-                    # odhcpd can return list or dict per interface
-                    lease_list = (
-                        lease_data if isinstance(lease_data, list) else [lease_data]
-                    )
-                    for lease in lease_list:
-                        if not isinstance(lease, dict):
-                            continue
-                        leases.append(
-                            DhcpLease(
-                                hostname=lease.get("hostname", ""),
-                                mac=lease.get("mac", "").lower(),
-                                ip=lease.get("ipaddr", ""),
-                                expires=lease.get("expires", 0),
-                                type="v4",
-                            ),
-                        )
+                leases.extend(parse_odhcpd_leases(result, "v4"))
 
                 # IPv6 leases
                 result_v6 = await self._call("dhcp", "ipv6leases")
-                for lease_data in result_v6.get("device", {}).values():
-                    lease_list = (
-                        lease_data if isinstance(lease_data, list) else [lease_data]
-                    )
-                    for lease in lease_list:
-                        if not isinstance(lease, dict):
-                            continue
-                        leases.append(
-                            DhcpLease(
-                                hostname=lease.get("hostname", ""),
-                                mac=lease.get("mac", "").lower(),
-                                ip=lease.get("ipaddr", ""),
-                                expires=lease.get("expires", 0),
-                                type="v6",
-                                duid=lease.get("duid", ""),
-                            ),
-                        )
+                leases.extend(parse_odhcpd_leases(result_v6, "v6"))
 
                 if leases and self.dhcp_software == "odhcpd":
                     return leases

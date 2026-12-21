@@ -1299,9 +1299,49 @@
         }
       }
     },
+    "list_static_leases": {
+      "name": "List Static Leases",
+      "description": "Returns the DHCP server state and the static leases (reservations) of the router, each with its current live lease.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Device",
+          "description": "The OpenWrt router that serves DHCP."
+        }
+      }
+    },
+    "set_static_lease": {
+      "name": "Set Static Lease",
+      "description": "Creates a static DHCP lease, or updates the one that shares a MAC address.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Device",
+          "description": "The OpenWrt router that serves DHCP."
+        },
+        "mac": {
+          "name": "MAC Address",
+          "description": "All MAC addresses of the device, which identify the lease (one for most devices, several for a device with several network cards). The lease keeps exactly these."
+        },
+        "ip": {
+          "name": "IP Address",
+          "description": "The IPv4 address to assign."
+        },
+        "name": {
+          "name": "Hostname",
+          "description": "Hostname of the device. When updating, it is kept if omitted."
+        },
+        "dns": {
+          "name": "Publish in DNS",
+          "description": "Whether to also publish the hostname as a local DNS name. A new lease with a hostname is published unless this is false; when updating, it is kept if omitted."
+        },
+        "leasetime": {
+          "name": "Lease Time",
+          "description": "Lease time, as seconds or with a unit of m, h, d or w, or infinite. When updating, it is kept if omitted."
+        }
+      }
+    },
     "add_static_lease": {
-      "name": "Add Static Lease",
-      "description": "Adds a static DHCP lease, replacing any existing lease for the same MAC address.",
+      "name": "Add Static Lease (deprecated)",
+      "description": "Deprecated, use Set Static Lease. Does the same, with the same fields (dns and leasetime too, in YAML mode) and entry_id for config_entry_id, and updates the lease that shares a MAC address in place.",
       "fields": {
         "entry_id": {
           "name": "Device",
@@ -1317,23 +1357,67 @@
         },
         "name": {
           "name": "Hostname",
-          "description": "Optional hostname for the lease."
+          "description": "Optional hostname for the lease. When updating, it is kept if omitted."
         }
       }
     },
     "delete_static_lease": {
       "name": "Delete Static Lease",
-      "description": "Deletes the static DHCP lease for a MAC address.",
+      "description": "Deletes every static DHCP lease that has one of these MAC addresses.",
       "fields": {
-        "entry_id": {
+        "config_entry_id": {
           "name": "Device",
-          "description": "The OpenWrt router."
+          "description": "The OpenWrt router that serves DHCP."
         },
         "mac": {
           "name": "MAC Address",
-          "description": "The MAC address of the device."
+          "description": "The MAC addresses of the device. Every lease that has one of them is deleted."
         }
       }
+    }
+  },
+  "exceptions": {
+    "invalid_mac": {
+      "message": "{mac} is not a valid MAC address."
+    },
+    "invalid_ip": {
+      "message": "{ip} is not an IPv4 address a device can be given."
+    },
+    "invalid_hostname": {
+      "message": "{name} is not a valid hostname. Use dot-separated labels of letters, digits, hyphens and underscores, up to 253 characters."
+    },
+    "invalid_leasetime": {
+      "message": "{leasetime} is not a valid lease time. Use seconds, a number with m, h, d or w, or infinite."
+    },
+    "mac_in_use": {
+      "message": "{mac} already belongs to another static lease."
+    },
+    "ip_in_use": {
+      "message": "{ip} is already reserved for another device."
+    },
+    "router_error": {
+      "message": "The router reported an error: {error}"
+    },
+    "reload_failed": {
+      "message": "The change was saved, but the DHCP server did not reload: {error}"
+    },
+    "staged_changes": {
+      "message": "The router has uncommitted changes in its dhcp config, from an interrupted write or staged from a shell. Over SSH or LuCI RPC, run `uci revert dhcp` (or commit them in LuCI). Over ubus, reload this integration entry (or restart rpcd) to clear its session staging, then try again."
+    },
+    "no_mac": {
+      "message": "Give at least one MAC address."
+    },
+    "ip_outside_pools": {
+      "message": "{ip} is outside every DHCP pool of the router, so a reservation for it would be ignored."
+    },
+    "mac_in_several_leases": {
+      "message": "{mac} is in more than one static lease, so it is not clear which to delete. Remove the duplicate in LuCI."
+    },
+    "reserved_hostname": {
+      "message": "{name} would be read by dnsmasq as an option or an address, not as a hostname."
+    },
+    "lease_not_editable": {
+      "message": "The lease with {mac} cannot be changed by MAC address, because it has wildcard or no MAC addresses. Edit it in LuCI."
     }
   }
 }
