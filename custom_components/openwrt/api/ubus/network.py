@@ -33,7 +33,7 @@ def _as_seconds(value: Any) -> float:
     """
     try:
         return float(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return 0.0
 
 
@@ -396,6 +396,6 @@ class UbusNetworkMixin(UbusNetworkWirelessMixin):
                 idx = parts.index("lladdr")
                 if len(parts) > idx + 1:
                     return parts[idx + 1].upper()
-            except (ValueError, IndexError):
+            except ValueError, IndexError:
                 pass
         return None

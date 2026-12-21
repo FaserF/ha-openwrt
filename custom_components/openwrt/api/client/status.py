@@ -260,7 +260,7 @@ class OpenWrtStatusMixin:
                     def _n(key: str) -> int:
                         try:
                             return int(str(summary.get(key, "0")).strip() or "0")
-                        except (ValueError, TypeError):
+                        except ValueError, TypeError:
                             return 0
 
                     status.banned_ips = _n("sum_cntelements")

@@ -18,7 +18,7 @@ import aiohttp
 try:
     from awesomeversion import AwesomeVersion
 except ImportError:  # pragma: no cover - fallback for minimal test envs
-    AwesomeVersion = None  # type: ignore[assignment,misc]
+    AwesomeVersion = None  # type: ignore[assignment]
 
 _LOGGER = logging.getLogger(__name__)
 

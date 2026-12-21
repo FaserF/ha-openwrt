@@ -78,7 +78,7 @@ class OpenWrtConfigFlow(
     FeaturesFlowMixin,
     BaseConfigFlow,
     domain=DOMAIN,
-):  # type: ignore[call-arg]
+):
     """Handle a config flow for OpenWrt."""
 
     VERSION = 2

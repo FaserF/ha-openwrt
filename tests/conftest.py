@@ -468,5 +468,5 @@ if sys.platform == "win32":
             _socket.socket = WindowsGuardedSocket
 
         _pytest_socket.disable_socket = _windows_disable_socket
-    except (ImportError, AttributeError):
+    except ImportError, AttributeError:
         pass
