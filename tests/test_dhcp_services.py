@@ -1113,3 +1113,39 @@ async def test_the_deprecated_entry_id_field_is_still_accepted_and_logged(
     result = await services_dhcp._handle_list(call)
     assert len(result["leases"]) == 3
     assert "entry_id field is deprecated" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("1", True),
+        ("true", True),
+        ("on", True),
+        ("0", False),
+        ("off", False),
+        (None, False),
+    ],
+)
+def test_static_lease_dns_accepts_openwrt_boolean_spellings(
+    raw: Any, expected: bool
+) -> None:
+    """dnsmasq reads `option dns 'true'` as enabled, so the lease must too."""
+    from custom_components.openwrt.api.models import StaticLease
+
+    values = {"mac": "02:00:00:00:00:91", "ip": "192.0.2.91"}
+    if raw is not None:
+        values["dns"] = raw
+
+    assert StaticLease.from_uci(values).dns is expected
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"), [("1", True), ("true", True), ("0", False), ("", False)]
+)
+def test_odhcpd_main_accepts_openwrt_boolean_spellings(
+    raw: str, expected: bool
+) -> None:
+    """odhcpd reads `maindhcp 'true'` as enabled."""
+    sections = {"odhcpd": {".type": "odhcpd", "maindhcp": raw}}
+
+    assert services_dhcp._odhcpd_main(sections) is expected

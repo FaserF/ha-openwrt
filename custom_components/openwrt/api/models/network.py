@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from ...helpers import parse_uci_bool
+
 
 @dataclass
 class WirelessInterface:
@@ -245,7 +247,7 @@ class StaticLease:
             macs=[mac.lower() for mac in macs],
             ip=values.get("ip", ""),
             name=values.get("name", ""),
-            dns=values.get("dns") == "1",
+            dns=parse_uci_bool(values.get("dns")),
             leasetime=values.get("leasetime") or None,
         )
 

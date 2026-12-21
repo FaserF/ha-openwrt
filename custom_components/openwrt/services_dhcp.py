@@ -42,6 +42,7 @@ from .const import (
     SERVICE_LIST_STATIC_LEASES,
     SERVICE_SET_STATIC_LEASE,
 )
+from .helpers import parse_uci_bool
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -168,7 +169,7 @@ def _hosts(sections: dict[str, Any]) -> dict[str, StaticLease]:
 
 def _odhcpd_main(sections: dict[str, Any]) -> bool:
     return any(
-        v.get(".type") == "odhcpd" and v.get("maindhcp") == "1"
+        v.get(".type") == "odhcpd" and parse_uci_bool(v.get("maindhcp"))
         for v in sections.values()
     )
 
