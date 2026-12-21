@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "OpenWrt Setup Wizard",
-        "description": "Select the connection method for your OpenWrt router. [Learn more]({docs_url}).",
+        "description": "{start_banner}\n\nSelect the connection method for your OpenWrt router. [Learn more]({docs_url}).",
         "data": {
           "flow_type": "Setup Mode"
         },
@@ -272,7 +272,7 @@
       },
       "privacy": {
         "title": "Data Processing & Privacy",
-        "description": "**{integration_name}** — Transparency Summary:\n\n- **Data processed:** {data_scope}\n- **Destination:** {destination}\n- **Update frequency:** {frequency}\n- **Local storage:** {storage}",
+        "description": "**{integration_name}** — Transparency Summary:\n\n- **Data processed:** {data_scope}\n- **External APIs / Data sources:** {external_apis}\n- **Destination:** {destination}\n- **Update frequency:** {frequency}\n- **Local storage:** {storage}",
         "data": {
           "privacy_accepted": "I understand and accept this data processing"
         }
@@ -290,7 +290,9 @@
       "mqtt_permission_missing": "The configured OpenWrt user lacks the necessary permissions to deploy the MQTT presence detection scripts (requires file.exec/sys.exec rights).",
       "empty_broker": "Enter the address of the MQTT broker.",
       "invalid_port": "Enter a port from 1 to 65535.",
-      "privacy_required": "Please confirm the data processing notice to continue."
+      "privacy_required": "Please confirm the data processing notice to continue.",
+      "invalid_url": "Invalid URL format.",
+      "no_results": "No matching results found. Please adjust your search."
     },
     "abort": {
       "already_configured": "This router is already configured.",
@@ -299,7 +301,10 @@
       "no_host": "Discovered device has no valid host address.",
       "not_openwrt": "Discovered device does not appear to be an OpenWrt router.",
       "wrong_router": "The router at this address is not the one this entry was set up with. To add that router, set it up as a new entry.",
-      "unknown": "An unexpected error occurred. Check the Home Assistant log for details."
+      "unknown": "An unexpected error occurred. Check the Home Assistant log for details.",
+      "reauth_successful": "Re-authentication succeeded.",
+      "reconfigure_successful": "Configuration updated successfully.",
+      "single_instance_allowed": "Only a single instance is supported."
     },
     "progress": {
       "discovery": "Looking for OpenWrt routers on your network. This takes a few seconds.",
@@ -308,7 +313,12 @@
       "wait_new_user": "Waiting for the router to accept the new login. The router restarts some services first, so this can take a few minutes.",
       "run_repair": "Repairing the router over SSH. Installing a package can take a few minutes.",
       "do_deploy_mqtt_presence": "Deploying the presence detection scripts to your router. This may take a moment.",
-      "connecting": "Connecting and validating configuration..."
+      "connecting": "Connecting and validating configuration...",
+      "discovering": "Searching for local services and devices...",
+      "searching": "Searching available entries...",
+      "validating": "Validating credentials and fetching metadata...",
+      "authenticating": "Authenticating with service...",
+      "loading": "Loading options and service capabilities..."
     }
   },
   "options": {
@@ -327,10 +337,10 @@
           "asu_url": "Attended Sysupgrade Server URL",
           "target_override": "Target Override (e.g. arch/subtarget)",
           "skip_random_mac": "Ignore devices with randomized MAC addresses",
-          "enable_syslog_receiver": "Receive syslog messages",
-          "syslog_port": "Syslog UDP port",
-          "enable_netflow_receiver": "Receive NetFlow and IPFIX",
-          "netflow_port": "NetFlow UDP port",
+          "enable_syslog_receiver": "Enable UDP Syslog Push Receiver",
+          "syslog_port": "UDP Syslog Port",
+          "enable_netflow_receiver": "Enable NetFlow/IPFIX Push Receiver",
+          "netflow_port": "UDP NetFlow/IPFIX Port",
           "mqtt_presence": "Enable MQTT Presence Detection",
           "redeploy_mqtt": "Re-deploy MQTT Presence Scripts (also renews a managed MQTT login's password)",
           "redeploy_user": "Re-deploy Home Assistant User & ACLs",
@@ -341,11 +351,7 @@
           "gps_modem_port": "GPS Modem Serial Port",
           "gps_poll_interval": "GPS Modem Poll Interval (seconds)",
           "reverse_dns": "Resolve hostnames via reverse DNS",
-          "use_hostname_as_name": "Use router hostname as device name and prefix sub-devices",
-          "enable_syslog_receiver": "Enable UDP Syslog Push Receiver",
-          "syslog_port": "UDP Syslog Port",
-          "enable_netflow_receiver": "Enable NetFlow/IPFIX Push Receiver",
-          "netflow_port": "UDP NetFlow/IPFIX Port"
+          "use_hostname_as_name": "Use router hostname as device name and prefix sub-devices"
         },
         "data_description": {
           "update_interval": "How often Home Assistant polls the router. Shorter intervals update faster but load the router more.",

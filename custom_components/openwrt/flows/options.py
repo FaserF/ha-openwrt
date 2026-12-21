@@ -60,6 +60,7 @@ from ..const import (
     DOMAIN,
     SECRET_KEYS,
 )
+from ..config_flow_base import BaseOptionsFlow
 from .helpers import (
     _resolve_tracked_device_label,
     selector,
@@ -74,10 +75,9 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class OpenWrtOptionsFlow(
-    ProgressFlowMixin,
     OptionsPackagesFlowMixin,
     OptionsMqttFlowMixin,
-    OptionsFlowWithReload,
+    BaseOptionsFlow,
 ):
     """Handle options flow for OpenWrt."""
 
