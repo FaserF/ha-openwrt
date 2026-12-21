@@ -40,6 +40,7 @@ from .const import (
 from .coordinator import OpenWrtDataCoordinator
 from .file_services import register_read_file_service
 from .services_dhcp import register_dhcp_services
+from .services_dns import register_dns_services
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -591,4 +592,5 @@ def register_services(hass: HomeAssistant) -> None:
     )
 
     register_dhcp_services(hass)
+    register_dns_services(hass)
     register_read_file_service(hass)

@@ -1375,6 +1375,92 @@
           "description": "The MAC addresses of the device. Every lease that has one of them is deleted."
         }
       }
+    },
+    "list_dns_records": {
+      "name": "List DNS Records",
+      "description": "Returns the local DNS records of the router (A, AAAA, CNAME, HTTPS and other resource records), each with whether it can be edited.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Device",
+          "description": "The OpenWrt router that serves DNS."
+        }
+      }
+    },
+    "set_dns_record": {
+      "name": "Set DNS Record",
+      "description": "Creates a local DNS record, or updates the one with this type and name. An update replaces all the fields of that record.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Device",
+          "description": "The OpenWrt router that serves DNS."
+        },
+        "type": {
+          "name": "Type",
+          "description": "The record type. Together with the name, it tells which record to update."
+        },
+        "name": {
+          "name": "Name",
+          "description": "The DNS name the record is for."
+        },
+        "address": {
+          "name": "Address",
+          "description": "A and AAAA records, the IPv4 or IPv6 address of the name."
+        },
+        "target": {
+          "name": "Target",
+          "description": "CNAME records, the name it points to. HTTPS records, the name that serves the service. A dot (the default) means the name itself, and is only allowed with a priority of 1 or more."
+        },
+        "priority": {
+          "name": "Priority",
+          "description": "HTTPS records. 1 or more is a service, and the lowest number is tried first. 0 is an alias to a target name, which then needs a target and no other HTTPS field."
+        },
+        "alpn": {
+          "name": "ALPN",
+          "description": "HTTPS records, the protocols the service speaks."
+        },
+        "port": {
+          "name": "Port",
+          "description": "HTTPS records, the port of the service when it is not the default one."
+        },
+        "ipv4hint": {
+          "name": "IPv4 Hints",
+          "description": "HTTPS records, IPv4 addresses a client can try before it looks the target up."
+        },
+        "ipv6hint": {
+          "name": "IPv6 Hints",
+          "description": "HTTPS records, IPv6 addresses a client can try before it looks the target up."
+        },
+        "rrnumber": {
+          "name": "Record Type Number",
+          "description": "RR records, the numeric record type. Together with the name, it tells which record to update."
+        },
+        "hexdata": {
+          "name": "Data",
+          "description": "RR records, the record data as hexadecimal digits. It can be empty."
+        }
+      }
+    },
+    "delete_dns_record": {
+      "name": "Delete DNS Record",
+      "description": "Deletes the local DNS records with this type and name.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Device",
+          "description": "The OpenWrt router that serves DNS."
+        },
+        "type": {
+          "name": "Type",
+          "description": "The record type."
+        },
+        "name": {
+          "name": "Name",
+          "description": "The DNS name of the record."
+        },
+        "rrnumber": {
+          "name": "Record Type Number",
+          "description": "RR records, the numeric record type."
+        }
+      }
     }
   },
   "exceptions": {
@@ -1419,6 +1505,48 @@
     },
     "lease_not_editable": {
       "message": "The lease with {mac} cannot be changed by MAC address, because it has wildcard or no MAC addresses. Edit it in LuCI."
+    },
+    "invalid_dns_name": {
+      "message": "{name} is not a valid DNS name. Use dot-separated labels of letters, digits, hyphens and underscores, up to 63 characters each and 253 in all."
+    },
+    "invalid_dns_address": {
+      "message": "{address} is not a valid {family} address."
+    },
+    "missing_field": {
+      "message": "A {type} record needs {field}."
+    },
+    "out_of_range": {
+      "message": "{field} must be a whole number from {min} to {max}."
+    },
+    "invalid_alpn": {
+      "message": "{alpn} is not a valid ALPN protocol ID. List each protocol on its own (h2, h3), using printable characters without spaces or commas."
+    },
+    "reserved_rrnumber": {
+      "message": "dnsmasq answers record type {rrnumber} itself, so a raw record of that type is not accepted."
+    },
+    "invalid_hexdata": {
+      "message": "The data must be hexadecimal digits in pairs, for example 0a1b2c."
+    },
+    "cname_conflict": {
+      "message": "{name} cannot be both a CNAME and an address record."
+    },
+    "cname_loop": {
+      "message": "{name} pointing to {target} would make a CNAME loop."
+    },
+    "record_too_long": {
+      "message": "This record is too long: dnsmasq reads at most about {max} characters of a record's line in its config. Use fewer values or shorter data."
+    },
+    "alias_needs_target": {
+      "message": "An HTTPS record with priority 0 is an alias and needs a target name other than a dot. Use priority 1 or more for a service."
+    },
+    "alias_has_parameters": {
+      "message": "An HTTPS record with priority 0 is an alias, and clients ignore its ALPN, port and hints. Remove them, or use priority 1 or more for a service."
+    },
+    "rr_is_https": {
+      "message": "These data are an HTTPS record. Use the HTTPS type, so that it can be edited as fields."
+    },
+    "dns_record_not_editable": {
+      "message": "The record {name} cannot be changed here: it has several names or is set in the dnsmasq options. Edit it in LuCI."
     }
   }
 }
