@@ -200,6 +200,52 @@ export {
   type StandaloneSessionInfo,
 } from "./standalone-bridge";
 export { HaPanelBase, type HaPrimaryTab, type HaSystemSubTab } from "./panel-base";
+export {
+  CHART_PALETTE,
+  buildSmoothPath,
+  buildSparklinePoints,
+  haChartStyles,
+  renderAreaTimeChartSvg,
+  renderBarComparison,
+  renderDonutChartSvg,
+  renderSparklineSvg,
+  type AreaTimeChartOptions,
+  type BarComparisonItem,
+  type BarComparisonOptions,
+  type ChartPoint,
+  type DonutChartOptions,
+  type DonutSegment,
+  type SparklineOptions,
+} from "./charts";
+export {
+  HaDashboardCardBase,
+  registerFaserfCustomCard,
+  registerFaserfCustomStrategy,
+  type CustomCardMetadata,
+  type CustomStrategyMetadata,
+  type DashboardHassLike,
+  type LovelaceGridOptions,
+} from "./dashboard-card-base";
+export {
+  haFileExplorerStyles,
+  renderFileExplorer,
+  type ExplorerItem,
+  type FileExplorerOptions,
+} from "./file-explorer";
+export {
+  buildGitHubIssueUrl,
+  haIssueReporterStyles,
+  redactDiagnosticsText,
+  renderIssueReporterCard,
+  type IssueReporterCardOptions,
+} from "./issue-reporter-view";
+export {
+  haLogViewerStyles,
+  renderLogViewer,
+  type HaLogEntry,
+  type HaLogViewerOptions,
+  type LogLevel,
+} from "./log-viewer";
 export type {
   HaFieldDocs,
   HaPanelConfig,

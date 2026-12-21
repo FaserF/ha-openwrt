@@ -159,7 +159,7 @@ export const haPanelShellStyles = css`
     display: grid;
     place-items: center;
     flex-shrink: 0;
-    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    background: color-mix(in oklch, var(--accent) 16%, transparent);
     color: var(--accent);
   }
 
@@ -205,7 +205,7 @@ export const haPanelShellStyles = css`
 
   .ha-icon-btn.active {
     color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    background: color-mix(in oklch, var(--accent) 14%, transparent);
   }
 
   .ha-icon-btn:disabled {
@@ -384,7 +384,7 @@ export const haPanelShellStyles = css`
   }
 
   .ha-nav-strip button.active {
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    background: color-mix(in oklch, var(--accent) 14%, transparent);
     color: var(--accent);
   }
 
