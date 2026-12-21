@@ -63,8 +63,8 @@ interface OpenWrtHass {
   ): Promise<unknown>;
 }
 
-@customElement("openwrt-xray-panel")
-export class OpenWrtXrayPanel extends LitElement {
+@customElement("openwrt-panel")
+export class OpenWrtPanel extends LitElement {
   static styles = [
     haUiTokens,
     haPanelShellStyles,
