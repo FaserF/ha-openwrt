@@ -26,12 +26,14 @@ def async_setup_ws_api(hass: HomeAssistant) -> None:
     hass.data[DATA_WS_REGISTERED] = True
 
 
-def _opt_float(val: Any, digits: int = 1, *, positive_only: bool = True) -> float | None:
+def _opt_float(
+    val: Any, digits: int = 1, *, positive_only: bool = True
+) -> float | None:
     if val is None:
         return None
     try:
         num = float(val)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
     if positive_only and num <= 0:
         return None
@@ -43,7 +45,7 @@ def _opt_int(val: Any, *, positive_only: bool = True) -> int | None:
         return None
     try:
         num = int(val)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
     if positive_only and num <= 0:
         return None

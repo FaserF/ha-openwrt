@@ -14,7 +14,7 @@ async def test_ws_xray_snapshot_nulls_missing_metrics(hass) -> None:
     entry = MagicMock()
     entry.entry_id = "e1"
     entry.title = "AX3600"
-    entry.data = {"host": "192.168.1.1"}
+    entry.data = {"host": "192.0.2.1"}
     hass.config_entries = MagicMock()
     hass.config_entries.async_entries.return_value = [entry]
 
@@ -50,7 +50,9 @@ async def test_ws_xray_snapshot_nulls_missing_metrics(hass) -> None:
             all_connected_devices=[],
             connected_devices=[],
             dhcp_leases=[
-                SimpleNamespace(mac="AA:BB:CC:DD:EE:FF", ip="192.168.1.50", hostname="phone")
+                SimpleNamespace(
+                    mac="AA:BB:CC:DD:EE:FF", ip="192.0.2.50", hostname="phone"
+                )
             ],
             ip_neighbors=[],
         ),
@@ -58,7 +60,9 @@ async def test_ws_xray_snapshot_nulls_missing_metrics(hass) -> None:
     hass.data = {DOMAIN: {"e1": {DATA_COORDINATOR: coord}}}
     conn = MagicMock()
 
-    await ws_api.ws_xray_snapshot(hass, conn, {"id": 42, "type": "openwrt/xray_snapshot"})
+    await ws_api.ws_xray_snapshot(
+        hass, conn, {"id": 42, "type": "openwrt/xray_snapshot"}
+    )
 
     conn.send_result.assert_called_once()
     _, payload = conn.send_result.call_args.args
@@ -80,7 +84,7 @@ async def test_ws_xray_snapshot_populates_station_wifi_and_services(hass) -> Non
     entry = MagicMock()
     entry.entry_id = "e2"
     entry.title = "Main"
-    entry.data = {"host": "10.0.0.1"}
+    entry.data = {"host": "198.51.100.1"}
     hass.config_entries = MagicMock()
     hass.config_entries.async_entries.return_value = [entry]
 
@@ -109,7 +113,9 @@ async def test_ws_xray_snapshot_populates_station_wifi_and_services(hass) -> Non
                 conntrack_count=412,
                 conntrack_max=16384,
             ),
-            permissions=SimpleNamespace(read_system=True, read_devices=True, read_wireless=True),
+            permissions=SimpleNamespace(
+                read_system=True, read_devices=True, read_wireless=True
+            ),
             wireless_interfaces=[
                 SimpleNamespace(
                     name="phy0-ap0",
@@ -129,13 +135,22 @@ async def test_ws_xray_snapshot_populates_station_wifi_and_services(hass) -> Non
                 )
             ],
             network_interfaces=[
-                SimpleNamespace(name="wan", up=True, ipv4="203.0.113.5", ipv6="", rx_bytes=1000, tx_bytes=500, rx_rate=10, tx_rate=5)
+                SimpleNamespace(
+                    name="wan",
+                    up=True,
+                    ipv4="203.0.113.5",
+                    ipv6="",
+                    rx_bytes=1000,
+                    tx_bytes=500,
+                    rx_rate=10,
+                    tx_rate=5,
+                )
             ],
             services=[SimpleNamespace(name="dnsmasq", running=True, enabled=True)],
             all_connected_devices=[
                 SimpleNamespace(
                     mac="11:22:33:44:55:66",
-                    ip="10.0.0.10",
+                    ip="198.51.100.10",
                     hostname="laptop",
                     interface="phy0-ap0",
                     connected=True,
@@ -156,7 +171,9 @@ async def test_ws_xray_snapshot_populates_station_wifi_and_services(hass) -> Non
     hass.data = {DOMAIN: {"e2": {DATA_COORDINATOR: coord}}}
     conn = MagicMock()
 
-    await ws_api.ws_xray_snapshot(hass, conn, {"id": 7, "type": "openwrt/xray_snapshot"})
+    await ws_api.ws_xray_snapshot(
+        hass, conn, {"id": 7, "type": "openwrt/xray_snapshot"}
+    )
 
     _, payload = conn.send_result.call_args.args
     r = payload["routers"][0]
