@@ -223,11 +223,12 @@ class AsuClient:
         deadline = asyncio.get_running_loop().time() + timeout
 
         _LOGGER.debug("Polling ASU build status for %s", request_hash)
+        last_detail = ""
         last_status = ""
 
         while asyncio.get_running_loop().time() < deadline:
             resp = await self._request("GET", path)
-            status = resp.get("detail", "").lower()
+            status = str(resp.get("detail") or "").lower()
 
             # The ASU API usually returns something like "Building", "In Queue", "Done"
             if "done" in status or resp.get("status") == 200:
@@ -250,13 +251,15 @@ class AsuClient:
             position = resp.get("queue_position")
             current = f"{status} (queue position {position})" if position else status
             if current != last_status:
-                _LOGGER.info("ASU build %s: %s", request_hash, current)
-                last_status = current
+                # The position can change on every poll, so only a new state is info.
+                level = logging.INFO if status != last_detail else logging.DEBUG
+                _LOGGER.log(level, "ASU build %s: %s", request_hash, current)
+                last_detail, last_status = status, current
             await asyncio.sleep(step)
 
         msg = (
             f"Timeout waiting for ASU build ({timeout:.0f}s), the server last "
             f"reported: {last_status or 'nothing'}. The server keeps the build, "
-            "so installing again resumes it"
+            "so installing again resumes it."
         )
         raise AsuClientError(msg)
