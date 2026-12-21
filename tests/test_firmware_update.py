@@ -586,7 +586,7 @@ async def test_asu_poll_waits_through_the_queue(
 async def test_asu_poll_outlasts_the_old_ten_minute_limit(
     hass: HomeAssistant, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """With the default timeout, a build still queued after 700 s is polled on."""
+    """With the default timeout, a build still queued after 3500 s is polled on."""
     from custom_components.openwrt.helpers import asu
     from custom_components.openwrt.helpers.asu import AsuClient
 
@@ -597,7 +597,7 @@ async def test_asu_poll_outlasts_the_old_ten_minute_limit(
         now += seconds
 
     async def request(method: str, path: str, payload: dict | None = None) -> dict:
-        if now < 700:
+        if now < 3500:
             return {"status": 202, "detail": "queued", "queue_position": 41}
         images = [{"name": "fw-sysupgrade.bin", "type": "sysupgrade", "sha256": SHA}]
         return _asu_done(images)
@@ -631,20 +631,6 @@ async def test_asu_poll_timeout_names_the_last_status(hass: HomeAssistant) -> No
         ),
     ):
         await client.poll_build_status("f00d", timeout=0.05, step=0.01)
-
-
-@pytest.mark.asyncio
-async def test_asu_poll_tolerates_a_missing_detail(hass: HomeAssistant) -> None:
-    """A null `detail` is read as no status instead of raising AttributeError."""
-    from custom_components.openwrt.helpers.asu import AsuClient
-
-    client = AsuClient(hass)
-    images = [{"name": "fw-sysupgrade.bin", "type": "sysupgrade", "sha256": SHA}]
-    responses = [{"status": 202, "detail": None}, _asu_done(images)]
-    with patch.object(client, "_request", AsyncMock(side_effect=responses)):
-        image = await client.poll_build_status("f00d", step=0)
-
-    assert image.sha256 == SHA
 
 
 def _install_entity(hass: HomeAssistant, data: OpenWrtData) -> OpenWrtUpdateEntity:

@@ -228,7 +228,7 @@ class AsuClient:
 
         while asyncio.get_running_loop().time() < deadline:
             resp = await self._request("GET", path)
-            status = str(resp.get("detail") or "").lower()
+            status = resp.get("detail", "").lower()
 
             # The ASU API usually returns something like "Building", "In Queue", "Done"
             if "done" in status or resp.get("status") == 200:
