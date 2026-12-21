@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
-import { haUiTokens } from "../../shared/ha-ui/tokens.css";
+import { haUiTokens } from "@faserf/ha-ui";
 
 /**
  * Modal built on the native <dialog>: showModal() traps focus, closes on Escape and

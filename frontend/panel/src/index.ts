@@ -3,20 +3,28 @@ import { customElement, property, state } from "lit/decorators.js";
 import repoMeta from "virtual:ha-repo-meta";
 import {
   type AboutViewState,
+  type AutoOverviewState,
   type ConfigHassApi,
   type ConfigViewState,
+  type HaLogEntry,
   type HaNavItem,
+  type LogLevel,
+  type OverviewHassApi,
   extractFlowValues,
   fetchOpenGitHubIssues,
   haAboutStyles,
   haConfigStyles,
   haControlStyles,
+  haLogViewerStyles,
+  haOverviewStyles,
   haPanelShellStyles,
   haUiPrimitiveStyles,
   haUiTokens,
   loadIntegrationOptionsFlow,
+  loadIntegrationOverviewData,
   reloadIntegrationConfigEntry,
   renderAboutView,
+  renderAutoOverview,
   renderConfigView,
   renderConnectionPulse,
   renderHaNav,
@@ -26,19 +34,49 @@ import {
   resolveInitialPanelRoute,
   submitIntegrationOptionsFlow,
 } from "@faserf/ha-ui";
-import type { HassLike, XraySnapshot } from "../../shared/types";
-import { renderOpenWrtClients } from "./clients-view";
-import { renderOpenWrtOverview } from "./overview-view";
+import { getStrings, resolvePanelLang } from "./i18n";
+import type { XraySnapshot } from "./types";
+import { renderOpenWrtClients } from "./views/clients-view";
+import { renderOpenWrtHomeSlot } from "./views/home-view";
+import { renderOpenWrtSystem, type SystemViewState } from "./views/system-view";
+import { renderOpenWrtWifi } from "./views/wifi-view";
 import "./dhcp-tab";
 import "./dns-tab";
 
-type TabId = "overview" | "clients" | "dhcp" | "dns" | "system";
+type TabId = "overview" | "clients" | "wifi" | "dhcp" | "dns" | "router_sys" | "system";
+
+interface OpenWrtHass {
+  locale?: { language?: string };
+  states?: OverviewHassApi["states"];
+  callWS<T = unknown>(msg: Record<string, unknown>): Promise<T>;
+  callApi?<T = unknown>(method: string, path: string, data?: Record<string, unknown>): Promise<T>;
+  callService?(
+    domain: string,
+    service: string,
+    data?: Record<string, unknown>,
+    target?: Record<string, unknown>,
+    notifyOnError?: boolean,
+    returnResponse?: boolean,
+  ): Promise<unknown>;
+}
 
 @customElement("openwrt-xray-panel")
 export class OpenWrtXrayPanel extends LitElement {
-  static styles = [haUiTokens, haPanelShellStyles, haUiPrimitiveStyles, haControlStyles, haAboutStyles, haConfigStyles];
+  static styles = [
+    haUiTokens,
+    haPanelShellStyles,
+    haUiPrimitiveStyles,
+    haControlStyles,
+    haOverviewStyles,
+    haAboutStyles,
+    haConfigStyles,
+    haLogViewerStyles,
+  ];
 
-  @property({ attribute: false }) public hass?: HassLike & ConfigHassApi;
+  @property({ attribute: false }) public hass?: OpenWrtHass;
+  @property({ attribute: false }) public route?: { path?: string; prefix?: string };
+  @property({ type: Boolean }) public narrow = false;
+
   @state() private _tab: TabId = "overview";
   @state() private _sysTab: "config" | "about" = "config";
   @state() private _snap?: XraySnapshot;
@@ -46,13 +84,29 @@ export class OpenWrtXrayPanel extends LitElement {
   @state() private _band = "all";
   @state() private _busy = false;
   @state() private _err = "";
+  @state() private _toast = "";
+  @state() private _entryId = "";
+  @state() private _overview: AutoOverviewState = {
+    entities: [],
+    devices: {},
+    query: "",
+    platformFilter: "all",
+    expandedEntityIds: {},
+  };
   @state() private _about: AboutViewState = {
     subTab: "overview",
     readmeSectionId: repoMeta.readmeSections[0]?.id ?? "overview",
   };
   @state() private _cfg: ConfigViewState = { values: {} };
   @state() private _preferredEntryId?: string;
-  @state() private _entryId = "";
+  @state() private _sys: SystemViewState = {
+    logs: [],
+    logsLoading: false,
+    logsError: "",
+    logsFilter: "",
+    logsLevel: "all",
+    busyService: "",
+  };
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -71,6 +125,9 @@ export class OpenWrtXrayPanel extends LitElement {
       }
       if (!this._snap && !this._busy) {
         void this._load();
+      }
+      if (!this._overview.entities.length && !this._overview.loading && !this._overview.error) {
+        void this._loadOverview();
       }
     }
   }
@@ -92,6 +149,83 @@ export class OpenWrtXrayPanel extends LitElement {
     }
   }
 
+  private async _loadOverview(): Promise<void> {
+    if (!this.hass) return;
+    this._overview = { ...this._overview, loading: true, error: "" };
+    try {
+      const patch = await loadIntegrationOverviewData(this.hass as OverviewHassApi, repoMeta.domain);
+      this._overview = { ...this._overview, ...patch };
+    } catch (err) {
+      this._overview = {
+        ...this._overview,
+        loading: false,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+
+  private async _loadLogs(): Promise<void> {
+    if (!this.hass?.callService || !this._entryId) return;
+    this._sys = { ...this._sys, logsLoading: true, logsError: "" };
+    try {
+      const res = (await this.hass.callService(
+        "openwrt",
+        "get_system_logs",
+        { config_entry_id: this._entryId, lines: 120 },
+        undefined,
+        false,
+        true,
+      )) as { response?: { logs?: string[] | string }; logs?: string[] | string } | undefined;
+      const raw = res?.response?.logs ?? res?.logs ?? [];
+      const lines = Array.isArray(raw) ? raw : String(raw).split(/\r?\n/).filter(Boolean);
+      const entries: HaLogEntry[] = lines.map((line) => ({
+        message: String(line),
+        level: (/error|crit|emerg|fail/i.test(String(line))
+          ? "error"
+          : /warn/i.test(String(line))
+            ? "warning"
+            : "info") as LogLevel,
+      }));
+      this._sys = { ...this._sys, logs: entries, logsLoading: false };
+    } catch (err) {
+      this._sys = {
+        ...this._sys,
+        logsLoading: false,
+        logsError: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+
+  private async _manageService(name: string, action: "start" | "stop" | "restart"): Promise<void> {
+    if (!this.hass?.callService || !this._entryId) return;
+    this._sys = { ...this._sys, busyService: name };
+    try {
+      await this.hass.callService("openwrt", "manage_service", {
+        config_entry_id: this._entryId,
+        service: name,
+        action,
+      });
+      this._toast = `${name}: ${action}`;
+      await this._load();
+    } catch (err) {
+      this._err = err instanceof Error ? err.message : String(err);
+    } finally {
+      this._sys = { ...this._sys, busyService: "" };
+    }
+  }
+
+  private async _rebootRouter(): Promise<void> {
+    if (!this.hass?.callService || !this._entryId) return;
+    try {
+      await this.hass.callService("openwrt", "reboot", {
+        config_entry_id: this._entryId,
+      });
+      this._toast = "Reboot command sent.";
+    } catch (err) {
+      this._err = err instanceof Error ? err.message : String(err);
+    }
+  }
+
   private _openSystem(sub: "config" | "about" = "config"): void {
     this._tab = "system";
     this._sysTab = sub;
@@ -107,7 +241,7 @@ export class OpenWrtXrayPanel extends LitElement {
     if (!this.hass) return;
     this._cfg = { ...this._cfg, loading: true, error: "", savedMsg: "" };
     try {
-      const patch = await loadIntegrationOptionsFlow(this.hass, repoMeta.domain, entryId);
+      const patch = await loadIntegrationOptionsFlow(this.hass as ConfigHassApi, repoMeta.domain, entryId);
       this._cfg = { ...this._cfg, ...patch };
     } catch (err) {
       this._cfg = { ...this._cfg, loading: false, error: err instanceof Error ? err.message : String(err) };
@@ -120,7 +254,7 @@ export class OpenWrtXrayPanel extends LitElement {
     this._cfg = { ...this._cfg, saving: true, error: "", savedMsg: "" };
     try {
       const next = await submitIntegrationOptionsFlow(
-        this.hass,
+        this.hass as ConfigHassApi,
         flowId,
         overrideValues ?? this._cfg.values,
       );
@@ -145,9 +279,10 @@ export class OpenWrtXrayPanel extends LitElement {
     if (!this.hass) return;
     this._cfg = { ...this._cfg, reloadingEntry: true, error: "" };
     try {
-      await reloadIntegrationConfigEntry(this.hass, entryId);
+      await reloadIntegrationConfigEntry(this.hass as ConfigHassApi, entryId);
       await this._loadConfig(entryId);
       await this._load();
+      await this._loadOverview();
     } catch (err) {
       this._cfg = { ...this._cfg, error: err instanceof Error ? err.message : String(err) };
     } finally {
@@ -161,23 +296,92 @@ export class OpenWrtXrayPanel extends LitElement {
       const issues = await fetchOpenGitHubIssues(repoMeta.githubRepo);
       this._about = { ...this._about, issues, issuesLoading: false };
     } catch (err) {
-      this._about = { ...this._about, issuesLoading: false, issuesError: err instanceof Error ? err.message : String(err) };
+      this._about = {
+        ...this._about,
+        issuesLoading: false,
+        issuesError: err instanceof Error ? err.message : String(err),
+      };
     }
   }
 
-  protected render() {
+  private _renderRouterPicker(t: ReturnType<typeof getStrings>) {
     const routers = this._snap?.routers ?? [];
+    if (routers.length <= 1) return nothing;
+    return html`
+      <div style="margin-bottom:12px">
+        <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.86rem">
+          ${t.router}
+          <select
+            style="min-height:40px;padding:4px 10px;border-radius:10px;border:1px solid var(--faserf-border,var(--border));background:var(--faserf-surface,var(--surface));color:inherit"
+            .value=${this._entryId}
+            @change=${(e: Event) => (this._entryId = (e.target as HTMLSelectElement).value)}
+          >
+            ${routers.map(
+              (r) => html`<option value=${r.entry_id} ?selected=${r.entry_id === this._entryId}>
+                ${r.host}${r.model ? ` (${r.model})` : ""}
+              </option>`,
+            )}
+          </select>
+        </label>
+      </div>
+    `;
+  }
+
+  protected render() {
+    const t = getStrings(resolvePanelLang(this.hass));
+    const routers = this._snap?.routers ?? [];
+    const selectedRouter = routers.find((r) => r.entry_id === this._entryId) ?? routers[0];
     const anyOnline = routers.some((r) => r.online);
-    const tabs: HaNavItem<"overview" | "clients" | "dhcp" | "dns">[] = [
-      { id: "overview", label: "Overview", badge: routers.length || undefined, icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>` },
-      { id: "clients", label: "Clients", badge: this._snap?.clients?.length || undefined, icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 6h18V4H4c-1.1 0-2 .9-2 2v11H0v3h14v-3H4V6zm19 2h-6c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h6c.55 0 1-.45 1-1V9c0-.55-.45-1-1-1zm-1 9h-4v-7h4v7z"/></svg>` },
-      { id: "dhcp", label: "DHCP", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h16v4H4V4zm0 6h16v4H4v-4zm0 6h16v4H4v-4z"/></svg>` },
-      { id: "dns", label: "DNS", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm7.93 9h-3.95a15.7 15.7 0 00-1.38-5.01A8.03 8.03 0 0119.93 11zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.07 13h3.95c.14 1.75.6 3.44 1.38 5.01A8.03 8.03 0 014.07 13zm3.95-2H4.07a8.03 8.03 0 015.33-5.01A15.7 15.7 0 008.02 11zm3.98 8.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.1-.66-.16-1.32-.16-2s.06-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 4.01c.78-1.57 1.24-3.26 1.38-5.01h3.95a8.03 8.03 0 01-5.33 5.01z"/></svg>` },
+
+    const tabs: HaNavItem<Exclude<TabId, "system">>[] = [
+      {
+        id: "overview",
+        label: t.overview,
+        badge: routers.length || undefined,
+        icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`,
+      },
+      {
+        id: "clients",
+        label: t.clients,
+        badge: this._snap?.clients?.length || undefined,
+        icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>`,
+      },
+      {
+        id: "wifi",
+        label: t.wifi,
+        badge: this._snap?.wireless?.length || undefined,
+        icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg>`,
+      },
+      {
+        id: "dhcp",
+        label: t.dhcp,
+        icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="4" rx="1"/><rect x="3" y="10" width="18" height="4" rx="1"/><rect x="3" y="16" width="18" height="4" rx="1"/></svg>`,
+      },
+      {
+        id: "dns",
+        label: t.dns,
+        icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`,
+      },
+      {
+        id: "router_sys",
+        label: t.system,
+        icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 7h.01M6 17h.01"/></svg>`,
+      },
     ];
-    const icon = svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/></svg>`;
+
+    const topIcon = svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/></svg>`;
     const actions = html`
-      ${this._snap ? renderConnectionPulse(anyOnline, anyOnline ? "Mesh Online" : "Offline") : nothing}
-      <button class="ha-icon-btn" ?disabled=${this._busy} title="Refresh" aria-label="Refresh" @click=${() => this._load()}>
+      ${this._snap ? renderConnectionPulse(anyOnline, anyOnline ? t.online : t.offline) : nothing}
+      <button
+        class="ha-icon-btn"
+        ?disabled=${this._busy}
+        title=${t.refresh}
+        aria-label=${t.refresh}
+        @click=${() => {
+          void this._load();
+          void this._loadOverview();
+        }}
+      >
         <svg class=${this._busy ? "ha-spin" : ""} width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
           <path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
         </svg>
@@ -187,98 +391,151 @@ export class OpenWrtXrayPanel extends LitElement {
     return html`
       ${renderHaTopBar({
         host: this,
-        title: "OpenWrt Network X-Ray",
-        icon,
+        title: "OpenWrt",
+        icon: topIcon,
         actions,
         showBack: this._tab !== "overview",
         onBack: () => (this._tab = "overview"),
       })}
       <div class="ha-content">
-        ${!this._snap
+        ${!this._snap && this._tab !== "system"
           ? renderSkeletonCards(3, 96)
           : this._tab === "overview"
-            ? renderOpenWrtOverview(this._snap, this._busy, () => void this._load())
+            ? renderAutoOverview(
+                this.hass as OverviewHassApi | undefined,
+                repoMeta,
+                this._overview,
+                {
+                  onStateChange: (patch) => (this._overview = { ...this._overview, ...patch }),
+                  onReload: () => {
+                    void this._load();
+                    void this._loadOverview();
+                  },
+                  onNotify: (msg) => (this._toast = msg),
+                  onOpenSettings: () => this._openSystem("config"),
+                },
+                {
+                  beforeDevicesSlot: renderOpenWrtHomeSlot(
+                    this._snap,
+                    this._busy,
+                    t,
+                    () => {
+                      void this._load();
+                      void this._loadOverview();
+                    },
+                    (tab) => (this._tab = tab as TabId),
+                  ),
+                },
+              )
             : this._tab === "clients"
               ? renderOpenWrtClients(
-                  this._snap.clients ?? [],
+                  this._snap?.clients ?? [],
                   this._filter,
                   this._band,
+                  t,
                   (q) => (this._filter = q),
                   (b) => (this._band = b),
                 )
-              : this._tab === "dhcp" || this._tab === "dns"
+              : this._tab === "wifi"
                 ? html`
-                    ${routers.length > 1
-                      ? html`<div style="margin-bottom:12px;">
-                          <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.88rem;">
-                            Router
-                            <select .value=${this._entryId} @change=${(e: Event) => (this._entryId = (e.target as HTMLSelectElement).value)}>
-                              ${routers.map((r) => html`<option value=${r.entry_id} ?selected=${r.entry_id === this._entryId}>${r.host}${r.model ? ` (${r.model})` : ""}</option>`)}
-                            </select>
-                          </label>
-                        </div>`
-                      : nothing}
-                    ${this._tab === "dhcp"
-                      ? html`<openwrt-dhcp-tab .hass=${this.hass} .entryId=${this._entryId}></openwrt-dhcp-tab>`
-                      : html`<openwrt-dns-tab .hass=${this.hass} .entryId=${this._entryId}></openwrt-dns-tab>`}
+                    ${this._renderRouterPicker(t)}
+                    ${renderOpenWrtWifi(this._snap?.wireless ?? [], this._entryId, t)}
                   `
-                : html`
-                  <div class="ha-subtabs">
-                    <button class="ha-subtab ${this._sysTab === "config" ? "active" : ""}" @click=${() => this._openSystem("config")}>
-                      Integration Config
-                    </button>
-                    <button class="ha-subtab ${this._sysTab === "about" ? "active" : ""}" @click=${() => this._openSystem("about")}>
-                      About & README
-                    </button>
-                  </div>
-                  ${this._sysTab === "config"
-                    ? renderConfigView(
-                        repoMeta.domain,
-                        this._cfg,
-                        (k, v) => (this._cfg = { ...this._cfg, values: { ...this._cfg.values, [k]: v } }),
-                        () => void this._saveConfig(),
-                        (eid) => void this._loadConfig(eid),
-                        this,
-                        {
-                          meta: repoMeta,
-                          hass: this.hass as any,
-                          onToggleInfo: (key) =>
-                            (this._cfg = {
-                              ...this._cfg,
-                              openInfoKeys: { ...this._cfg.openInfoKeys, [key]: !this._cfg.openInfoKeys?.[key] },
-                            }),
-                          onToggleSecret: (key) =>
-                            (this._cfg = {
-                              ...this._cfg,
-                              revealedSecrets: { ...this._cfg.revealedSecrets, [key]: !this._cfg.revealedSecrets?.[key] },
-                            }),
-                          onSelectMenu: (nextStepId) => void this._saveConfig({ next_step_id: nextStepId }),
-                          onOpenReadme: (sectionId) => {
-                            this._about = { ...this._about, subTab: "readme", readmeSectionId: sectionId };
-                            this._openSystem("about");
+                : this._tab === "dhcp" || this._tab === "dns"
+                  ? html`
+                      ${this._renderRouterPicker(t)}
+                      ${this._tab === "dhcp"
+                        ? html`<openwrt-dhcp-tab .hass=${this.hass} .entryId=${this._entryId}></openwrt-dhcp-tab>`
+                        : html`<openwrt-dns-tab .hass=${this.hass} .entryId=${this._entryId}></openwrt-dns-tab>`}
+                    `
+                  : this._tab === "router_sys"
+                    ? html`
+                        ${this._renderRouterPicker(t)}
+                        ${renderOpenWrtSystem(
+                          selectedRouter,
+                          this._snap?.services ?? [],
+                          this._sys,
+                          t,
+                          {
+                            onLoadLogs: () => void this._loadLogs(),
+                            onLogsFilter: (q) => (this._sys = { ...this._sys, logsFilter: q }),
+                            onLogsLevel: (lvl) => (this._sys = { ...this._sys, logsLevel: lvl }),
+                            onServiceAction: (name, action) => void this._manageService(name, action),
+                            onReboot: () => void this._rebootRouter(),
+                            onRequestConfirm: (confirm) => (this._sys = { ...this._sys, confirm }),
                           },
-                          onReloadEntry: (eid) => void this._reloadEntry(eid),
-                        },
-                      )
-                    : renderAboutView(
-                        repoMeta,
-                        this._about,
-                        (patch) => {
-                          this._about = { ...this._about, ...patch };
-                          if (patch.subTab === "issues" && !this._about.issues && !this._about.issuesLoading) {
-                            void this._loadIssues();
-                          }
-                        },
-                        () => void this._loadIssues(),
-                      )}
-                `}
+                        )}
+                      `
+                    : html`
+                        <div class="ha-subtabs">
+                          <button
+                            class="ha-subtab ${this._sysTab === "config" ? "active" : ""}"
+                            @click=${() => this._openSystem("config")}
+                          >
+                            ${t.settings}
+                          </button>
+                          <button
+                            class="ha-subtab ${this._sysTab === "about" ? "active" : ""}"
+                            @click=${() => this._openSystem("about")}
+                          >
+                            ${t.about}
+                          </button>
+                        </div>
+                        ${this._sysTab === "config"
+                          ? renderConfigView(
+                              repoMeta.domain,
+                              this._cfg,
+                              (k, v) => (this._cfg = { ...this._cfg, values: { ...this._cfg.values, [k]: v } }),
+                              () => void this._saveConfig(),
+                              (eid) => void this._loadConfig(eid),
+                              this,
+                              {
+                                meta: repoMeta,
+                                hass: this.hass as ConfigHassApi,
+                                onToggleInfo: (key) =>
+                                  (this._cfg = {
+                                    ...this._cfg,
+                                    openInfoKeys: { ...this._cfg.openInfoKeys, [key]: !this._cfg.openInfoKeys?.[key] },
+                                  }),
+                                onToggleSecret: (key) =>
+                                  (this._cfg = {
+                                    ...this._cfg,
+                                    revealedSecrets: { ...this._cfg.revealedSecrets, [key]: !this._cfg.revealedSecrets?.[key] },
+                                  }),
+                                onSelectMenu: (nextStepId) => void this._saveConfig({ next_step_id: nextStepId }),
+                                onOpenReadme: (sectionId) => {
+                                  this._about = { ...this._about, subTab: "readme", readmeSectionId: sectionId };
+                                  this._openSystem("about");
+                                },
+                                onReloadEntry: (eid) => void this._reloadEntry(eid),
+                              },
+                            )
+                          : renderAboutView(
+                              repoMeta,
+                              this._about,
+                              (patch) => {
+                                this._about = { ...this._about, ...patch };
+                                if (patch.subTab === "issues" && !this._about.issues && !this._about.issuesLoading) {
+                                  void this._loadIssues();
+                                }
+                              },
+                              () => void this._loadIssues(),
+                            )}
+                      `}
       </div>
-      ${renderHaNav(tabs, this._tab === "system" ? "overview" : this._tab, (id) => (this._tab = id), "OpenWrt sections", {
-        active: this._tab === "system",
-        label: "Config & About",
-        onClick: () => this._openSystem(this._sysTab),
-      })}
-      ${renderToast(this._err, "err", undefined, undefined, () => (this._err = ""))}
+      ${renderHaNav(
+        tabs,
+        this._tab === "system" ? "overview" : this._tab,
+        (id) => (this._tab = id),
+        "OpenWrt navigation",
+        {
+          active: this._tab === "system",
+          label: `${t.settings} & ${t.about}`,
+          onClick: () => this._openSystem(this._sysTab),
+        },
+      )}
+      ${this._err ? renderToast(this._err, "err", undefined, undefined, () => (this._err = "")) : nothing}
+      ${this._toast ? renderToast(this._toast, "info", undefined, undefined, () => (this._toast = "")) : nothing}
     `;
   }
 }

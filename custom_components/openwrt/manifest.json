@@ -112,7 +112,8 @@
   "quality_scale": "platinum",
   "requirements": [
     "paramiko==5.1.0",
-    "segno==1.6.6"
+    "segno==1.6.6",
+    "faserf-ha-templates@https://github.com/FaserF/repo-template/releases/download/v2.4.0/faserf_ha_templates-2.4.0-py3-none-any.whl"
   ],
   "ssdp": [
     {
