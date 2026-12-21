@@ -361,9 +361,15 @@ class OpenWrtClient(
         """Read a file's contents. None if unsupported by this client or on error."""
         return None
 
-    async def _run_checked(self, command: str, params: list[str]) -> str:
+    async def _run_checked(
+        self, command: str, params: list[str], *, retry: bool = True
+    ) -> str:
         """Run a binary through file_exec and return its stdout, raising if it failed."""
-        res = await self.file_exec(command, params)
+        res = (
+            await self.file_exec(command, params)
+            if retry
+            else await self.file_exec(command, params, retry=False)
+        )
         if not res:
             msg = f"{command} cannot be run over this connection"
             raise OpenWrtCommandError(msg)
@@ -374,10 +380,12 @@ class OpenWrtClient(
             raise OpenWrtCommandError(msg)
         return str(res.get("stdout") or "")
 
-    async def _uci_cli(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
+    async def _uci_cli(
+        self, method: str, params: dict[str, Any], *, retry: bool = True
+    ) -> dict[str, Any]:
         """Call the rpcd `uci` object with `ubus call`, the JSON as one argument."""
         out = await self._run_checked(
-            "ubus", ["call", "uci", method, json.dumps(params)]
+            "ubus", ["call", "uci", method, json.dumps(params)], retry=retry
         )
         return json.loads(out) if out.strip() else {}
 
@@ -394,8 +402,11 @@ class OpenWrtClient(
         self, config: str, section_type: str, values: dict[str, Any]
     ) -> str:
         """Add an anonymous section and return its id."""
+        # Never replay anonymous adds after transport errors: a lost reply would duplicate the section.
         result = await self._uci_cli(
-            "add", {"config": config, "type": section_type, "values": values}
+            "add",
+            {"config": config, "type": section_type, "values": values},
+            retry=False,
         )
         return str(result["section"])
 

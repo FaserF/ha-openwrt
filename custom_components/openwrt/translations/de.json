@@ -1403,7 +1403,7 @@
       "message": "Die Änderung wurde gespeichert, aber der DHCP-Server wurde nicht neu geladen: {error}"
     },
     "staged_changes": {
-      "message": "Der Router hat nicht übernommene Änderungen in seiner dhcp-Konfiguration, von einem unterbrochenen Schreibvorgang oder aus einer Shell. Verwirf sie mit `uci revert dhcp` oder übernimm sie, und versuche es dann erneut."
+      "message": "Der Router hat nicht übernommene Änderungen in seiner dhcp-Konfiguration, von einem unterbrochenen Schreibvorgang oder aus einer Shell. Bei SSH oder LuCI RPC führe `uci revert dhcp` aus (oder übernimm sie in LuCI). Bei ubus lade diesen Integrationseintrag neu (oder starte rpcd neu), um den Session-Staging-Bereich zu leeren, und versuche es erneut."
     },
     "no_mac": {
       "message": "Gib mindestens eine MAC-Adresse an."

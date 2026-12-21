@@ -1403,7 +1403,7 @@
       "message": "The change was saved, but the DHCP server did not reload: {error}"
     },
     "staged_changes": {
-      "message": "The router has uncommitted changes in its dhcp config, from an interrupted write or staged from a shell. Revert them with `uci revert dhcp` or commit them, then try again."
+      "message": "The router has uncommitted changes in its dhcp config, from an interrupted write or staged from a shell. Over SSH or LuCI RPC, run `uci revert dhcp` (or commit them in LuCI). Over ubus, reload this integration entry (or restart rpcd) to clear its session staging, then try again."
     },
     "no_mac": {
       "message": "Give at least one MAC address."

@@ -114,37 +114,54 @@ async def test_ubus_uci_add_returns_the_new_section_id(ubus_client):
             "cfg0e2a1b"
         )
     call.assert_awaited_once_with(
-        "uci", "add", {"config": "dhcp", "type": "host", "values": {"ip": "192.0.2.10"}}
+        "uci",
+        "add",
+        {"config": "dhcp", "type": "host", "values": {"ip": "192.0.2.10"}},
+        retry=False,
     )
 
 
 @pytest.mark.parametrize(
-    ("method", "args", "params"),
+    ("method", "args", "params", "extra"),
     [
         (
             "uci_set",
             ("dhcp", "cfg1", {"ip": "192.0.2.11"}),
             {"config": "dhcp", "section": "cfg1", "values": {"ip": "192.0.2.11"}},
+            {},
         ),
-        ("uci_delete", ("dhcp", "cfg1"), {"config": "dhcp", "section": "cfg1"}),
-        ("uci_commit", ("dhcp",), {"config": "dhcp"}),
-        ("uci_revert", ("dhcp",), {"config": "dhcp"}),
+        ("uci_delete", ("dhcp", "cfg1"), {"config": "dhcp", "section": "cfg1"}, {}),
+        ("uci_commit", ("dhcp",), {"config": "dhcp"}, {"retry": False}),
+        ("uci_revert", ("dhcp",), {"config": "dhcp"}, {}),
     ],
 )
-async def test_ubus_uci_writes_call_the_uci_object(ubus_client, method, args, params):
+async def test_ubus_uci_writes_call_the_uci_object(
+    ubus_client, method, args, params, extra
+):
     with patch.object(ubus_client, "_call", new_callable=AsyncMock) as call:
         await getattr(ubus_client, method)(*args)
-    call.assert_awaited_once_with("uci", method.removeprefix("uci_"), params)
+    call.assert_awaited_once_with("uci", method.removeprefix("uci_"), params, **extra)
 
 
-async def test_ubus_service_reload_uses_rc_init_and_refreshes_the_slow_poll(
+async def test_ubus_service_reload_uses_file_exec_and_refreshes_the_slow_poll(
     ubus_client,
 ):
     ubus_client._last_slow_poll_time = 123.0
-    with patch.object(ubus_client, "_call", new_callable=AsyncMock) as call:
+    with patch.object(
+        ubus_client, "file_exec", new_callable=AsyncMock, return_value={"code": 0}
+    ) as run:
         await ubus_client.service_reload("dnsmasq")
-    call.assert_awaited_once_with("rc", "init", {"name": "dnsmasq", "action": "reload"})
+    run.assert_awaited_once_with("/etc/init.d/dnsmasq", ["reload"])
     assert ubus_client._last_slow_poll_time == 0.0
+
+    with patch.object(
+        ubus_client,
+        "file_exec",
+        new_callable=AsyncMock,
+        return_value={"code": 1, "stderr": "bad config"},
+    ):
+        with pytest.raises(OpenWrtCommandError, match="bad config"):
+            await ubus_client.service_reload("dnsmasq")
 
 
 async def test_luci_uci_get_all_returns_the_sections(luci_client):
@@ -162,10 +179,10 @@ async def test_luci_uci_add_sets_each_option_on_the_new_section(luci_client):
             "dhcp", "host", {"mac": "aa:bb:cc:dd:ee:ff", "ip": "192.0.2.10"}
         )
     assert section == "cfg0e2a1b"
-    assert [c.args for c in rpc.await_args_list] == [
-        ("uci", "add", ["dhcp", "host"]),
-        ("uci", "set", ["dhcp", "cfg0e2a1b", "mac", "aa:bb:cc:dd:ee:ff"]),
-        ("uci", "set", ["dhcp", "cfg0e2a1b", "ip", "192.0.2.10"]),
+    assert [(c.args, c.kwargs) for c in rpc.await_args_list] == [
+        (("uci", "add", ["dhcp", "host"]), {"retry": False}),
+        (("uci", "set", ["dhcp", "cfg0e2a1b", "mac", "aa:bb:cc:dd:ee:ff"]), {}),
+        (("uci", "set", ["dhcp", "cfg0e2a1b", "ip", "192.0.2.10"]), {}),
     ]
 
 
@@ -217,3 +234,69 @@ async def test_luci_uci_failure_raises(luci_client):
         rpc.return_value = None
         with pytest.raises(LuciRpcError, match="uci commit failed"):
             await luci_client.uci_commit("dhcp")
+
+
+def test_parse_odhcpd_leases_normalizes_mac_address_and_valid():
+    from custom_components.openwrt.api.models.network import parse_odhcpd_leases
+
+    raw = {
+        "device": {
+            "br-lan": {
+                "leases": [
+                    {
+                        "mac": "AABBCCDDEEFF",
+                        "hostname": "laptop",
+                        "address": "192.0.2.42",
+                        "valid": 3600,
+                    }
+                ]
+            }
+        }
+    }
+    parsed = parse_odhcpd_leases(raw, "v4")
+    assert len(parsed) == 1
+    assert parsed[0].mac == "aa:bb:cc:dd:ee:ff"
+    assert parsed[0].ip == "192.0.2.42"
+    assert parsed[0].expires == 3600
+    assert parsed[0].hostname == "laptop"
+    assert parsed[0].type == "v4"
+
+
+async def test_services_dhcp_apply_waits_for_revert_on_repeated_cancellation():
+    import asyncio
+
+    from custom_components.openwrt import services_dhcp
+
+    started = asyncio.Event()
+    release = asyncio.Event()
+    finished = asyncio.Event()
+
+    async def slow_revert(_client):
+        started.set()
+        await release.wait()
+        finished.set()
+
+    async def failing_change():
+        raise RuntimeError("boom")
+
+    client = MagicMock()
+    with patch.object(services_dhcp, "_revert", side_effect=slow_revert):
+        task = asyncio.create_task(
+            services_dhcp._apply(client, failing_change, ("dnsmasq",))
+        )
+        await started.wait()
+        task.cancel()
+        await asyncio.sleep(0)
+        assert not task.done()
+        assert not finished.is_set()
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert finished.is_set()
+
+
+async def test_ssh_uci_add_does_not_retry(ssh_client):
+    with patch.object(ssh_client, "_exec", new_callable=AsyncMock) as run:
+        run.return_value = _sh('{"section": "cfg0e2a1b"}')
+        await ssh_client.uci_add("dhcp", "host", {"ip": "192.0.2.10"})
+    assert run.call_args.kwargs["retry"] is False

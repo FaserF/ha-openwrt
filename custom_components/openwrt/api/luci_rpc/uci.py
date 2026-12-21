@@ -29,7 +29,12 @@ class LuciRpcUciMixin:
         self, config: str, section_type: str, values: dict[str, Any]
     ) -> str:
         """Add an anonymous section and return its id."""
-        section = str(await self._uci_call("add", [config, section_type]))
+        # Never replay anonymous adds after transport/session errors (would duplicate sections).
+        result = await self._rpc_call("uci", "add", [config, section_type], retry=False)
+        if not result:
+            msg = f"uci add failed on {self.host}"
+            raise LuciRpcError(msg)
+        section = str(result)
         await self.uci_set(config, section, values)
         return section
 

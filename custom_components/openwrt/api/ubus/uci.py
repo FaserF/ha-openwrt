@@ -16,8 +16,12 @@ class UbusUciMixin:
         self, config: str, section_type: str, values: dict[str, Any]
     ) -> str:
         """Add an anonymous section and return its id."""
+        # Never replay anonymous adds after session/transport errors (would duplicate sections).
         result = await self._call(
-            "uci", "add", {"config": config, "type": section_type, "values": values}
+            "uci",
+            "add",
+            {"config": config, "type": section_type, "values": values},
+            retry=False,
         )
         return str(result["section"])
 
@@ -39,14 +43,14 @@ class UbusUciMixin:
         return result.get("changes", [])
 
     async def uci_commit(self, config: str) -> None:
-        """Commit the staged changes of a config."""
-        await self._call("uci", "commit", {"config": config})
+        """Commit the staged changes of a config without switching rpcd sessions."""
+        await self._call("uci", "commit", {"config": config}, retry=False)
 
     async def uci_revert(self, config: str) -> None:
         """Discard the staged changes of a config."""
         await self._call("uci", "revert", {"config": config})
 
     async def service_reload(self, name: str) -> None:
-        """Reload an init.d service through rc.init."""
-        await self._call("rc", "init", {"name": name, "action": "reload"})
+        """Reload an init.d service via file.exec so nonzero exit status is reported."""
+        await self._run_checked(f"/etc/init.d/{name}", ["reload"])
         self._invalidate_slow_poll()

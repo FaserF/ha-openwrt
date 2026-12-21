@@ -373,49 +373,18 @@ class SshDevicesMixin:
 
     async def _get_leases_odhcpd(self, leases: list[DhcpLease]) -> None:
         """Fetch DHCP leases from odhcpd via ubus over SSH."""
+        from ..models.network import parse_odhcpd_leases
+
         with contextlib.suppress(Exception):
             # IPv4
             stdout = await self._exec("ubus call dhcp ipv4leases 2>/dev/null")
             if stdout and stdout.strip().startswith("{"):
-                data = json.loads(stdout)
-                for lease_data in data.get("device", {}).values():
-                    lease_list = (
-                        lease_data if isinstance(lease_data, list) else [lease_data]
-                    )
-                    for lease in lease_list:
-                        if not isinstance(lease, dict):
-                            continue
-                        leases.append(
-                            DhcpLease(
-                                hostname=lease.get("hostname", ""),
-                                mac=lease.get("mac", "").lower(),
-                                ip=lease.get("ipaddr", ""),
-                                expires=lease.get("expires", 0),
-                                type="v4",
-                            ),
-                        )
+                leases.extend(parse_odhcpd_leases(json.loads(stdout), "v4"))
 
             # IPv6
             stdout_v6 = await self._exec("ubus call dhcp ipv6leases 2>/dev/null")
             if stdout_v6 and stdout_v6.strip().startswith("{"):
-                data_v6 = json.loads(stdout_v6)
-                for lease_data in data_v6.get("device", {}).values():
-                    lease_list = (
-                        lease_data if isinstance(lease_data, list) else [lease_data]
-                    )
-                    for lease in lease_list:
-                        if not isinstance(lease, dict):
-                            continue
-                        leases.append(
-                            DhcpLease(
-                                hostname=lease.get("hostname", ""),
-                                mac=lease.get("mac", "").lower(),
-                                ip=lease.get("ipaddr", ""),
-                                expires=lease.get("expires", 0),
-                                type="v6",
-                                duid=lease.get("duid", ""),
-                            ),
-                        )
+                leases.extend(parse_odhcpd_leases(json.loads(stdout_v6), "v6"))
 
     async def get_dnsmasq_lease_configs(self) -> list[tuple[str, str | None]]:
         """Get dnsmasq lease files and domains from UCI config."""

@@ -253,9 +253,18 @@ async def _apply(
         guard.pending_reload = tuple(dict.fromkeys((*guard.pending_reload, *services)))
         await client.uci_commit(DHCP_CONFIG)
     except (Exception, asyncio.CancelledError) as err:
-        await asyncio.shield(_revert(client))
-        if isinstance(err, asyncio.CancelledError):
-            raise
+        # Hold entry_lock until rollback finishes even if cancelled repeatedly.
+        revert_task = asyncio.create_task(_revert(client))
+        cancelled: asyncio.CancelledError | None = (
+            err if isinstance(err, asyncio.CancelledError) else None
+        )
+        while not revert_task.done():
+            try:
+                await asyncio.shield(revert_task)
+            except asyncio.CancelledError as cancel_err:
+                cancelled = cancelled or cancel_err
+        if cancelled is not None:
+            raise cancelled
         raise _router_error("router_error", err) from err
     await _reload(client)
 
