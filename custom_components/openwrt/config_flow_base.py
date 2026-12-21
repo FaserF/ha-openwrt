@@ -57,11 +57,11 @@ except ImportError:  # Standalone / test environments without Home Assistant ins
     class _FallbackNumberSelectorMode:
         BOX = "box"
 
-    config_entries = _FallbackConfigEntries()  # type: ignore[assignment]
-    BooleanSelector = _FallbackSelector  # type: ignore[assignment]
-    NumberSelector = _FallbackSelector  # type: ignore[assignment]
-    NumberSelectorConfig = dict  # type: ignore[assignment]
-    NumberSelectorMode = _FallbackNumberSelectorMode  # type: ignore[assignment]
+    config_entries = _FallbackConfigEntries()  # type: ignore[assignment,misc]
+    BooleanSelector = _FallbackSelector  # type: ignore[assignment,misc]
+    NumberSelector = _FallbackSelector  # type: ignore[assignment,misc]
+    NumberSelectorConfig = dict  # type: ignore[assignment,misc]
+    NumberSelectorMode = _FallbackNumberSelectorMode  # type: ignore[assignment,misc]
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -685,3 +685,89 @@ class BaseOptionsFlow(ProgressFlowMixin, config_entries.OptionsFlow):
                 )
             ),
         )
+
+    def build_runtime_tuning_schema(
+        self,
+        *,
+        default_scan_interval: int = 300,
+        min_scan_interval: int = 30,
+        max_scan_interval: int = 86400,
+        default_request_timeout: float = 15.0,
+        default_startup_timeout: float = 8.0,
+        default_max_backoff: int = 300,
+        include_scan_interval: bool = True,
+    ) -> dict[Any, Any]:
+        """Return reusable OptionsFlow schema fields for flexible timeout/backoff/polling tuning."""
+        fields: dict[Any, Any] = {}
+        if include_scan_interval:
+            k, v = self.build_scan_interval_field(
+                default=default_scan_interval,
+                min_val=min_scan_interval,
+                max_val=max_scan_interval,
+            )
+            fields[k] = v
+        fields[
+            vol.Optional(
+                "request_timeout",
+                default=float(
+                    self.get_option("request_timeout", default_request_timeout)
+                ),
+            )
+        ] = NumberSelector(
+            NumberSelectorConfig(min=1, max=120, step=1, mode=NumberSelectorMode.BOX)
+        )
+        fields[
+            vol.Optional(
+                "startup_timeout",
+                default=float(
+                    self.get_option("startup_timeout", default_startup_timeout)
+                ),
+            )
+        ] = NumberSelector(
+            NumberSelectorConfig(min=1, max=60, step=1, mode=NumberSelectorMode.BOX)
+        )
+        fields[
+            vol.Optional(
+                "max_backoff",
+                default=int(self.get_option("max_backoff", default_max_backoff)),
+            )
+        ] = NumberSelector(
+            NumberSelectorConfig(
+                min=30, max=86400, step=30, mode=NumberSelectorMode.BOX
+            )
+        )
+        return fields
+
+    def build_entity_hygiene_schema(
+        self,
+        *,
+        include_pruning: bool = False,
+        default_ttl_hours: float = 24.0,
+    ) -> dict[Any, Any]:
+        """Return reusable OptionsFlow schema fields for attribute hygiene & stale entity pruning."""
+        fields: dict[Any, Any] = {
+            vol.Optional(
+                "keep_empty_attributes",
+                default=bool(self.get_option("keep_empty_attributes", False)),
+            ): BooleanSelector(),
+        }
+        if include_pruning:
+            fields[
+                vol.Optional(
+                    "prune_stale_entities",
+                    default=bool(self.get_option("prune_stale_entities", True)),
+                )
+            ] = BooleanSelector()
+            fields[
+                vol.Optional(
+                    "stale_entity_ttl_hours",
+                    default=float(
+                        self.get_option("stale_entity_ttl_hours", default_ttl_hours)
+                    ),
+                )
+            ] = NumberSelector(
+                NumberSelectorConfig(
+                    min=0, max=720, step=1, mode=NumberSelectorMode.BOX
+                )
+            )
+        return fields

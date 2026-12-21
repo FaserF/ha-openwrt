@@ -1,2 +1,3 @@
-import { defineConfig } from "vitest/config";
-export default defineConfig({ test: { environment: "happy-dom" } });
+import { defineFaserfVitest } from "@faserf/toolchain/vitest";
+
+export default defineFaserfVitest();

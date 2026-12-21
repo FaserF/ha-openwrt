@@ -1,4 +1,4 @@
-﻿name: Deploy Docs
+name: Deploy Docs
 
 on:
   push:
@@ -24,7 +24,4 @@ concurrency:
 
 jobs:
   deploy:
-    uses: FaserF/repo-template/.github/workflows/reusable-pages.yml@v5
-    with:
-      eco: ha
-      template_ref: "v5"
+    uses: FaserF/repo-template/.github/workflows/reusable-pages.yml@v6

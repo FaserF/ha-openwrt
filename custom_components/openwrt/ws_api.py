@@ -78,9 +78,7 @@ async def ws_xray_snapshot(
                 mem_raw = (used / mem_tot) * 100.0
 
         router_name = (
-            getattr(dev_info, "hostname", "")
-            or (entry.title if entry else "")
-            or host
+            getattr(dev_info, "hostname", "") or (entry.title if entry else "") or host
         )
         routers.append(
             {
@@ -91,7 +89,9 @@ async def ws_xray_snapshot(
                 "uptime": uptime,
                 "cpu_load": round(cpu_raw, 1),
                 "mem_pct": round(mem_raw, 1),
-                "online": bool(getattr(coord, "last_update_success", False) or data is not None),
+                "online": bool(
+                    getattr(coord, "last_update_success", False) or data is not None
+                ),
                 "client_count": len(conn_devs),
             }
         )

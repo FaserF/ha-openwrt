@@ -112,7 +112,7 @@ class UapiNetworkMixin:
             channel = runtime.get("channel") or radio.get("channel") or 0
             try:
                 channel_int = int(channel) if str(channel).isdigit() else 0
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 channel_int = 0
 
             ifname = str(runtime.get("ifname") or iface_id)

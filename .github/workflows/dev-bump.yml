@@ -7,9 +7,10 @@ on:
 
 permissions:
   contents: write
+  packages: write
 
 jobs:
   dev-bump:
     if: github.event.pull_request.merged == true
-    uses: FaserF/repo-template/.github/workflows/reusable-dev-bump.yml@v5
+    uses: FaserF/repo-template/.github/workflows/reusable-dev-bump.yml@v6
     secrets: inherit
