@@ -4,7 +4,6 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 import logging
-import socket
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
@@ -19,7 +18,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.helpers.service_info.ssdp import SsdpServiceInfo
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
-from homeassistant.util.network import is_ip_address, is_private
+from homeassistant.util.network import is_private
 
 from ..const import (
     CONF_CONNECTION_TYPE,
@@ -31,6 +30,7 @@ from ..const import (
     DOCS_URL,
     DOMAIN,
 )
+from .discovery_probe import DiscoveryProbeMixin
 from .helpers import selector
 from .progress import NextStep
 
@@ -81,7 +81,7 @@ def _router_rank(router: Mapping[str, Any]) -> tuple[Any, ...]:
     )
 
 
-class DiscoveryFlowMixin:
+class DiscoveryFlowMixin(DiscoveryProbeMixin):
     """Discovery and initial setup steps for OpenWrtConfigFlow."""
 
     async def async_step_user(
@@ -301,197 +301,6 @@ class DiscoveryFlowMixin:
                 },
             ),
         )
-
-    def _is_excluded(
-        self,
-        host: str,
-        hostname: str | None = None,
-        properties: Mapping[str, Any] | None = None,
-    ) -> bool:
-        """Centralized check for non-router OpenWrt devices like vacuums."""
-        exclusions = [
-            "valetudo",
-            "vacuum",
-            "dreame",
-            "roborock",
-            "cleaner",
-            "mop",
-            "robot",
-            "airpurifier",
-            "washer",
-            "dryer",
-            "fridge",
-            "oven",
-            "camera",
-            "tuya",
-            "broadlink",
-            "shelly",
-            "opnsense",
-            "pfsense",
-            "fortigate",
-            "mikrotik",
-            "ubnt",
-            "unifi",
-            "tplink",
-            "asuswrt",
-            "ddwrt",
-            "padavan",
-            "proxmox",
-            "esxi",
-            "truenas",
-            "freenas",
-        ]
-
-        # Check hostname/name
-        search_target = ""
-        if hostname:
-            search_target += hostname.lower()
-        if properties:
-            # Check all property values for exclusions
-            for val in properties.values():
-                if isinstance(val, str):
-                    search_target += " " + val.lower()
-
-        if any(exc in search_target for exc in exclusions):
-            _LOGGER.info(
-                "Definitively excluded %s (%s) as a non-router device",
-                host,
-                hostname,
-            )
-            return True
-
-        return False
-
-    async def _async_probe_router(
-        self,
-        host: str,
-        hostname: str | None = None,
-    ) -> dict[str, Any] | None:
-        """Probe a host and return metadata if it's OpenWrt."""
-        _LOGGER.debug("Probing router logic for %s (hint: %s)", host, hostname)
-
-        # Definitive exclusions
-        if self._is_excluded(host, hostname):
-            return None
-
-        effective_hostname = hostname
-        if not effective_hostname or effective_hostname == host:
-            try:
-                loop = asyncio.get_running_loop()
-                async with self._reverse_dns_limit:
-                    result = await loop.run_in_executor(
-                        None, socket.gethostbyaddr, host
-                    )
-                effective_hostname = result[0]
-            except Exception:
-                effective_hostname = effective_hostname or host
-
-        # Re-check exclusion after reverse DNS
-        if self._is_excluded(host, effective_hostname):
-            return None
-
-        # Port accessibility check
-        if not await self._async_check_reachable(
-            host, CONNECTION_TYPE_UBUS
-        ) and not await self._async_check_reachable(host, CONNECTION_TYPE_SSH):
-            return None
-
-        # Deep probe for LuCI/metadata and capabilities
-        capabilities = []
-        best_method = None
-
-        # Check ubus/luci with the already resolved hostname
-        probed_methods = await self._async_probe_openwrt(host, effective_hostname)
-        if probed_methods:
-            capabilities.extend(probed_methods)
-            if CONNECTION_TYPE_UBUS in probed_methods:
-                best_method = CONNECTION_TYPE_UBUS
-            else:
-                best_method = probed_methods[0]
-
-        # Check SSH
-        if await self._async_check_reachable(host, CONNECTION_TYPE_SSH):
-            # Robust SSH banner check is already inside check_reachable (or should be)
-            if "ssh" not in capabilities:
-                capabilities.append("ssh")
-            if not best_method:
-                best_method = "ssh"
-
-        if best_method:
-            return {
-                "host": host,
-                "hostname": effective_hostname,
-                "capabilities": capabilities,
-                "method": best_method,
-            }
-
-        return None
-
-    async def _async_check_reachable(self, host: str, connection_type: str) -> bool:
-        """Check if the host is reachable on the expected ports."""
-        ports = [22] if connection_type == CONNECTION_TYPE_SSH else [80, 443]
-        if ":" in host:
-            try:
-                host_part, port_str = host.split(":")
-                ports = [int(port_str)]
-                host = host_part
-            except ValueError:
-                pass
-
-        for port in ports:
-            try:
-                async with asyncio.timeout(1.5):
-                    reader, writer = await asyncio.open_connection(host, port)
-                    if port == 22:
-                        # Try to read SSH banner to reduce false positives
-                        try:
-                            banner = await reader.read(100)
-                            banner_str = banner.decode("utf-8", errors="ignore").lower()
-                            if (
-                                "dropbear" not in banner_str
-                                and "openwrt" not in banner_str
-                            ):
-                                _LOGGER.debug(
-                                    "Excluded %s: SSH banner '%s' does not look like OpenWrt",
-                                    host,
-                                    banner_str.strip(),
-                                )
-                                writer.close()
-                                await writer.wait_closed()
-                                continue
-                        except Exception:
-                            # If we can't read the banner, we still allow it but it's less certain
-                            pass
-                    writer.close()
-                    await writer.wait_closed()
-                    return True
-            except (
-                TimeoutError,
-                socket.gaierror,
-                ConnectionRefusedError,
-                OSError,
-            ):
-                continue
-        return False
-
-    def _host_update(self, unique_id: str, host: str) -> dict[str, Any] | None:
-        """Return the host update for the router this discovery matched.
-
-        Discovery reports the address it saw. A router configured by hostname
-        keeps it: the hostname can be what its TLS certificate is issued for,
-        so replacing it with the IP fails certificate verification.
-        """
-        entry = self.hass.config_entries.async_entry_for_domain_unique_id(
-            DOMAIN, unique_id
-        )
-        # The clients put the host into a URL, so IPv6 is stored in brackets
-        bare_host = host.strip("[]")
-        formatted_host = f"[{bare_host}]" if ":" in bare_host else bare_host
-        if entry is None:
-            return {CONF_HOST: formatted_host}
-        if not is_ip_address(entry.data.get(CONF_HOST, "").strip("[]")):
-            return None
-        return {CONF_HOST: formatted_host}
 
     async def async_step_ssdp(
         self,

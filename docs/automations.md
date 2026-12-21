@@ -246,6 +246,22 @@ action:
       message: "The new public IP address is {{ trigger.to_state.state }}"
 ```
 
+## 🚨 Notification on Network Errors (WAN)
+
+```yaml
+alias: "Router: Network Error Alert"
+trigger:
+  - platform: template
+    value_template: "{{ state_attr('sensor.openwrt_wan_rx', 'errors') | int > 100 }}"
+action:
+  - service: notify.notify
+    data:
+      title: "⚠️ Network Errors Detected"
+      message: >-
+        More than 100 RX errors detected on WAN.
+        This may indicate cable or hardware issues.
+```
+
 ## 🖥️ Wake on LAN: Wake PC via OpenWrt
 
 Wakes up your PC when you arrive home or via an input button.

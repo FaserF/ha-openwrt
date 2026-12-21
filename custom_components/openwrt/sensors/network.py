@@ -23,7 +23,6 @@ from homeassistant.util import dt as dt_util
 from ..api.base import NetworkInterface
 from ..api.network_utils import format_ipv6_prefix_assignments
 from ..const import (
-    CONF_ENABLE_VPN,
     CONF_MQTT_PRESENCE,
     DOMAIN,
 )
@@ -34,6 +33,7 @@ from .base import (
     _bytes_to_mb,
 )
 from .mwan import OpenWrtMwanMetricSensor
+from .vpn import _create_vpn_sensors as _create_vpn_sensors
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -419,101 +419,3 @@ def _create_net_rate_sensors(
                 ),
             )
         )
-
-
-def _create_vpn_sensors(
-    coordinator: OpenWrtDataCoordinator,
-    entry: ConfigEntry,
-    iface_name: str,
-    vpn_type: str,
-) -> list[OpenWrtSensorEntity]:
-    """Create sensors for a VPN interface."""
-    label = f"VPN {iface_name}"
-    sensors: list[OpenWrtSensorEntity] = []
-
-    sensors.append(
-        OpenWrtSensorEntity(
-            coordinator,
-            entry,
-            OpenWrtSensorDescription(
-                key=f"vpn_{iface_name}_rx",
-                name=f"{label} RX",
-                translation_key="vpn_rx",
-                translation_placeholders={"interface": iface_name},
-                native_unit_of_measurement=UnitOfInformation.MEBIBYTES,
-                device_class=SensorDeviceClass.DATA_SIZE,
-                state_class=SensorStateClass.TOTAL_INCREASING,
-                entity_category=EntityCategory.DIAGNOSTIC,
-                entity_registry_enabled_default=entry.options.get(
-                    CONF_ENABLE_VPN, True
-                ),
-                value_fn=lambda data, n=iface_name: next(
-                    (
-                        _bytes_to_mb(v.rx_bytes)
-                        for v in data.vpn_interfaces
-                        if v.name == n
-                    ),
-                    0,
-                ),
-            ),
-        )
-    )
-
-    sensors.append(
-        OpenWrtSensorEntity(
-            coordinator,
-            entry,
-            OpenWrtSensorDescription(
-                key=f"vpn_{iface_name}_tx",
-                name=f"{label} TX",
-                translation_key="vpn_tx",
-                translation_placeholders={"interface": iface_name},
-                native_unit_of_measurement=UnitOfInformation.MEBIBYTES,
-                device_class=SensorDeviceClass.DATA_SIZE,
-                state_class=SensorStateClass.TOTAL_INCREASING,
-                entity_category=EntityCategory.DIAGNOSTIC,
-                entity_registry_enabled_default=entry.options.get(
-                    CONF_ENABLE_VPN, True
-                ),
-                value_fn=lambda data, n=iface_name: next(
-                    (
-                        _bytes_to_mb(v.tx_bytes)
-                        for v in data.vpn_interfaces
-                        if v.name == n
-                    ),
-                    0,
-                ),
-            ),
-        )
-    )
-
-    if vpn_type == "wireguard":
-        sensors.append(
-            OpenWrtSensorEntity(
-                coordinator,
-                entry,
-                OpenWrtSensorDescription(
-                    key=f"vpn_{iface_name}_peers",
-                    name=f"{label} Peers",
-                    translation_key="vpn_peers",
-                    state_class=SensorStateClass.MEASUREMENT,
-                    entity_registry_enabled_default=entry.options.get(
-                        CONF_ENABLE_VPN, True
-                    ),
-                    value_fn=lambda data, n=iface_name: next(
-                        (v.peers for v in data.vpn_interfaces if v.name == n),
-                        0,
-                    ),
-                    attrs_fn=lambda data, n=iface_name: next(
-                        (
-                            {"latest_handshake": v.latest_handshake, "type": v.type}
-                            for v in data.vpn_interfaces
-                            if v.name == n
-                        ),
-                        {},
-                    ),
-                ),
-            ),
-        )
-
-    return sensors

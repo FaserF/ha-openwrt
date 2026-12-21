@@ -12,56 +12,21 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
-    CONF_HOST,
     PERCENTAGE,
     EntityCategory,
     UnitOfInformation,
     UnitOfTemperature,
 )
-from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from ..const import DOMAIN
 from ..coordinator import OpenWrtDataCoordinator
 from .base import (
     OpenWrtSensorDescription,
     OpenWrtSensorEntity,
     _bytes_to_mb,
 )
+from .temperature import OpenWrtTemperatureSensor as OpenWrtTemperatureSensor
 
 _LOGGER = logging.getLogger(__name__)
-
-
-class OpenWrtTemperatureSensor(CoordinatorEntity[OpenWrtDataCoordinator], SensorEntity):
-    """Temperature sensor for extra thermal zones."""
-
-    _attr_has_entity_name = True
-    _attr_device_class = SensorDeviceClass.TEMPERATURE
-    _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
-    _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_entity_registry_enabled_default = False
-
-    def __init__(
-        self, coordinator: OpenWrtDataCoordinator, entry: ConfigEntry, zone_name: str
-    ) -> None:
-        """Initialize."""
-        super().__init__(coordinator)
-        self._zone_name = zone_name
-        self._attr_unique_id = (
-            f"{entry.entry_id}_temp_{zone_name.lower().replace(' ', '_')}"
-        )
-        self._attr_name = f"Temperature {zone_name}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.unique_id or entry.data[CONF_HOST])},
-        )
-
-    @property
-    def native_value(self) -> float | None:
-        """Return value."""
-        if not self.coordinator.data:
-            return None
-        return self.coordinator.data.system_resources.temperatures.get(self._zone_name)
 
 
 def _get_system_sensors() -> tuple[OpenWrtSensorDescription, ...]:

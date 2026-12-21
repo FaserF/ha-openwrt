@@ -78,7 +78,54 @@ Some features require additional OpenWrt packages to be installed on your router
 | **etherwake** | Wake on LAN functionality |
 | **wireguard-tools** | WireGuard VPN Sensors |
 | **openvpn** | OpenVPN Sensors |
-| **tailscale** | Tailscale VPN Sensors (enable the VPN option) |
+| **tailscale** | Tailscale VPN Sensors and Control Buttons (enable the VPN option) |
+| **luci-mod-rpc** | LuCI RPC Web API (Required for LuCI RPC connection mode) |
+| **adblock** / **simple-adblock** | AdBlock domain filtering sensors and toggles |
+| **banip** | banIP service control and banned IP sensors |
+| **snort** | Snort IDS alerts and security monitoring |
 | **kmod-batman-adv** | Batman-adv Mesh Support (Kernel module) |
 | **batctl-default** or **batctl-full** | Batman-adv Control (Required for mesh data; `batctl-tiny` cannot list originators/neighbors/gateways, so only the mesh state is shown) |
 | **nlbwmon** | NLBWMon Top Bandwidth Hosts sensor (opt-in, requires `file.exec` rpcd ACL) |
+| **coreutils-stty** / **coreutils-timeout** | GPS Modem Tracking via serial NMEA interface |
+| **openssl-util** | CLI backup generation on modern OpenWrt releases |
+| **coreutils-base64** | CLI backup extraction and transmission fallback |
+
+## Options Flow
+
+After configuration, click **Configure** on the integration page to adjust performance and tracking behavior.
+
+### Device Tracking Settings Explained
+
+You can control how the integration handles network clients (PCs, phones, IoT devices). These settings help you balance detail vs. dashboard clutter.
+
+| Option | Effect when **ON** | Effect when **OFF** |
+|:--- |:--- |:--- |
+| **Track network clients** | Creates individual `device_tracker` entities, signal sensors, and control switches (WoL, Internet Access) for every device. | **No individual device entities** are created. Recommended for large networks to prevent Home Assistant database bloat. MQTT presence detection is turned off too, and its scripts are removed from the router, since it only feeds the device trackers. |
+| **Include wired devices** | Tracks every device in the ARP/Neighbor table, including wired PCs and servers. | **Only WiFi clients** are tracked. Ideal if you only care about mobile presence detection. |
+| **Force Wireless MACs** | Manually flags specific MAC addresses as **wireless**. | Use this if your devices are behind a **third-party Access Point (e.g. UniFi)**. These devices often appear as "wired" to the main router, which causes them to stay "home" indefinitely due to stale ARP entries. Flagging them as wireless ensures they are correctly marked "away" when they roam off the network. |
+
+> [!CAUTION]
+> **Random MAC Limitation**: The "Ignore devices with randomized MAC addresses" option only works for the native device tracking platform. If you enable **MQTT Presence Detection**, the native scripts on the router will continue to report all clients, including those with randomized MACs.
+
+<!-- -->
+
+> [!TIP]
+> **Summary Sensors stay active!** Even if you disable "Track network clients", the **Connected Clients** and **Wireless Clients** sensors will always show the correct total count of active devices on your network.
+
+### Other Options
+
+- **Selective Device Tracking**: Pick specifically which discovered devices to track from an alphabetically sorted dropdown with friendly names, or enter custom MAC addresses manually.
+- **Update Interval**: How frequently to poll data (default 30s). Adjust based on your router's performance.
+- **Consider Home**: Set the grace period (in seconds) for device presence detection (prevents devices from switching to "Away" during brief sleep cycles). Default is 180s.
+- **DHCP Software**:
+  - `Auto-detect`: Best for most users.
+  - `dnsmasq`: Uses `/tmp/dhcp.leases`.
+  - `odhcpd`: Uses `ubus call dhcp ipv4leases`.
+  - `none`: Disables dynamic IP/hostname resolution to save resources.
+- **Automated Backups & Retention**: Enable automatic daily router configuration backups with configurable retention (default: 7 days).
+- **GPS Modem Tracking**: Enable/disable NMEA GPS location polling and customize GPS poll interval (10s to 86400s).
+- **Reverse DNS (PTR)**: Enable reverse DNS resolution for unnamed IP/ARP entries.
+- **Trust Stale ARP / Bridge FDB**: Control ARP and bridge forwarding table reachability heuristics.
+- **Custom Firmware Repo**: Provide a GitHub repo (e.g., `owner/repo`) if you use custom OpenWrt community builds to check for updates.
+- **Attended Sysupgrade Server**: Configure the URL for the ASU server (default: `https://sysupgrade.openwrt.org`).
+- **Enable NLBWMon Top Hosts Sensor** (default: off): When enabled, creates a sensor that ranks the top 5 bandwidth-consuming hosts using the `nlbw` CLI. Requires `nlbwmon` to be installed on the router and `file.exec` rpcd permission for `/usr/sbin/nlbw`. The integration automatically checks for availability at startup and skips entity creation if the binary is not found.

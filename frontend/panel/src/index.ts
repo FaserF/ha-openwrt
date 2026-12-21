@@ -1,4 +1,4 @@
-import { LitElement, html, nothing, svg } from "lit";
+import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import repoMeta from "virtual:ha-repo-meta";
 import {
@@ -6,9 +6,6 @@ import {
   type AutoOverviewState,
   type ConfigHassApi,
   type ConfigViewState,
-  type HaLogEntry,
-  type HaNavItem,
-  type LogLevel,
   type OverviewHassApi,
   extractFlowValues,
   fetchOpenGitHubIssues,
@@ -38,6 +35,14 @@ import {
   syncPanelUrl,
 } from "@faserf/ha-ui";
 import { getStrings, resolvePanelLang } from "./i18n";
+import {
+  OPENWRT_TOP_ICON,
+  type OpenWrtHass,
+  type TabId,
+  buildPanelTabs,
+  fetchOpenWrtSystemLogs,
+  renderRouterPicker,
+} from "./panel-helpers";
 import type { XraySnapshot } from "./types";
 import { renderOpenWrtClients } from "./views/clients-view";
 import { renderOpenWrtHomeSlot } from "./views/home-view";
@@ -45,23 +50,6 @@ import { renderOpenWrtSystem, type SystemViewState } from "./views/system-view";
 import { renderOpenWrtWifi } from "./views/wifi-view";
 import "./dhcp-tab";
 import "./dns-tab";
-
-type TabId = "overview" | "clients" | "wifi" | "dhcp" | "dns" | "router_sys" | "system";
-
-interface OpenWrtHass {
-  locale?: { language?: string };
-  states?: OverviewHassApi["states"];
-  callWS<T = unknown>(msg: Record<string, unknown>): Promise<T>;
-  callApi?<T = unknown>(method: string, path: string, data?: Record<string, unknown>): Promise<T>;
-  callService?(
-    domain: string,
-    service: string,
-    data?: Record<string, unknown>,
-    target?: Record<string, unknown>,
-    notifyOnError?: boolean,
-    returnResponse?: boolean,
-  ): Promise<unknown>;
-}
 
 @customElement("openwrt-panel")
 export class OpenWrtPanel extends LitElement {
@@ -171,24 +159,7 @@ export class OpenWrtPanel extends LitElement {
     if (!this.hass?.callService || !this._entryId) return;
     this._sys = { ...this._sys, logsLoading: true, logsError: "" };
     try {
-      const res = (await this.hass.callService(
-        "openwrt",
-        "get_system_logs",
-        { config_entry_id: this._entryId, lines: 120 },
-        undefined,
-        false,
-        true,
-      )) as { response?: { logs?: string[] | string }; logs?: string[] | string } | undefined;
-      const raw = res?.response?.logs ?? res?.logs ?? [];
-      const lines = Array.isArray(raw) ? raw : String(raw).split(/\r?\n/).filter(Boolean);
-      const entries: HaLogEntry[] = lines.map((line) => ({
-        message: String(line),
-        level: (/error|crit|emerg|fail/i.test(String(line))
-          ? "error"
-          : /warn/i.test(String(line))
-            ? "warning"
-            : "info") as LogLevel,
-      }));
+      const entries = await fetchOpenWrtSystemLogs(this.hass, this._entryId);
       this._sys = { ...this._sys, logs: entries, logsLoading: false };
     } catch (err) {
       this._sys = {
@@ -314,84 +285,20 @@ export class OpenWrtPanel extends LitElement {
     }
   }
 
-  private _renderRouterPicker(t: ReturnType<typeof getStrings>) {
-    const routers = this._snap?.routers ?? [];
-    if (routers.length <= 1) return nothing;
-    return html`
-      <div style="margin-bottom:12px">
-        <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.86rem">
-          ${t.router}
-          <select
-            style="min-height:40px;padding:4px 10px;border-radius:10px;border:1px solid var(--faserf-border,var(--border));background:var(--faserf-surface,var(--surface));color:inherit"
-            .value=${this._entryId}
-            @change=${(e: Event) => (this._entryId = (e.target as HTMLSelectElement).value)}
-          >
-            ${routers.map(
-              (r) => html`<option value=${r.entry_id} ?selected=${r.entry_id === this._entryId}>
-                ${r.host}${r.model ? ` (${r.model})` : ""}
-              </option>`,
-            )}
-          </select>
-        </label>
-      </div>
-    `;
-  }
-
   protected render() {
     const t = getStrings(resolvePanelLang(this.hass));
     const routers = this._snap?.routers ?? [];
     const selectedRouter = routers.find((r) => r.entry_id === this._entryId) ?? routers[0];
     const anyOnline = routers.some((r) => r.online);
-
-    const tabs: HaNavItem<Exclude<TabId, "system">>[] = [
-      {
-        id: "overview",
-        label: t.overview,
-        badge: routers.length || undefined,
-        icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`,
-      },
-      {
-        id: "clients",
-        label: t.clients,
-        badge: this._snap?.clients?.length || undefined,
-        icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>`,
-      },
-      {
-        id: "wifi",
-        label: t.wifi,
-        badge: this._snap?.wireless?.length || undefined,
-        icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg>`,
-      },
-      {
-        id: "dhcp",
-        label: t.dhcp,
-        icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="4" rx="1"/><rect x="3" y="10" width="18" height="4" rx="1"/><rect x="3" y="16" width="18" height="4" rx="1"/></svg>`,
-      },
-      {
-        id: "dns",
-        label: t.dns,
-        icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`,
-      },
-      {
-        id: "router_sys",
-        label: t.system,
-        icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 7h.01M6 17h.01"/></svg>`,
-      },
-    ];
-
-    const topIcon = svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/></svg>`;
+    const tabs = buildPanelTabs(t, this._snap);
+    const picker = renderRouterPicker(this._snap, this._entryId, t, (id) => (this._entryId = id));
+    const reloadAll = () => {
+      void this._load();
+      void this._loadOverview();
+    };
     const actions = html`
       ${this._snap ? renderConnectionPulse(anyOnline, anyOnline ? t.online : t.offline) : nothing}
-      <button
-        class="ha-icon-btn"
-        ?disabled=${this._busy}
-        title=${t.refresh}
-        aria-label=${t.refresh}
-        @click=${() => {
-          void this._load();
-          void this._loadOverview();
-        }}
-      >
+      <button class="ha-icon-btn" ?disabled=${this._busy} title=${t.refresh} aria-label=${t.refresh} @click=${reloadAll}>
         <svg class=${this._busy ? "ha-spin" : ""} width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
           <path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
         </svg>
@@ -402,7 +309,7 @@ export class OpenWrtPanel extends LitElement {
       ${renderHaTopBar({
         host: this,
         title: "OpenWrt",
-        icon: topIcon,
+        icon: OPENWRT_TOP_ICON,
         actions,
         showBack: this._tab !== "overview",
         onBack: () => (this._tab = "overview"),
@@ -417,10 +324,7 @@ export class OpenWrtPanel extends LitElement {
                 this._overview,
                 {
                   onStateChange: (patch) => (this._overview = { ...this._overview, ...patch }),
-                  onReload: () => {
-                    void this._load();
-                    void this._loadOverview();
-                  },
+                  onReload: reloadAll,
                   onNotify: (msg) => (this._toast = msg),
                   onOpenSettings: () => this._openSystem("config"),
                 },
@@ -429,10 +333,7 @@ export class OpenWrtPanel extends LitElement {
                     this._snap,
                     this._busy,
                     t,
-                    () => {
-                      void this._load();
-                      void this._loadOverview();
-                    },
+                    reloadAll,
                     (tab) => (this._tab = tab as TabId),
                   ),
                 },
@@ -447,20 +348,17 @@ export class OpenWrtPanel extends LitElement {
                   (b) => (this._band = b),
                 )
               : this._tab === "wifi"
-                ? html`
-                    ${this._renderRouterPicker(t)}
-                    ${renderOpenWrtWifi(this._snap?.wireless ?? [], this._entryId, t)}
-                  `
+                ? html`${picker}${renderOpenWrtWifi(this._snap?.wireless ?? [], this._entryId, t)}`
                 : this._tab === "dhcp" || this._tab === "dns"
                   ? html`
-                      ${this._renderRouterPicker(t)}
+                      ${picker}
                       ${this._tab === "dhcp"
                         ? html`<openwrt-dhcp-tab .hass=${this.hass} .entryId=${this._entryId}></openwrt-dhcp-tab>`
                         : html`<openwrt-dns-tab .hass=${this.hass} .entryId=${this._entryId}></openwrt-dns-tab>`}
                     `
                   : this._tab === "router_sys"
                     ? html`
-                        ${this._renderRouterPicker(t)}
+                        ${picker}
                         ${renderOpenWrtSystem(
                           selectedRouter,
                           this._snap?.services ?? [],
@@ -478,16 +376,10 @@ export class OpenWrtPanel extends LitElement {
                       `
                     : html`
                         <div class="ha-subtabs">
-                          <button
-                            class="ha-subtab ${this._sysTab === "config" ? "active" : ""}"
-                            @click=${() => this._openSystem("config")}
-                          >
+                          <button class="ha-subtab ${this._sysTab === "config" ? "active" : ""}" @click=${() => this._openSystem("config")}>
                             ${t.settings}
                           </button>
-                          <button
-                            class="ha-subtab ${this._sysTab === "about" ? "active" : ""}"
-                            @click=${() => this._openSystem("about")}
-                          >
+                          <button class="ha-subtab ${this._sysTab === "about" ? "active" : ""}" @click=${() => this._openSystem("about")}>
                             ${t.about}
                           </button>
                         </div>
