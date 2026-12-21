@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "domain": "openwrt",
+  "integration_name": "OpenWrt",
+  "panel": {
+    "element": "openwrt-panel",
+    "entry": "custom_components/openwrt/static/panel/openwrt-panel.js",
+    "title": "OpenWrt"
+  },
+  "config_entries": [
+    {
+      "entry_id": "openwrt_demo_entry",
+      "domain": "openwrt",
+      "title": "OpenWrt (Demo)",
+      "state": "loaded",
+      "supports_options": true
+    }
+  ],
+  "devices": [
+    {
+      "id": "openwrt_demo_device",
+      "name": "OpenWrt Hub",
+      "manufacturer": "FaserF",
+      "model": "OpenWrt",
+      "sw_version": "1.0.0",
+      "identifiers": [["openwrt", "demo"]]
+    }
+  ],
+  "entities": [
+    {
+      "entity_id": "sensor.openwrt_status",
+      "platform": "openwrt",
+      "device_id": "openwrt_demo_device",
+      "config_entry_id": "openwrt_demo_entry",
+      "name": "Status",
+      "original_name": "Status",
+      "disabled_by": null
+    },
+    {
+      "entity_id": "switch.openwrt_enabled",
+      "platform": "openwrt",
+      "device_id": "openwrt_demo_device",
+      "config_entry_id": "openwrt_demo_entry",
+      "name": "Enabled",
+      "original_name": "Enabled",
+      "disabled_by": null
+    }
+  ],
+  "states": {
+    "sensor.openwrt_status": {
+      "entity_id": "sensor.openwrt_status",
+      "state": "Connected",
+      "attributes": { "friendly_name": "Status" },
+      "last_changed": "2026-12-21T10:00:00+00:00",
+      "last_updated": "2026-12-21T10:00:00+00:00"
+    },
+    "switch.openwrt_enabled": {
+      "entity_id": "switch.openwrt_enabled",
+      "state": "on",
+      "attributes": { "friendly_name": "Enabled" },
+      "last_changed": "2026-12-21T10:00:00+00:00",
+      "last_updated": "2026-12-21T10:00:00+00:00"
+    }
+  },
+  "options_flow": {
+    "flow_id": "openwrt_demo_flow",
+    "type": "form",
+    "step_id": "init",
+    "data_schema": [
+      { "name": "scan_interval", "type": "integer", "default": 30, "description": { "suggested_value": 30 } }
+    ]
+  },
+  "translations": {},
+  "ws_responses": {},
+  "scenarios": {
+    "default": { "label": "Normal Operation", "states": {} },
+    "attention": {
+      "label": "Warning State",
+      "states": {
+        "sensor.openwrt_status": { "state": "Degraded", "attributes": { "friendly_name": "Status" } }
+      }
+    }
+  }
+}

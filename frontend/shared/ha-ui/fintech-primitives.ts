@@ -1,248 +1,7 @@
-import { css, html, nothing, svg, type TemplateResult } from "lit";
+import { html, nothing, svg, type TemplateResult } from "lit";
 import type { HaStatusTone } from "./primitives";
 
-/**
- * v4.0 Consumer Neo-Fintech UI primitives (Bento KPI + Sparkline, Privacy Mask,
- * Safe-to-Spend Gauge, Sticky Grouped Headers, Safe-Area FAB, Sync Pill).
- */
-export const haFintechStyles = css`
-  .ha-bento-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-    margin-bottom: 14px;
-  }
-
-  @media (min-width: 720px) {
-    .ha-bento-grid {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px;
-    }
-  }
-
-  .ha-bento-card {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 14px;
-    border-radius: 16px;
-    background: var(--ha-ui-glass-bg);
-    border: 1px solid var(--ha-ui-hairline, var(--ha-ui-glass-border));
-    box-shadow: var(--ha-ui-glass-highlight), 0 4px 16px rgba(0, 0, 0, 0.06);
-    backdrop-filter: var(--ha-ui-glass-blur);
-    -webkit-backdrop-filter: var(--ha-ui-glass-blur);
-    min-width: 0;
-    transition: transform var(--ha-ui-spring-fast), border-color 160ms ease;
-  }
-
-  .ha-bento-card.clickable {
-    cursor: pointer;
-    text-align: left;
-    font: inherit;
-    color: inherit;
-    width: 100%;
-  }
-
-  .ha-bento-card.clickable:hover {
-    border-color: color-mix(in srgb, var(--accent) 42%, var(--ha-ui-glass-border));
-    transform: translate3d(0, -1px, 0);
-  }
-
-  .ha-bento-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-  }
-
-  .ha-bento-label {
-    font-size: 0.72rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.045em;
-    color: var(--muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .ha-bento-val {
-    font-size: clamp(1.12rem, 2.2vw, 1.38rem);
-    font-weight: 800;
-    letter-spacing: -0.025em;
-    font-variant-numeric: tabular-nums;
-    line-height: 1.15;
-  }
-
-  .ha-bento-foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-top: auto;
-    padding-top: 2px;
-  }
-
-  .ha-bento-sub {
-    font-size: 0.75rem;
-    color: var(--muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .ha-sparkline {
-    width: 64px;
-    height: 22px;
-    flex-shrink: 0;
-    overflow: visible;
-  }
-
-  .ha-sts-card {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 16px;
-    border-radius: 16px;
-    background: var(--ha-ui-glass-bg);
-    border: 1px solid var(--ha-ui-hairline, var(--ha-ui-glass-border));
-    box-shadow: var(--ha-ui-glass-highlight);
-    backdrop-filter: var(--ha-ui-glass-blur);
-    -webkit-backdrop-filter: var(--ha-ui-glass-blur);
-  }
-
-  .ha-sts-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-
-  .ha-sts-val {
-    font-size: 1.65rem;
-    font-weight: 800;
-    letter-spacing: -0.03em;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .ha-sts-track {
-    position: relative;
-    height: 10px;
-    border-radius: 999px;
-    background: var(--surface-2);
-    overflow: hidden;
-  }
-
-  .ha-sts-fill {
-    height: 100%;
-    border-radius: 999px;
-    background: var(--ha-ui-gain, #10b981);
-    transition: width 360ms var(--ha-ui-spring);
-  }
-
-  .ha-sts-fill.warn {
-    background: var(--warn, #f59e0b);
-  }
-
-  .ha-sts-fill.neg {
-    background: var(--ha-ui-loss, #ef4444);
-  }
-
-  .ha-sts-meta {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    font-size: 0.78rem;
-    color: var(--muted);
-    flex-wrap: wrap;
-  }
-
-  .ha-group-header {
-    position: sticky;
-    top: 56px;
-    z-index: 5;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 7px 10px;
-    margin: 8px 0 2px;
-    border-radius: 10px;
-    font-size: 0.76rem;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    color: var(--muted);
-    background: color-mix(in srgb, var(--surface) 88%, transparent);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid var(--ha-ui-hairline, transparent);
-  }
-
-  .ha-fab {
-    position: fixed;
-    right: 18px;
-    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
-    z-index: 36;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    height: 52px;
-    min-width: 52px;
-    padding: 0 18px;
-    border: none;
-    border-radius: 999px;
-    background: var(--accent, #03a9f4);
-    color: var(--accent-fg, #ffffff);
-    font: inherit;
-    font-size: 0.88rem;
-    font-weight: 700;
-    cursor: pointer;
-    box-shadow: var(--faserf-fab-shadow, 0 10px 28px rgba(3, 169, 244, 0.38));
-    touch-action: manipulation;
-    transition: transform 140ms var(--ha-ui-spring), filter 140ms ease;
-  }
-
-  .ha-fab:hover {
-    filter: brightness(1.06);
-    transform: translate3d(0, -2px, 0);
-  }
-
-  .ha-fab:active {
-    transform: scale(0.95);
-  }
-
-  @media (min-width: 960px) {
-    .ha-fab {
-      right: 28px;
-      bottom: 28px;
-    }
-  }
-
-  .ha-sync-bar {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    border: 1px solid var(--ha-ui-hairline, var(--border));
-    background: var(--surface-2);
-    font-size: 0.75rem;
-    color: var(--muted);
-  }
-
-  .ha-sync-bar button {
-    border: none;
-    background: transparent;
-    color: var(--accent);
-    font: inherit;
-    font-weight: 700;
-    cursor: pointer;
-    padding: 0 2px;
-  }
-`;
+export { haFintechStyles } from "./fintech-primitives-styles";
 
 export interface BentoKpiOptions {
   label: string;
@@ -407,6 +166,80 @@ export function renderPullToRefreshBar(opts: {
       <button type="button" ?disabled=${opts.busy} @click=${opts.onRefresh}>
         ${opts.refreshLabel ?? "Refresh"}
       </button>
+    </div>
+  `;
+}
+
+export interface GreetingHeaderOptions {
+  greeting: string;
+  subtitle?: string;
+  statusPill?: {
+    label: string;
+    tone: HaStatusTone;
+    onClick?: () => void;
+  };
+}
+
+/** Render a calm personal greeting header with optional tappable status pill. */
+export function renderGreetingHeader(opts: GreetingHeaderOptions): TemplateResult {
+  const toneClass = opts.statusPill?.tone === "neutral" || !opts.statusPill ? "" : opts.statusPill.tone;
+  return html`
+    <div class="ha-greeting-bar">
+      <div style="min-width:0;">
+        <h2 class="ha-greeting-title">${opts.greeting}</h2>
+        ${opts.subtitle ? html`<p class="ha-greeting-sub">${opts.subtitle}</p>` : nothing}
+      </div>
+      ${opts.statusPill
+        ? html`
+            <button
+              type="button"
+              class="ha-status-pill ${toneClass}"
+              @click=${() => opts.statusPill?.onClick?.()}
+            >
+              <span class="ha-status-dot" aria-hidden="true"></span>
+              <span>${opts.statusPill.label}</span>
+            </button>
+          `
+        : nothing}
+    </div>
+  `;
+}
+
+export interface BriefingItem {
+  id: string;
+  tone: HaStatusTone;
+  text: string;
+  actionLabel?: string;
+  onClick?: () => void;
+}
+
+/** Render a calm personal briefing / coaching insight strip. */
+export function renderBriefingStrip(items: ReadonlyArray<BriefingItem>): TemplateResult {
+  if (!items.length) return html``;
+  return html`
+    <div class="ha-briefing-strip">
+      ${items.map((item) => {
+        const dotCls =
+          item.tone === "pos"
+            ? "ha-briefing-dot pos"
+            : item.tone === "warn"
+              ? "ha-briefing-dot warn"
+              : item.tone === "neg"
+                ? "ha-briefing-dot neg"
+                : "ha-briefing-dot";
+        const body = html`
+          <span class=${dotCls} aria-hidden="true"></span>
+          <span style="flex:1;min-width:0;">
+            <span>${item.text}</span>
+            ${item.actionLabel
+              ? html` <strong style="color:var(--accent);white-space:nowrap;">${item.actionLabel} â€º</strong>`
+              : nothing}
+          </span>
+        `;
+        return item.onClick
+          ? html`<button type="button" class="ha-briefing-item clickable" @click=${item.onClick}>${body}</button>`
+          : html`<div class="ha-briefing-item">${body}</div>`;
+      })}
     </div>
   `;
 }

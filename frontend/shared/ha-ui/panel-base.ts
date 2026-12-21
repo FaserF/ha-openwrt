@@ -3,16 +3,16 @@ import { property, state } from "lit/decorators.js";
 import type { HaRepoMeta } from "../vite-repo-meta";
 import {
   haPanelShellStyles,
+  navigateToHaPath,
   renderHaNav,
   renderHaTopBar,
-  resolveInitialPanelRoute,
+  syncHostFaserfTheme,
   syncPanelUrl,
-  type HaNavItem,
 } from "../ha-panel-shell";
 import { fetchOpenGitHubIssues, haAboutStyles, renderAboutView, type AboutViewState } from "./about-view";
 import {
-  extractFlowValues,
   haConfigStyles,
+  isFlowDirty,
   loadIntegrationOptionsFlow,
   reloadIntegrationConfigEntry,
   renderConfigView,
@@ -30,12 +30,31 @@ import {
   type AutoOverviewState,
   type OverviewHassApi,
 } from "./overview-view";
+import {
+  applyOptionsFlowNextStep,
+  buildPanelNavTabs,
+  buildPanelUrlParams,
+  createInitialAboutState,
+  createInitialOverviewState,
+  createInitialResilienceState,
+  isGermanLocale,
+  resolvePanelRouteUpdate,
+} from "./panel-base-helpers";
 import { haUiPrimitiveStyles } from "./primitives";
 import { HaPanelResilienceController, haResilienceStyles, type HaResilienceState } from "./resilience";
 import { haUiTokens } from "./tokens.css";
 
 export type HaPrimaryTab = "overview" | "custom";
 export type HaSystemSubTab = "config" | "about";
+
+/** Optional domain-specific primary tab declared by a HaPanelBase subclass. */
+export interface HaPanelTabDef<T extends string = string> {
+  id: T;
+  label: string;
+  icon: TemplateResult;
+  badge?: number | string;
+  render: () => TemplateResult | typeof nothing;
+}
 
 /**
  * Reusable LitElement base class for FaserF Home Assistant integration panels.
@@ -57,22 +76,14 @@ export abstract class HaPanelBase extends LitElement {
   @property({ attribute: false }) public hass?: ConfigHassApi & OverviewHassApi;
   @property({ attribute: false }) public route?: { path?: string; prefix?: string };
   @property({ type: Boolean }) public narrow = false;
+  @property({ type: Boolean }) public standalone = false;
 
-  @state() protected _tab: HaPrimaryTab | "system" = "overview";
+  @state() protected _tab: string = "overview";
   @state() protected _sysTab: HaSystemSubTab = "config";
   @state() protected _preferredEntryId?: string;
   @state() protected _toast = "";
-  @state() protected _overview: AutoOverviewState = {
-    entities: [],
-    devices: {},
-    query: "",
-    platformFilter: "all",
-    expandedEntityIds: {},
-  };
-  @state() protected _about: AboutViewState = {
-    subTab: "overview",
-    readmeSectionId: "overview",
-  };
+  @state() protected _overview: AutoOverviewState = createInitialOverviewState();
+  @state() protected _about: AboutViewState = createInitialAboutState();
   @state() protected _cfg: ConfigViewState = { values: {} };
 
   private _toastTimer?: number;
@@ -80,13 +91,7 @@ export abstract class HaPanelBase extends LitElement {
   private _onLocationChanged = (): void => {
     this._applyRouteFromLocation(false);
   };
-  @state() protected _resilienceState: HaResilienceState = {
-    status: "online",
-    queuedCount: 0,
-    secondsToRetry: 15,
-    isRetrying: false,
-    lowPerf: false,
-  };
+  @state() protected _resilienceState: HaResilienceState = createInitialResilienceState();
 
   protected abstract get repoMeta(): HaRepoMeta;
 
@@ -98,6 +103,24 @@ export abstract class HaPanelBase extends LitElement {
     return nothing;
   }
 
+  /**
+   * Optional domain-specific primary tabs rendered between Overview and System.
+   * When empty (default), HaPanelBase keeps the classic overview + custom layout.
+   */
+  protected getDomainTabs(): HaPanelTabDef[] {
+    return [];
+  }
+
+  /** Optional extra actions rendered on the right side of the top bar. */
+  protected get topBarActions(): TemplateResult | typeof nothing {
+    return nothing;
+  }
+
+  /** True when the Home Assistant user locale prefers German. */
+  protected get isGerman(): boolean {
+    return isGermanLocale(this.hass);
+  }
+
   protected get panelIcon(): TemplateResult {
     return svg`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 12h6M12 9v6"/></svg>`;
   }
@@ -107,42 +130,30 @@ export abstract class HaPanelBase extends LitElement {
   }
 
   protected _applyRouteFromLocation(isInitial = false): void {
-    const pathname =
-      this.route?.path || (typeof window !== "undefined" ? window.location.pathname : "");
-    const search = typeof window !== "undefined" ? window.location.search : "";
-    const resolved = resolveInitialPanelRoute(this.repoMeta.panelConfig, search, pathname);
-    const hasExplicitRoute =
-      Boolean(resolved.entryId) ||
-      /[?&](tab|view|config_entry)=/i.test(search) ||
-      /\/(settings|config|about)\/?$/i.test(pathname);
-    if (isInitial || hasExplicitRoute) {
-      this._tab = resolved.tab;
-      this._sysTab = resolved.sysTab;
-      this._preferredEntryId = resolved.entryId;
-      if (resolved.aboutSubTab || resolved.readmeSectionId) {
-        this._about = {
-          ...this._about,
-          ...(resolved.aboutSubTab ? { subTab: resolved.aboutSubTab } : {}),
-          ...(resolved.readmeSectionId ? { readmeSectionId: resolved.readmeSectionId } : {}),
-        };
-      }
-      if (
-        !isInitial &&
-        this.hass &&
-        this._tab === "system" &&
-        this._sysTab === "config" &&
-        !this._cfg.loading &&
-        (!this._cfg.entries ||
-          (resolved.entryId && this._cfg.selectedEntryId !== resolved.entryId))
-      ) {
-        void this._loadConfig(resolved.entryId);
-      }
+    const patch = resolvePanelRouteUpdate(
+      this.repoMeta,
+      this.route,
+      this.getDomainTabs(),
+      Boolean(this.hass),
+      this._cfg,
+      isInitial,
+    );
+    if (!patch.shouldApply) return;
+    this._tab = patch.tab;
+    this._sysTab = patch.sysTab;
+    this._preferredEntryId = patch.preferredEntryId;
+    if (patch.aboutPatch) {
+      this._about = { ...this._about, ...patch.aboutPatch };
+    }
+    if (patch.shouldLoadConfig) {
+      void this._loadConfig(patch.preferredEntryId);
     }
   }
 
   connectedCallback(): void {
     super.connectedCallback();
     const meta = this.repoMeta;
+    syncHostFaserfTheme(this);
     this._about = {
       ...this._about,
       readmeSectionId: meta.readmeSections[0]?.id ?? "overview",
@@ -199,6 +210,21 @@ export abstract class HaPanelBase extends LitElement {
     }, durationMs);
   }
 
+  protected async copyText(text: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(text);
+      this.showToast(this.isGerman ? "In Zwischenablage kopiert." : "Copied to clipboard.");
+    } catch {
+      this.showToast(this.isGerman ? "Kopieren fehlgeschlagen." : "Copy failed.");
+    }
+  }
+
+  protected _goBackConfigStep(): void {
+    const hist = this._cfg.stepHistory ?? [];
+    if (hist.length <= 1) return;
+    void this._loadConfig(this._cfg.selectedEntryId ?? this._preferredEntryId);
+  }
+
   protected async _loadOverview(): Promise<void> {
     if (!this.hass) return;
     this._overview = { ...this._overview, loading: true, error: "" };
@@ -211,15 +237,15 @@ export abstract class HaPanelBase extends LitElement {
   }
 
   protected _syncUrl(): void {
-    syncPanelUrl({
-      tab: this._tab,
-      sysTab: this._sysTab,
-      entryId: this._tab === "system" && this._sysTab === "config"
-        ? this._cfg.selectedEntryId ?? this._preferredEntryId
-        : undefined,
-      aboutSubTab: this._about.subTab,
-      readmeSectionId: this._about.readmeSectionId,
-    });
+    syncPanelUrl(
+      buildPanelUrlParams(
+        this._tab,
+        this._sysTab,
+        this._cfg.selectedEntryId,
+        this._preferredEntryId,
+        this._about,
+      ),
+    );
   }
 
   protected _openSystem(sub: HaSystemSubTab = "config", entryId?: string): void {
@@ -263,18 +289,7 @@ export abstract class HaPanelBase extends LitElement {
         overrideValues ?? this._cfg.values,
         overrideValues ? undefined : this._cfg.flow?.data_schema,
       );
-      if (next.type === "form" || next.type === "menu") {
-        const hist = [...(this._cfg.stepHistory ?? []), next.step_id || next.type];
-        this._cfg = {
-          ...this._cfg,
-          saving: false,
-          flow: next,
-          stepHistory: hist,
-          values: next.type === "form" ? extractFlowValues(next) : this._cfg.values,
-        };
-      } else {
-        this._cfg = { ...this._cfg, saving: false, flow: next, savedMsg: "Settings saved." };
-      }
+      this._cfg = applyOptionsFlowNextStep(this._cfg, next, this.isGerman);
     } catch (err) {
       this._cfg = { ...this._cfg, saving: false, error: err instanceof Error ? err.message : String(err) };
     }
@@ -323,35 +338,31 @@ export abstract class HaPanelBase extends LitElement {
   render(): TemplateResult {
     const meta = this.repoMeta;
     const cfg = meta.panelConfig;
-    const overviewEnabled = cfg?.overviewMode !== "disabled";
-    const customEnabled = cfg?.customSubpage?.enabled !== false;
-    const tabs: HaNavItem<HaPrimaryTab>[] = [];
-
-    const overviewItem: HaNavItem<HaPrimaryTab> = {
-      id: "overview",
-      label: "Overview",
-      badge: this._overview.entities.length || undefined,
-      icon: svg`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`,
-    };
-    const customItem: HaNavItem<HaPrimaryTab> = {
-      id: "custom",
-      label: cfg?.customSubpage?.label || "Details",
-      icon: svg`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3 7h7l-5.5 4.2 2.1 6.8L12 16l-6.6 4 2.1-6.8L2 9h7z"/></svg>`,
-    };
-
-    if (overviewEnabled) tabs.push(overviewItem);
-    if (customEnabled) tabs.push(customItem);
-
-    const defaultTab: HaPrimaryTab = overviewEnabled ? "overview" : "custom";
-    const activePrimary: HaPrimaryTab = this._tab === "system" ? ("" as HaPrimaryTab) : this._tab;
+    const {
+      tabs,
+      overviewEnabled,
+      customEnabled,
+      defaultTab,
+      activeDomainTab,
+      activePrimary,
+    } = buildPanelNavTabs(
+      meta,
+      this.getDomainTabs(),
+      this._tab,
+      this._overview.entities.length,
+      this.isGerman,
+    );
     const icon = this.panelIcon;
+    const topBarActions = this.topBarActions;
 
     return html`
       ${renderHaTopBar({
         host: this,
         title: meta.name || cfg?.title || meta.domain,
         icon,
-        showBack: this._tab !== defaultTab,
+        standalone: this.standalone,
+        actions: topBarActions === nothing ? undefined : topBarActions,
+        showBack: !this.standalone && this._tab !== defaultTab,
         onBack: () => {
           this._tab = defaultTab;
           this._syncUrl();
@@ -369,69 +380,88 @@ export abstract class HaPanelBase extends LitElement {
                 this.getOverviewSlots(),
               )}
             `
-          : this._tab === "custom" && customEnabled
-            ? html`${this.renderCustomSection()}`
-            : html`
-                <div class="ha-subtabs">
-                  <button
-                    class="ha-subtab ${this._sysTab === "config" ? "active" : ""}"
-                    @click=${() => this._openSystem("config")}
-                  >
-                    Settings
-                  </button>
-                  <button
-                    class="ha-subtab ${this._sysTab === "about" ? "active" : ""}"
-                    @click=${() => this._openSystem("about")}
-                  >
-                    About &amp; README
-                  </button>
-                </div>
-                ${this._sysTab === "config"
-                  ? renderConfigView(
-                      meta.domain,
-                      this._cfg,
-                      (k, v) => {
-                        this._cfg = { ...this._cfg, values: { ...this._cfg.values, [k]: v } };
-                      },
-                      () => void this._saveConfig(),
-                      (eid) => void this._loadConfig(eid),
-                      this,
-                      {
+          : activeDomainTab
+            ? html`${activeDomainTab.render()}`
+            : this._tab === "custom" && customEnabled
+              ? html`${this.renderCustomSection()}`
+              : html`
+                  <div class="ha-subtabs">
+                    <button
+                      class="ha-subtab ${this._sysTab === "config" ? "active" : ""}"
+                      @click=${() => this._openSystem("config")}
+                    >
+                      ${this.isGerman ? "Einstellungen" : "Settings"}
+                    </button>
+                    <button
+                      class="ha-subtab ${this._sysTab === "about" ? "active" : ""}"
+                      @click=${() => this._openSystem("about")}
+                    >
+                      ${this.isGerman ? "Über & README" : "About & README"}
+                    </button>
+                  </div>
+                  ${this._sysTab === "config"
+                    ? renderConfigView(
+                        meta.domain,
+                        this._cfg,
+                        (k, v) => {
+                          const nextValues = { ...this._cfg.values, [k]: v };
+                          this._cfg = {
+                            ...this._cfg,
+                            values: nextValues,
+                            dirty: isFlowDirty(this._cfg.initialValues, nextValues),
+                          };
+                        },
+                        () => void this._saveConfig(),
+                        (eid) => void this._loadConfig(eid),
+                        this,
+                        {
+                          meta,
+                          hass: this.hass,
+                          locale: this.isGerman ? "de" : "en",
+                          standalone: this.standalone,
+                          onToggleInfo: (key) => {
+                            this._cfg = {
+                              ...this._cfg,
+                              openInfoKeys: { ...this._cfg.openInfoKeys, [key]: !this._cfg.openInfoKeys?.[key] },
+                            };
+                          },
+                          onToggleSecret: (key) => {
+                            this._cfg = {
+                              ...this._cfg,
+                              revealedSecrets: { ...this._cfg.revealedSecrets, [key]: !this._cfg.revealedSecrets?.[key] },
+                            };
+                          },
+                          onSelectMenu: (nextStepId) => void this._saveConfig({ next_step_id: nextStepId }),
+                          onBackStep: () => this._goBackConfigStep(),
+                          onOpenReadme: (sectionId) => {
+                            this._about = { ...this._about, subTab: "readme", readmeSectionId: sectionId };
+                            this._openSystem("about");
+                          },
+                          onReloadEntry: (eid) => void this._reloadEntry(eid),
+                          onNavigateHa: (path) => navigateToHaPath(path),
+                          onCopyDeepLink: (url) => void this.copyText(url),
+                        },
+                      )
+                    : renderAboutView(
                         meta,
-                        hass: this.hass,
-                        onToggleInfo: (key) => {
-                          this._cfg = {
-                            ...this._cfg,
-                            openInfoKeys: { ...this._cfg.openInfoKeys, [key]: !this._cfg.openInfoKeys?.[key] },
-                          };
+                        this._about,
+                        (patch) => {
+                          this._about = { ...this._about, ...patch };
+                          this._syncUrl();
+                          if (patch.subTab === "issues" && !this._about.issues && !this._about.issuesLoading) {
+                            void this._loadIssues();
+                          }
                         },
-                        onToggleSecret: (key) => {
-                          this._cfg = {
-                            ...this._cfg,
-                            revealedSecrets: { ...this._cfg.revealedSecrets, [key]: !this._cfg.revealedSecrets?.[key] },
-                          };
+                        () => void this._loadIssues(),
+                        {
+                          locale: this.isGerman ? "de" : "en",
+                          standalone: this.standalone,
+                          onNavigateHa: (path) => navigateToHaPath(path),
+                          onCopyText: (text) => void this.copyText(text),
+                          onOpenSettings: () => this._openSystem("config"),
                         },
-                        onSelectMenu: (nextStepId) => void this._saveConfig({ next_step_id: nextStepId }),
-                        onOpenReadme: (sectionId) => {
-                          this._about = { ...this._about, subTab: "readme", readmeSectionId: sectionId };
-                          this._openSystem("about");
-                        },
-                        onReloadEntry: (eid) => void this._reloadEntry(eid),
-                      },
-                    )
-                  : renderAboutView(
-                      meta,
-                      this._about,
-                      (patch) => {
-                        this._about = { ...this._about, ...patch };
-                        this._syncUrl();
-                        if (patch.subTab === "issues" && !this._about.issues && !this._about.issuesLoading) {
-                          void this._loadIssues();
-                        }
-                      },
-                      () => void this._loadIssues(),
-                    )}
-              `}
+                      )}
+                `}
       </div>
       ${this._toast
         ? renderToast(this._toast, "info", undefined, undefined, () => {
@@ -443,7 +473,7 @@ export abstract class HaPanelBase extends LitElement {
         this._syncUrl();
       }, "Navigation", {
         active: this._tab === "system",
-        label: "Settings & About",
+        label: this.isGerman ? "Einstellungen & Über" : "Settings & About",
         onClick: () => this._openSystem(this._sysTab),
       })}
     `;

@@ -272,7 +272,7 @@
       },
       "privacy": {
         "title": "Datenverarbeitung & Datenschutz",
-        "description": "**{integration_name}** — Transparenz-Übersicht:\n\n- **Verarbeitete Daten:** {data_scope}\n- **Ziel:** {destination}\n- **Aktualisierung:** {frequency}\n- **Lokale Speicherung:** {storage}",
+        "description": "**{integration_name}** — Transparenz-Übersicht:\n\n- **Verarbeitete Daten:** {data_scope}\n- **Externe APIs / Datenquellen:** {external_apis}\n- **Ziel:** {destination}\n- **Aktualisierung:** {frequency}\n- **Lokale Speicherung:** {storage}",
         "data": {
           "privacy_accepted": "Ich habe die Datenverarbeitung verstanden und akzeptiere sie"
         }
@@ -290,7 +290,9 @@
       "mqtt_permission_missing": "Dem konfigurierten OpenWrt-Benutzer fehlen die erforderlichen Berechtigungen zum Bereitstellen der MQTT-Präsenzerkennungsskripte (erfordert file.exec/sys.exec-Rechte).",
       "empty_broker": "Gib die Adresse des MQTT-Brokers ein.",
       "invalid_port": "Gib einen Port von 1 bis 65535 ein.",
-      "privacy_required": "Bitte bestätige den Datenschutzhinweis, um fortzufahren."
+      "privacy_required": "Bitte bestätige den Datenschutzhinweis, um fortzufahren.",
+      "invalid_url": "Ungültiges URL-Format.",
+      "no_results": "Keine passenden Ergebnisse gefunden. Bitte Suche anpassen."
     },
     "abort": {
       "already_configured": "Dieser Router ist bereits konfiguriert.",
@@ -299,7 +301,10 @@
       "no_host": "Das entdeckte Gerät hat keine gültige Host-Adresse.",
       "not_openwrt": "Das entdeckte Gerät scheint kein OpenWrt-Router zu sein.",
       "wrong_router": "Der Router unter dieser Adresse ist nicht der, mit dem dieser Eintrag eingerichtet wurde. Um diesen Router hinzuzufügen, richte ihn als neuen Eintrag ein.",
-      "unknown": "Ein unerwarteter Fehler ist aufgetreten. Details stehen im Home-Assistant-Protokoll."
+      "unknown": "Ein unerwarteter Fehler ist aufgetreten. Details stehen im Home-Assistant-Protokoll.",
+      "reauth_successful": "Erneute Authentifizierung erfolgreich.",
+      "reconfigure_successful": "Konfiguration erfolgreich aktualisiert.",
+      "single_instance_allowed": "Es wird nur eine Instanz unterstützt."
     },
     "progress": {
       "discovery": "Suche nach OpenWrt-Routern im Netzwerk. Das dauert einige Sekunden.",
@@ -308,7 +313,12 @@
       "wait_new_user": "Warte, bis der Router die neue Anmeldung annimmt. Der Router startet zuerst einige Dienste neu, das kann einige Minuten dauern.",
       "run_repair": "Der Router wird per SSH repariert. Die Installation eines Pakets kann einige Minuten dauern.",
       "do_deploy_mqtt_presence": "Die Skripte zur Präsenzerkennung werden auf den Router übertragen. Das kann einen Moment dauern.",
-      "connecting": "Verbindung wird hergestellt und Konfiguration wird geprüft..."
+      "connecting": "Verbindung wird hergestellt und Konfiguration wird geprüft...",
+      "discovering": "Suche nach lokalen Diensten und Geräten...",
+      "searching": "Suche verfügbare Einträge...",
+      "validating": "Zugangsdaten werden geprüft und Metadaten geladen...",
+      "authenticating": "Authentifizierung läuft...",
+      "loading": "Optionen und Dienstfunktionen werden geladen..."
     }
   },
   "options": {
@@ -327,10 +337,10 @@
           "asu_url": "Attended Sysupgrade Server URL",
           "target_override": "Target Override (z.B. arch/subtarget)",
           "skip_random_mac": "Geräte mit zufälligen MAC-Adressen ignorieren",
-          "enable_syslog_receiver": "Syslog-Meldungen empfangen",
-          "syslog_port": "Syslog-UDP-Port",
-          "enable_netflow_receiver": "NetFlow und IPFIX empfangen",
-          "netflow_port": "NetFlow-UDP-Port",
+          "enable_syslog_receiver": "UDP-Syslog-Push-Empfänger aktivieren",
+          "syslog_port": "UDP-Syslog-Port",
+          "enable_netflow_receiver": "NetFlow/IPFIX-Push-Empfänger aktivieren",
+          "netflow_port": "UDP-NetFlow/IPFIX-Port",
           "mqtt_presence": "MQTT Präsenzerkennung aktivieren",
           "redeploy_mqtt": "MQTT-Präsenz-Skripte erneut übertragen (erneuert auch das Passwort einer verwalteten MQTT-Anmeldung)",
           "redeploy_user": "Home Assistant Benutzer & ACLs neu übertragen",
@@ -341,11 +351,7 @@
           "gps_modem_port": "GPS-Modem Serieller Port",
           "gps_poll_interval": "GPS-Modem Abfrageintervall (Sekunden)",
           "reverse_dns": "Hostnamen per Reverse-DNS auflösen",
-          "use_hostname_as_name": "Router-Hostnamen als Gerätenamen verwenden und Untergeräte präfixieren",
-          "enable_syslog_receiver": "UDP-Syslog-Push-Empfänger aktivieren",
-          "syslog_port": "UDP-Syslog-Port",
-          "enable_netflow_receiver": "NetFlow/IPFIX-Push-Empfänger aktivieren",
-          "netflow_port": "UDP-NetFlow/IPFIX-Port"
+          "use_hostname_as_name": "Router-Hostnamen als Gerätenamen verwenden und Untergeräte präfixieren"
         },
         "data_description": {
           "update_interval": "Wie oft Home Assistant den Router abfragt. Kürzere Intervalle aktualisieren schneller, belasten den Router aber mehr.",

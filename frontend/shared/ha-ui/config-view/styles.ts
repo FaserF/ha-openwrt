@@ -1,6 +1,28 @@
 import { css } from "lit";
 
 export const haConfigStyles = css`
+  .ha-cfg-appearance-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 9px 14px;
+    margin-bottom: 12px;
+    border-radius: var(--faserf-radius-md, 14px);
+    background: var(--ha-ui-glass-bg);
+    border: 1px solid var(--ha-ui-glass-border);
+    backdrop-filter: var(--ha-ui-glass-blur);
+    -webkit-backdrop-filter: var(--ha-ui-glass-blur);
+  }
+  .ha-cfg-appearance-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--primary-text-color);
+  }
   .ha-cfg-field {
     display: flex;
     flex-direction: column;
@@ -14,9 +36,14 @@ export const haConfigStyles = css`
     gap: 8px;
   }
   .ha-cfg-label {
-    font-size: 0.81rem;
+    font-size: 0.82rem;
     font-weight: 600;
     color: var(--primary-text-color);
+  }
+  .ha-cfg-req {
+    color: var(--neg);
+    margin-left: 3px;
+    font-weight: 700;
   }
   .ha-cfg-info-btn {
     display: inline-flex;
@@ -82,6 +109,11 @@ export const haConfigStyles = css`
   .ha-cfg-select:focus,
   .ha-cfg-textarea:focus {
     border-color: var(--accent);
+  }
+  .ha-cfg-input[aria-invalid="true"],
+  .ha-cfg-select[aria-invalid="true"],
+  .ha-cfg-textarea[aria-invalid="true"] {
+    border-color: var(--neg);
   }
   .ha-cfg-toggle-card {
     display: flex;
@@ -177,7 +209,7 @@ export const haConfigStyles = css`
   }
   .ha-cfg-menu-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: 10px;
   }
   .ha-cfg-menu-card {
@@ -186,7 +218,7 @@ export const haConfigStyles = css`
     align-items: flex-start;
     gap: 4px;
     min-height: var(--faserf-tap-min, 44px);
-    padding: 14px;
+    padding: 14px 16px;
     border-radius: 12px;
     border: 1px solid var(--ha-ui-glass-border);
     background: var(--surface-2);
@@ -194,16 +226,36 @@ export const haConfigStyles = css`
     font: inherit;
     text-align: left;
     cursor: pointer;
-    transition: border-color 160ms ease, transform var(--ha-ui-spring-fast);
+    transition: border-color 160ms ease, transform var(--ha-ui-spring-fast), background 160ms ease;
   }
   .ha-cfg-menu-card:hover {
     border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 6%, var(--surface-2));
     transform: translate3d(0, -1px, 0);
   }
   .ha-cfg-err {
     font-size: 0.77rem;
     color: var(--neg);
     margin-top: 2px;
+    font-weight: 500;
+  }
+  .ha-cfg-err-banner {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--neg) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--neg) 35%, transparent);
+    color: var(--neg);
+    font-size: 0.82rem;
+    margin-bottom: 12px;
+  }
+  .ha-cfg-saved-banner {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--pos) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--pos) 35%, transparent);
+    color: var(--pos);
+    font-size: 0.82rem;
+    margin-bottom: 12px;
   }
   .ha-cfg-step-head {
     display: flex;
@@ -211,8 +263,38 @@ export const haConfigStyles = css`
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
-    margin-bottom: 12px;
+    margin-bottom: 14px;
     padding-bottom: 10px;
     border-bottom: 1px solid var(--ha-ui-glass-border);
+  }
+  .ha-cfg-step-badges {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .ha-cfg-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--ha-ui-glass-border);
+  }
+  .ha-cfg-actions-right {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-left: auto;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ha-switch-track,
+    .ha-switch-track::after,
+    .ha-cfg-menu-card,
+    .ha-cfg-pill-opt {
+      transition: none !important;
+    }
   }
 `;

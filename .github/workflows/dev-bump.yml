@@ -5,6 +5,10 @@ on:
     types: [closed]
     branches: [main, master]
 
+concurrency:
+  group: dev-bump-${{ github.event.pull_request.base.ref || github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
   packages: write
@@ -12,5 +16,5 @@ permissions:
 jobs:
   dev-bump:
     if: github.event.pull_request.merged == true
-    uses: FaserF/repo-template/.github/workflows/reusable-dev-bump.yml@v6
+    uses: FaserF/repo-template/.github/workflows/reusable-dev-bump.yml@v8
     secrets: inherit
