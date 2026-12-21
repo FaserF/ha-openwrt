@@ -484,12 +484,14 @@ class DiscoveryFlowMixin:
         entry = self.hass.config_entries.async_entry_for_domain_unique_id(
             DOMAIN, unique_id
         )
-        if entry is None:
-            return {CONF_HOST: host}
         # The clients put the host into a URL, so IPv6 is stored in brackets
+        bare_host = host.strip("[]")
+        formatted_host = f"[{bare_host}]" if ":" in bare_host else bare_host
+        if entry is None:
+            return {CONF_HOST: formatted_host}
         if not is_ip_address(entry.data.get(CONF_HOST, "").strip("[]")):
             return None
-        return {CONF_HOST: host}
+        return {CONF_HOST: formatted_host}
 
     async def async_step_ssdp(
         self,
