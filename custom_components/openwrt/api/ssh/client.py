@@ -9,7 +9,7 @@ import socket
 import time
 from typing import Any
 
-import paramiko  # type: ignore[import-untyped]
+import paramiko
 from homeassistant.helpers import storage
 
 from ..base import (
