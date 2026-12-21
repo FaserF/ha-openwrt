@@ -12,9 +12,10 @@
     "size": "node scripts/check-size.mjs"
   },
   "dependencies": {
-    "@faserf/ha-ui": "^6.0.0"
+    "@faserf/ha-ui": "^6.2.0",
+    "@faserf/ui-core": "^6.2.0"
   },
   "devDependencies": {
-    "@faserf/toolchain": "^6.0.0"
+    "@faserf/toolchain": "^6.2.0"
   }
 }
