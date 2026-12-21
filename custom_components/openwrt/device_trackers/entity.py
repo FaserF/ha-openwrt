@@ -39,7 +39,7 @@ from ..helpers import (
 from ..helpers.mac_vendor import get_mac_vendor_info
 
 
-def _get_now():
+def _get_now() -> datetime:
     mod = sys.modules.get("custom_components.openwrt.device_tracker")
     dt = getattr(mod, "datetime", datetime)
     return dt.now()

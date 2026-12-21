@@ -23,6 +23,7 @@ from .features import LuciRpcFeaturesMixin
 from .network import LuciRpcNetworkMixin
 from .packages import LuciRpcPackagesMixin
 from .system import LuciRpcSystemMixin
+from .uci import LuciRpcUciMixin
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -33,6 +34,7 @@ class LuciRpcClient(
     LuciRpcDevicesMixin,
     LuciRpcFeaturesMixin,
     LuciRpcPackagesMixin,
+    LuciRpcUciMixin,
     OpenWrtClient,
 ):
     """Client for OpenWrt LuCI RPC API."""
@@ -84,6 +86,7 @@ class LuciRpcClient(
         method: str,
         params: list[Any] | None = None,
         reauthenticated: bool = False,
+        retry: bool = True,
     ) -> Any:
         """Make a LuCI JSON-RPC call."""
         if self.session is None:
@@ -117,7 +120,7 @@ class LuciRpcClient(
                     if response.status == 403:
                         # Retry once even without a token: a call sent while
                         # another one was mid-login carried none at all.
-                        if not reauthenticated:
+                        if retry and not reauthenticated:
                             reauth_needed = True
                         else:
                             msg = f"Access denied to LuCI RPC on {self.host}"
@@ -172,7 +175,7 @@ class LuciRpcClient(
         except aiohttp.ClientError as err:
             # aiohttp's error text includes the URL, which carries the session token.
             detail = str(err).replace(token, "**REDACTED**") if token else str(err)
-            if not reauthenticated:
+            if retry and not reauthenticated:
                 _LOGGER.debug(
                     "LuCI RPC connection error (%s), retrying after session reset",
                     detail,

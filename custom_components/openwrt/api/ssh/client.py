@@ -9,7 +9,7 @@ import socket
 import time
 from typing import Any
 
-import paramiko  # type: ignore[import-untyped]
+import paramiko
 from homeassistant.helpers import storage
 
 from ..base import (
@@ -180,13 +180,17 @@ class SshClient(
         return await self._exec(command, timeout=timeout)
 
     async def file_exec(
-        self, command: str, params: list[str] | None = None
+        self,
+        command: str,
+        params: list[str] | None = None,
+        *,
+        retry: bool = True,
     ) -> dict[str, Any]:
         """Execute a binary directly via SSH, returning a file.exec-compatible dict."""
 
         parts = [command] + (params or [])
         cmd = " ".join(shlex.quote(p) for p in parts)
-        output = await self._exec(f"{cmd} 2>&1; echo __HA_RC__$?")
+        output = await self._exec(f"{cmd} 2>&1; echo __HA_RC__$?", retry=retry)
         if not output:
             return {}
         # Use partition() rather than splitlines() so the sentinel is found even when

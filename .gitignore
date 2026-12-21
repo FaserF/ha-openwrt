@@ -55,6 +55,7 @@ cover/
 *mypy*.txt
 *ruff*.txt
 *test*.txt
+!requirements_test.txt
 *output*.txt
 
 # Translations

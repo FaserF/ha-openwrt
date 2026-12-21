@@ -27,6 +27,7 @@ from .features import UbusFeaturesMixin
 from .network import UbusNetworkMixin
 from .services import UbusServicesMixin
 from .system import UbusSystemMixin
+from .uci import UbusUciMixin
 from .wireless import UbusWirelessMixin
 
 _LOGGER = logging.getLogger(__name__)
@@ -43,6 +44,7 @@ class UbusClient(
     UbusDevicesMixin,
     UbusFeaturesMixin,
     UbusServicesMixin,
+    UbusUciMixin,
     OpenWrtClient,
 ):
     """Client for OpenWrt ubus JSON-RPC API."""
@@ -112,6 +114,7 @@ class UbusClient(
         ubus_method: str,
         params: dict[str, Any] | None = None,
         reauthenticated: bool = False,
+        retry: bool = True,
     ) -> dict[str, Any]:
         """Make a ubus call."""
         if self.session is None:
@@ -152,10 +155,14 @@ class UbusClient(
                     ):
                         # Verify whether the session itself is actually expired before logging in again
                         # to avoid creating a new session on every poll when a method lacks permission.
-                        if not reauthenticated and not await self._is_session_valid():
+                        if (
+                            retry
+                            and not reauthenticated
+                            and not await self._is_session_valid()
+                        ):
                             reauth_needed = True
 
-            if reauth_needed and not reauthenticated:
+            if retry and reauth_needed and not reauthenticated:
                 if self._session_id == failed_session:
                     _LOGGER.debug("Ubus session expired, re-authenticating...")
                     await self.connect()
@@ -195,7 +202,7 @@ class UbusClient(
             msg = f"HTTP error {err.status} from {self.host}"
             raise UbusError(msg) from err
         except aiohttp.ClientError as err:
-            if not reauthenticated:
+            if retry and not reauthenticated:
                 _LOGGER.debug(
                     "Ubus connection error (%s), retrying after session reset",
                     err,

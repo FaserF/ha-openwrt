@@ -32,12 +32,12 @@ from .base import (
 )
 
 
-def _get_wol_button_cls():
+def _get_wol_button_cls() -> type[OpenWrtWakeOnLanButton]:
     mod = sys.modules.get("custom_components.openwrt.button")
     return getattr(mod, "OpenWrtWakeOnLanButton", OpenWrtWakeOnLanButton)
 
 
-def _get_kick_button_cls():
+def _get_kick_button_cls() -> type[OpenWrtKickButton]:
     mod = sys.modules.get("custom_components.openwrt.button")
     return getattr(mod, "OpenWrtKickButton", OpenWrtKickButton)
 
