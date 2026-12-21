@@ -8,10 +8,10 @@ import voluptuous as vol
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlowResult,
-    OptionsFlowWithReload,
 )
 from homeassistant.helpers.redact import async_redact_data
 
+from ..config_flow_base import BaseOptionsFlow
 from ..const import (
     CONF_ASU_URL,
     CONF_AUTO_BACKUP,
@@ -60,7 +60,6 @@ from ..const import (
     DOMAIN,
     SECRET_KEYS,
 )
-from ..config_flow_base import BaseOptionsFlow
 from .helpers import (
     _resolve_tracked_device_label,
     selector,
@@ -69,7 +68,6 @@ from .helpers import (
 )
 from .options_mqtt import OptionsMqttFlowMixin
 from .options_packages import OptionsPackagesFlowMixin
-from .progress import ProgressFlowMixin
 
 _LOGGER = logging.getLogger(__name__)
 
