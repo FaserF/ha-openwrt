@@ -174,7 +174,10 @@ def _menus() -> dict[tuple[str, str], set[str]]:
             kwargs = {kw.arg: kw.value for kw in node.keywords}
             if "menu_options" not in kwargs:
                 continue  # A helper that passes **kwargs on
-            options = ast.literal_eval(kwargs["menu_options"])
+            try:
+                options = ast.literal_eval(kwargs["menu_options"])
+            except ValueError, SyntaxError:
+                continue
             menus.setdefault((section, kwargs["step_id"].value), set()).update(options)
     return menus
 
