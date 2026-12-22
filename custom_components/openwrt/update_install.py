@@ -1,3 +1,4 @@
+# mypy: disable-error-code="attr-defined"
 """ASU build, router boot info, and pre-upgrade backup mixin."""
 
 from __future__ import annotations

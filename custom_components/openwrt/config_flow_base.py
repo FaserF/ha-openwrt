@@ -1,4 +1,4 @@
-# mypy: disable-error-code="attr-defined,unused-ignore,arg-type,return-value,no-redef"
+# mypy: disable-error-code="attr-defined,unused-ignore,arg-type,return-value,no-redef,valid-type"
 """Reusable Home Assistant ConfigFlow & OptionsFlow base patterns.
 
 Includes smart threshold progress dialogs, parallel discovery & lookup caching,

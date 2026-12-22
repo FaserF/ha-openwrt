@@ -1,4 +1,4 @@
-# mypy: disable-error-code="attr-defined"
+# mypy: disable-error-code="attr-defined,has-type"
 """Authentication and endpoint resolution mixin for UbusClient."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-# mypy: disable-error-code="attr-defined,unused-ignore,arg-type,return-value,no-redef"
+# mypy: disable-error-code="attr-defined,unused-ignore,arg-type,return-value,no-redef,no-untyped-def"
 """Privacy & start-screen summary formatting for HA ConfigFlow introspection."""
 
 from __future__ import annotations

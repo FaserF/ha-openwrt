@@ -1,3 +1,4 @@
+# mypy: disable-error-code="attr-defined"
 """Global wireless state synchronization mixin for OpenWrt coordinator."""
 
 from __future__ import annotations

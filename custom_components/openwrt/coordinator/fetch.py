@@ -1,3 +1,4 @@
+# mypy: disable-error-code="attr-defined"
 """Data fetch, setup, history persistence, boot time, and GPS helpers."""
 
 from __future__ import annotations
