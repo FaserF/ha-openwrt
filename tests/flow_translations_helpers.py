@@ -45,6 +45,13 @@ DYNAMIC_OPTIONS = {
 }
 
 
+def _resolve_attr(module: Any, dotted: str) -> Any:
+    obj = module
+    for part in dotted.split("."):
+        obj = getattr(obj, part)
+    return obj
+
+
 def _literal_strings(node: ast.AST) -> set[str] | None:
     """Return the strings of a list/tuple literal, or None if it isn't one."""
     if isinstance(node, (ast.List, ast.Tuple)) and all(
@@ -208,7 +215,8 @@ def _loop_keys(func: ast.AST, name: str, module: object) -> set[str]:
                 and getattr(source, "id", None) in dicts
             ):
                 return {
-                    getattr(module, ast.unparse(key)) for key in dicts[source.id].keys
+                    _resolve_attr(module, ast.unparse(key))
+                    for key in dicts[source.id].keys
                 }
     raise AssertionError(f"cannot resolve the form field key {name}")
 
@@ -243,7 +251,7 @@ def _field_keys(
             elif isinstance(arg, ast.Name) and not hasattr(module, arg.id):
                 keys |= _loop_keys(func, arg.id, module)
             else:
-                keys.add(getattr(module, ast.unparse(arg)))
+                keys.add(_resolve_attr(module, ast.unparse(arg)))
         elif owner == "self" and not node.func.attr.startswith("async_step"):
             if helper := funcs.get(node.func.attr):
                 params = [a.arg for a in helper.args.args[1:]]
