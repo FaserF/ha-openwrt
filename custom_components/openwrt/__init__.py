@@ -37,11 +37,13 @@ from .const import (
     CONF_MQTT_PRESENCE,
     CONF_MQTT_USERNAME,
     CONF_NETFLOW_PORT,
+    CONF_SHOW_IN_SIDEBAR,
     CONF_SYSLOG_PORT,
     DATA_CLIENT,
     DATA_COORDINATOR,
     DATA_PUSH_MANAGER,
     DEFAULT_NETFLOW_PORT,
+    DEFAULT_SHOW_IN_SIDEBAR,
     DEFAULT_SYSLOG_PORT,
     DOMAIN,
     PLATFORMS,
@@ -344,7 +346,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await asyncio.gather(*(_import_platform(platform) for platform in PLATFORMS))
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    entry.async_on_unload(await async_setup_frontend(hass))
+    entry.async_on_unload(
+        await async_setup_frontend(
+            hass,
+            show_in_sidebar=bool(
+                entry.options.get(CONF_SHOW_IN_SIDEBAR, DEFAULT_SHOW_IN_SIDEBAR)
+            ),
+        )
+    )
     async_setup_ws_api(hass)
     if (unload_llm := await async_setup_llm_api(hass)) is not None:
         entry.async_on_unload(unload_llm)

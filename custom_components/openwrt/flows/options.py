@@ -32,6 +32,7 @@ from ..const import (
     CONF_REDEPLOY_MQTT,
     CONF_REDEPLOY_USER,
     CONF_REVERSE_DNS,
+    CONF_SHOW_IN_SIDEBAR,
     CONF_SKIP_RANDOM_MAC,
     CONF_SYSLOG_PORT,
     CONF_TARGET_OVERRIDE,
@@ -50,6 +51,7 @@ from ..const import (
     DEFAULT_GPS_MODEM_PORT,
     DEFAULT_GPS_POLL_INTERVAL,
     DEFAULT_REVERSE_DNS,
+    DEFAULT_SHOW_IN_SIDEBAR,
     DEFAULT_SKIP_RANDOM_MAC,
     DEFAULT_TRACK_DEVICES,
     DEFAULT_TRACK_WIRED,
@@ -179,6 +181,10 @@ class OpenWrtOptionsFlow(
                 CONF_NETFLOW_PORT,
                 default=current.get(CONF_NETFLOW_PORT, 2055),
             ): vol.All(vol.Coerce(int), vol.Range(min=1024, max=65535)),
+            vol.Optional(
+                CONF_SHOW_IN_SIDEBAR,
+                default=current.get(CONF_SHOW_IN_SIDEBAR, DEFAULT_SHOW_IN_SIDEBAR),
+            ): bool,
         }
 
         # MQTT presence only feeds device trackers, so it needs Device Tracking.
