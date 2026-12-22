@@ -149,7 +149,7 @@ async def _probe_single_tcp(host: str, port: int, timeout: float) -> bool:
         writer.close()
         await writer.wait_closed()
         return True
-    except OSError, TimeoutError:
+    except (OSError, TimeoutError):
         return False
 
 
@@ -232,7 +232,7 @@ async def async_get_lan_gateways(hass: Any) -> list[str]:
                 iface = ipaddress.IPv4Interface(
                     f"{ipv4['address']}/{ipv4['network_prefix']}"
                 )
-            except KeyError, ValueError:
+            except (KeyError, ValueError):
                 continue
             net = iface.network
             if iface.is_loopback or iface.is_link_local or net.prefixlen > 30:
