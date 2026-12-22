@@ -64,10 +64,11 @@ class UbusPackageProbesMixin:
         check_list: list[tuple[str, str]] = [
             ("/usr/bin/etherwake", "etherwake"),
             ("/usr/bin/wg", "wireguard"),
-            # ASU: try all known install paths
+            # ASU: try all known install paths (opkg & apk / owut)
             ("/etc/config/attendedsysupgrade", "asu"),
             ("/usr/share/luci/menu.d/luci-app-attendedsysupgrade.json", "asu"),
             ("/usr/lib/lua/luci/controller/attendedsysupgrade.lua", "asu"),
+            ("/usr/bin/owut", "asu"),
             ("/etc/init.d/adblock", "adblock"),
             ("/etc/init.d/simple-adblock", "simple_adblock"),
             ("/etc/init.d/banip", "ban_ip"),
@@ -113,6 +114,19 @@ class UbusPackageProbesMixin:
             if getattr(packages, attr) is not True:
                 if pkg_name in ["wireguard", "openvpn"]:
                     setattr(packages, attr, any(pkg_name in p for p in installed))
+                elif attr == "asu":
+                    setattr(
+                        packages,
+                        attr,
+                        any(
+                            p in installed
+                            for p in (
+                                "luci-app-attendedsysupgrade",
+                                "attendedsysupgrade-common",
+                                "owut",
+                            )
+                        ),
+                    )
                 elif attr == "openssl_util":
                     setattr(
                         packages,
