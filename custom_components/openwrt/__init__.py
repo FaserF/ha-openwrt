@@ -313,6 +313,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Clear any stale unit_of_measurement overrides from previous versions
     _async_migrate_entity_units(hass, entry)
 
+    import ipaddress
+
+    raw_host = str(entry.data.get("host", "")).strip()
+    allowed_source_ip: str | None = None
+    try:
+        allowed_source_ip = str(ipaddress.ip_address(raw_host))
+    except ValueError:
+        allowed_source_ip = None
+
     push_manager = OpenWrtPushManager(
         hass=hass,
         entry_id=entry.entry_id,
@@ -320,6 +329,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         syslog_port=int(entry.options.get(CONF_SYSLOG_PORT, DEFAULT_SYSLOG_PORT)),
         enable_netflow=bool(entry.options.get(CONF_ENABLE_NETFLOW_RECEIVER, False)),
         netflow_port=int(entry.options.get(CONF_NETFLOW_PORT, DEFAULT_NETFLOW_PORT)),
+        allowed_source_ip=allowed_source_ip,
     )
     await push_manager.async_start()
 

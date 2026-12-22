@@ -46,9 +46,11 @@ def parse_netflow_header(data: bytes) -> dict[str, Any] | None:
     """Parse a NetFlow v5/v9 or IPFIX (v10) packet header."""
     if len(data) < 4:
         return None
-    version, count = struct.unpack("!HH", data[:4])
+    version, count_or_len = struct.unpack("!HH", data[:4])
     if version not in (5, 9, 10):
         return None
+    # In IPFIX (v10) the second header field is message length in bytes, not flow count.
+    count = 0 if version == 10 else count_or_len
     return {"version": version, "count": count, "bytes": len(data)}
 
 
@@ -78,6 +80,7 @@ class OpenWrtPushManager:
     syslog_port: int = 5514
     enable_netflow: bool = False
     netflow_port: int = 2055
+    allowed_source_ip: str | None = None
     syslog_count: int = 0
     netflow_packets: int = 0
     netflow_flows: int = 0
@@ -138,8 +141,16 @@ class OpenWrtPushManager:
             self._netflow_transport.close()
             self._netflow_transport = None
 
+    def _is_source_allowed(self, source_ip: str) -> bool:
+        """Return True when source_ip matches the optional router allowlist."""
+        if not self.allowed_source_ip:
+            return True
+        return source_ip == self.allowed_source_ip
+
     def handle_syslog(self, data: bytes, source_ip: str) -> None:
         """Process an incoming syslog datagram."""
+        if not self._is_source_allowed(source_ip):
+            return
         parsed = parse_syslog_packet(data)
         self.syslog_count += 1
         payload = {"entry_id": self.entry_id, "source_ip": source_ip, **parsed}
@@ -148,6 +159,8 @@ class OpenWrtPushManager:
 
     def handle_netflow(self, data: bytes, source_ip: str) -> None:
         """Process an incoming NetFlow/IPFIX datagram."""
+        if not self._is_source_allowed(source_ip):
+            return
         parsed = parse_netflow_header(data)
         if parsed is None:
             return
