@@ -45,7 +45,7 @@ DYNAMIC_OPTIONS = {
 }
 
 
-def _resolve_attr(module: Any, dotted: str) -> Any:
+def _resolve_attr(module: object, dotted: str) -> str:
     obj = module
     for part in dotted.split("."):
         obj = getattr(obj, part)
