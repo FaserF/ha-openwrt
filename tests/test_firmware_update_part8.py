@@ -425,7 +425,9 @@ async def test_asu_install_on_x86_asks_for_the_matching_combined_image(
     asu_instance.poll_build_status = AsyncMock(
         return_value=AsuImage(url=f"{ASU}/store/x/img.gz", sha256=SHA)
     )
-    with patch("custom_components.openwrt.update_install.AsuClient", return_value=asu_instance):
+    with patch(
+        "custom_components.openwrt.update_install.AsuClient", return_value=asu_instance
+    ):
         await entity.async_install(version=None, backup=False)
 
     kwargs = asu_instance.poll_build_status.call_args.kwargs

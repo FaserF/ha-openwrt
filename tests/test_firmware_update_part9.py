@@ -281,7 +281,9 @@ async def test_asu_install_builds_with_router_packages(hass: HomeAssistant) -> N
     asu_instance.poll_build_status = AsyncMock(
         return_value=AsuImage(url=f"{ASU}/store/x/img.bin", sha256=SHA)
     )
-    with patch("custom_components.openwrt.update_install.AsuClient", return_value=asu_instance):
+    with patch(
+        "custom_components.openwrt.update_install.AsuClient", return_value=asu_instance
+    ):
         await entity.async_install(version=None, backup=False)
 
     kwargs = asu_instance.request_build.call_args.kwargs
@@ -321,7 +323,9 @@ async def test_asu_install_needs_no_asu_package_on_the_router(
     asu_instance.poll_build_status = AsyncMock(
         return_value=AsuImage(url=f"{ASU}/store/x/img.bin", sha256=SHA)
     )
-    with patch("custom_components.openwrt.update_install.AsuClient", return_value=asu_instance):
+    with patch(
+        "custom_components.openwrt.update_install.AsuClient", return_value=asu_instance
+    ):
         await entity.async_install(version=None, backup=False)
 
     coordinator.client.install_firmware.assert_awaited_once_with(
