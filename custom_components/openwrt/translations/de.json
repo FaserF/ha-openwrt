@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "OpenWrt Einrichtungs-Assistent",
-        "description": "Wähle die Verbindungsmethode für deinen OpenWrt-Router aus. [Mehr erfahren]({docs_url}).",
+        "description": "{start_banner}\n\nWähle die Verbindungsmethode für deinen OpenWrt-Router aus. [Mehr erfahren]({docs_url}).",
         "data": {
           "flow_type": "Einrichtungs-Modus"
         },

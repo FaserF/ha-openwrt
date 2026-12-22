@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "OpenWrt Setup Wizard",
-        "description": "Select the connection method for your OpenWrt router. [Learn more]({docs_url}).",
+        "description": "{start_banner}\n\nSelect the connection method for your OpenWrt router. [Learn more]({docs_url}).",
         "data": {
           "flow_type": "Setup Mode"
         },

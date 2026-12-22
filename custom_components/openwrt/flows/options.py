@@ -8,10 +8,10 @@ import voluptuous as vol
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlowResult,
-    OptionsFlowWithReload,
 )
 from homeassistant.helpers.redact import async_redact_data
 
+from ..config_flow_base import BaseOptionsFlow
 from ..const import (
     CONF_ASU_URL,
     CONF_AUTO_BACKUP,
@@ -68,16 +68,14 @@ from .helpers import (
 )
 from .options_mqtt import OptionsMqttFlowMixin
 from .options_packages import OptionsPackagesFlowMixin
-from .progress import ProgressFlowMixin
 
 _LOGGER = logging.getLogger(__name__)
 
 
 class OpenWrtOptionsFlow(
-    ProgressFlowMixin,
     OptionsPackagesFlowMixin,
     OptionsMqttFlowMixin,
-    OptionsFlowWithReload,
+    BaseOptionsFlow,
 ):
     """Handle options flow for OpenWrt."""
 
