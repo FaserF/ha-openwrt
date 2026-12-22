@@ -23,7 +23,7 @@ INTEGRATION_DIR = (
 )
 FLOW_FILES = [
     INTEGRATION_DIR / "config_flow.py",
-    INTEGRATION_DIR / "config_flow_base.py",
+    *sorted(INTEGRATION_DIR.glob("config_flow_*.py")),
     *INTEGRATION_DIR.glob("flows/*.py"),
 ]
 TRANSLATION_FILES = [

@@ -204,7 +204,10 @@ def _raised() -> set[tuple[str, str, str]]:
         section = "options" if path.name.startswith("options") else "config"
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             # The connection test's errors: return "invalid_auth"
-            if isinstance(node, ast.FunctionDef) and node.name == "_handle_test_error":
+            if isinstance(node, ast.FunctionDef) and node.name in (
+                "_handle_test_error",
+                "map_test_error",
+            ):
                 raised |= {
                     (section, "error", ret.value.value)
                     for ret in ast.walk(node)
