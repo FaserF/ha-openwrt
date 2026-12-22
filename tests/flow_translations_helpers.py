@@ -161,6 +161,7 @@ def _unlabelled_choices() -> list[str]:
                 if ast.unparse(node.func) == "vol.In" or (
                     getattr(node.func, "attr", None) == "SelectSelectorConfig"
                     and "translation_key" not in kwargs
+                    and "options" in kwargs
                     and not _labels_own_options(func, kwargs["options"])
                 ):
                     found.append(f"{path.name}:{node.lineno} {ast.unparse(node)}")
