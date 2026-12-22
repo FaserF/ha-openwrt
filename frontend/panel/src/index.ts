@@ -401,7 +401,7 @@ export class OpenWrtPanel extends LitElement {
                               {
                                 meta: repoMeta,
                                 hass: this.hass as ConfigHassApi,
-                                locale: resolvePanelLang(this.hass?.locale?.language) === "de" ? "de" : "en",
+                                locale: resolvePanelLang(this.hass) === "de" ? "de" : "en",
                                 onToggleInfo: (key) =>
                                   (this._cfg = {
                                     ...this._cfg,
@@ -443,7 +443,7 @@ export class OpenWrtPanel extends LitElement {
                               },
                               () => void this._loadIssues(),
                               {
-                                locale: resolvePanelLang(this.hass?.locale?.language) === "de" ? "de" : "en",
+                                locale: resolvePanelLang(this.hass) === "de" ? "de" : "en",
                                 onNavigateHa: (path) => navigateToHaPath(path),
                                 onCopyText: (text) => {
                                   void navigator.clipboard?.writeText(text);

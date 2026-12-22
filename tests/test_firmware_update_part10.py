@@ -307,7 +307,7 @@ async def test_asu_build_sends_apk_world_names_unchanged(hass: HomeAssistant) ->
     asu_instance.request_build = AsyncMock(side_effect=RuntimeError("stop here"))
     with (
         patch(
-            "custom_components.openwrt.update.AsuClient",
+            "custom_components.openwrt.update_install.AsuClient",
             return_value=asu_instance,
         ),
         pytest.raises(HomeAssistantError),
@@ -336,7 +336,7 @@ async def test_asu_build_falls_back_to_full_list_without_world(
     asu_instance.request_build = AsyncMock(side_effect=RuntimeError("stop here"))
     with (
         patch(
-            "custom_components.openwrt.update.AsuClient",
+            "custom_components.openwrt.update_install.AsuClient",
             return_value=asu_instance,
         ),
         pytest.raises(HomeAssistantError),

@@ -1,7 +1,9 @@
 import { css } from "lit";
 
 /**
- * Shared Adaptive Home Assistant PWA Shell base styles (host, topbar, icons).
+ * Shared Adaptive Home Assistant PWA Shell styles.
+ * Mobile (<960px): Sticky 56px glass topbar + floating thumb dock.
+ * Desktop (>=960px): Auto-morphs into a sleek glass left navigation rail.
  */
 export const haPanelShellBaseStyles = css`
   :host {
@@ -55,6 +57,8 @@ export const haPanelShellBaseStyles = css`
     position: sticky;
     top: 0;
     z-index: 30;
+    width: 100%;
+    max-width: 100%;
     height: calc(56px + env(safe-area-inset-top, 0px));
     padding: env(safe-area-inset-top, 0px) max(10px, env(safe-area-inset-right, 0px)) 0 max(8px, env(safe-area-inset-left, 0px));
     display: flex;
@@ -85,6 +89,36 @@ export const haPanelShellBaseStyles = css`
     min-width: 0;
   }
 
+  .ha-topbar-left {
+    flex: 1 1 auto;
+    overflow: hidden;
+  }
+
+  .ha-topbar-right {
+    flex: 0 0 auto;
+  }
+
+  @media (max-width: 519px) {
+    .ha-topbar {
+      gap: 4px;
+      padding-left: max(4px, env(safe-area-inset-left, 0px));
+      padding-right: max(6px, env(safe-area-inset-right, 0px));
+    }
+    .ha-topbar-left,
+    .ha-topbar-right {
+      gap: 2px;
+    }
+    .ha-topbar .ha-icon-btn {
+      min-width: 38px;
+      min-height: 38px;
+      width: 38px;
+      height: 38px;
+    }
+    .ha-topbar-title {
+      font-size: 0.96rem;
+    }
+  }
+
   .ha-mobile-more-wrap {
     display: inline-flex;
     position: relative;
@@ -109,6 +143,7 @@ export const haPanelShellBaseStyles = css`
     right: 0;
     z-index: 60;
     min-width: 196px;
+    max-width: calc(100vw - 24px);
     background: var(--ha-ui-glass-elevated, var(--surface));
     border: 1px solid var(--ha-ui-glass-border, var(--border));
     border-radius: 14px;
@@ -146,7 +181,9 @@ export const haPanelShellBaseStyles = css`
     display: flex;
     align-items: center;
     gap: 8px;
+    flex: 1 1 auto;
     min-width: 0;
+    overflow: hidden;
     margin-left: 2px;
   }
 
@@ -230,5 +267,90 @@ export const haPanelShellBaseStyles = css`
 
   .ha-spin {
     animation: ha-spin 0.9s linear infinite;
+  }
+
+  .ha-dock {
+    position: fixed;
+    left: max(12px, env(safe-area-inset-left, 0px));
+    right: max(12px, env(safe-area-inset-right, 0px));
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    z-index: 35;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    pointer-events: none;
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+    will-change: transform, opacity;
+    transition:
+      transform 320ms var(--ha-ui-spring, cubic-bezier(0.22, 1, 0.36, 1)),
+      opacity 220ms ease;
+  }
+
+  :host([data-scroll-hidden]) .ha-dock {
+    transform: translate3d(0, calc(100% + 28px), 0) scale(0.94);
+    opacity: 0;
+  }
+
+  :host([data-scroll-hidden]) .ha-dock .ha-nav-strip,
+  :host([data-scroll-hidden]) .ha-dock .ha-dock-action {
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ha-topbar,
+    .ha-dock,
+    .ha-icon-btn,
+    .ha-nav-strip button,
+    .ha-dock-action,
+    .ha-skeleton {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+
+  .ha-nav-strip {
+    pointer-events: auto;
+    flex: 1 1 auto;
+    max-width: 480px;
+    display: flex;
+    align-items: stretch;
+    justify-content: space-around;
+    gap: 4px;
+    padding: 5px;
+    border-radius: 999px;
+    background: var(--ha-ui-glass-elevated, var(--surface));
+    border: 1px solid var(--ha-ui-glass-border, var(--border));
+    box-shadow: var(--ha-ui-glass-highlight), var(--ha-ui-shadow-float, var(--faserf-shadow-3));
+    backdrop-filter: var(--ha-ui-glass-blur, blur(28px) saturate(180%));
+    -webkit-backdrop-filter: var(--ha-ui-glass-blur, blur(28px) saturate(180%));
+  }
+
+  .ha-dock-action {
+    pointer-events: auto;
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 1px solid var(--ha-ui-glass-border, var(--border));
+    background: var(--ha-ui-glass-elevated, var(--surface));
+    color: var(--primary-text-color);
+    font: inherit;
+    box-shadow: var(--ha-ui-glass-highlight), var(--ha-ui-shadow-float, var(--faserf-shadow-3));
+    backdrop-filter: var(--ha-ui-glass-blur, blur(28px) saturate(180%));
+    -webkit-backdrop-filter: var(--ha-ui-glass-blur, blur(28px) saturate(180%));
+    cursor: pointer;
+    transition: transform var(--ha-ui-spring-fast, 200ms ease), color 160ms ease, border-color 160ms ease;
+  }
+
+  .ha-dock-action-label {
+    display: none;
+    font-size: 0.84rem;
+    font-weight: 600;
   }
 `;

@@ -20,7 +20,6 @@ from custom_components.openwrt.api.luci_rpc import (
 
 
 @pytest.fixture
-@pytest.fixture
 def luci_client() -> LuciRpcClient:
     """Fixture for LuCI RPC client."""
     return LuciRpcClient(

@@ -1,6 +1,7 @@
 export { haPanelShellStyles } from "./styles";
 export {
   navigateBackToHa,
+  navigateToHaPath,
   renderHaNav,
   renderHaTopBar,
   renderThemeSwitcher,
@@ -11,6 +12,8 @@ export {
   type HaTopBarOptions,
 } from "./nav";
 export {
+  buildHaIntegrationUrl,
+  buildPanelDeepLink,
   resolveInitialPanelRoute,
   syncPanelUrl,
   type HaInitialPanelRoute,

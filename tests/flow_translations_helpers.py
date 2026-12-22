@@ -23,7 +23,7 @@ INTEGRATION_DIR = (
 )
 FLOW_FILES = [
     INTEGRATION_DIR / "config_flow.py",
-    INTEGRATION_DIR / "config_flow_base.py",
+    *sorted(INTEGRATION_DIR.glob("config_flow_*.py")),
     *INTEGRATION_DIR.glob("flows/*.py"),
 ]
 TRANSLATION_FILES = [
@@ -43,6 +43,13 @@ DYNAMIC_OPTIONS = {
     # Discovered routers keep their own labels (async_step_select_device)
     "device": {"manual"},
 }
+
+
+def _resolve_attr(module: object, dotted: str) -> str:
+    obj = module
+    for part in dotted.split("."):
+        obj = getattr(obj, part)
+    return obj
 
 
 def _literal_strings(node: ast.AST) -> set[str] | None:
@@ -154,6 +161,7 @@ def _unlabelled_choices() -> list[str]:
                 if ast.unparse(node.func) == "vol.In" or (
                     getattr(node.func, "attr", None) == "SelectSelectorConfig"
                     and "translation_key" not in kwargs
+                    and "options" in kwargs
                     and not _labels_own_options(func, kwargs["options"])
                 ):
                     found.append(f"{path.name}:{node.lineno} {ast.unparse(node)}")
@@ -174,7 +182,10 @@ def _menus() -> dict[tuple[str, str], set[str]]:
             kwargs = {kw.arg: kw.value for kw in node.keywords}
             if "menu_options" not in kwargs:
                 continue  # A helper that passes **kwargs on
-            options = ast.literal_eval(kwargs["menu_options"])
+            try:
+                options = ast.literal_eval(kwargs["menu_options"])
+            except ValueError, SyntaxError:
+                continue
             menus.setdefault((section, kwargs["step_id"].value), set()).update(options)
     return menus
 
@@ -205,7 +216,8 @@ def _loop_keys(func: ast.AST, name: str, module: object) -> set[str]:
                 and getattr(source, "id", None) in dicts
             ):
                 return {
-                    getattr(module, ast.unparse(key)) for key in dicts[source.id].keys
+                    _resolve_attr(module, ast.unparse(key))
+                    for key in dicts[source.id].keys
                 }
     raise AssertionError(f"cannot resolve the form field key {name}")
 
@@ -240,7 +252,7 @@ def _field_keys(
             elif isinstance(arg, ast.Name) and not hasattr(module, arg.id):
                 keys |= _loop_keys(func, arg.id, module)
             else:
-                keys.add(getattr(module, ast.unparse(arg)))
+                keys.add(_resolve_attr(module, ast.unparse(arg)))
         elif owner == "self" and not node.func.attr.startswith("async_step"):
             if helper := funcs.get(node.func.attr):
                 params = [a.arg for a in helper.args.args[1:]]

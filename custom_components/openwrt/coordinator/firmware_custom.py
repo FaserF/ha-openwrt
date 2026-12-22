@@ -1,3 +1,4 @@
+# mypy: disable-error-code="attr-defined"
 """Custom GitHub firmware update checking mixin for OpenWrt coordinator."""
 
 from __future__ import annotations

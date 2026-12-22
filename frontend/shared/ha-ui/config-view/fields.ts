@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import type { HaRepoMeta } from "../../vite-repo-meta";
+import { resolveFlowError, resolveFlowLocale } from "./api";
 import type { ConfigViewRenderOptions, ConfigViewState, HaSchemaField } from "./types";
 
 export function prettifyFieldName(name: string): string {
@@ -16,11 +17,13 @@ function resolveFieldMeta(
   const stepDoc = stepId ? meta?.fieldDocs?.steps?.[stepId] : undefined;
   const liveLabel =
     domain && stepId
-      ? liveTranslations?.[`component.${domain}.options.step.${stepId}.data.${fieldName}`]
+      ? liveTranslations?.[`component.${domain}.options.step.${stepId}.data.${fieldName}`] ||
+        liveTranslations?.[`component.${domain}.config.step.${stepId}.data.${fieldName}`]
       : undefined;
   const liveDesc =
     domain && stepId
-      ? liveTranslations?.[`component.${domain}.options.step.${stepId}.data_description.${fieldName}`]
+      ? liveTranslations?.[`component.${domain}.options.step.${stepId}.data_description.${fieldName}`] ||
+        liveTranslations?.[`component.${domain}.config.step.${stepId}.data_description.${fieldName}`]
       : undefined;
   const label =
     liveLabel ||
@@ -39,20 +42,24 @@ function renderFieldInfoBlock(
   field: HaSchemaField,
   description: string | undefined,
   isOpen: boolean,
+  locale: "en" | "de",
   opts?: ConfigViewRenderOptions,
 ): TemplateResult | typeof nothing {
   if (!isOpen) return nothing;
+  const de = locale === "de";
   const meta = opts?.meta;
-  const constraints: string[] = [`Type: ${field.type || "custom"}`];
-  if (field.default !== undefined && field.default !== "") constraints.push(`Default: ${String(field.default)}`);
+  const constraints: string[] = [`${de ? "Typ" : "Type"}: ${field.type || "custom"}`];
+  if (field.default !== undefined && field.default !== "") {
+    constraints.push(`${de ? "Standard" : "Default"}: ${String(field.default)}`);
+  }
   const minVal = field.selector?.number?.min ?? field.valueMin;
   const maxVal = field.selector?.number?.max ?? field.valueMax;
   if (minVal !== undefined || maxVal !== undefined) {
-    constraints.push(`Range: ${minVal ?? "—"} .. ${maxVal ?? "—"}`);
+    constraints.push(`${de ? "Bereich" : "Range"}: ${minVal ?? "—"} .. ${maxVal ?? "—"}`);
   }
   return html`
     <div class="ha-cfg-info-box">
-      <div>${description || "No detailed inline description configured for this setting."}</div>
+      <div>${description || (de ? "Keine detaillierte Beschreibung für diese Einstellung hinterlegt." : "No detailed inline description configured for this setting.")}</div>
       <div style="font-size:0.72rem;color:var(--muted);margin-top:5px">${constraints.join(" • ")}</div>
       <div class="ha-cfg-info-links">
         ${opts?.onOpenReadme && meta?.readmeConfigSectionId
@@ -63,7 +70,7 @@ function renderFieldInfoBlock(
                 style="padding:4px 10px;font-size:0.74rem;min-height:var(--faserf-tap-min,44px)"
                 @click=${() => opts.onOpenReadme?.(meta.readmeConfigSectionId)}
               >
-                Open README & Config
+                ${de ? "README & Konfig öffnen" : "Open README & Config"}
               </button>
             `
           : nothing}
@@ -88,15 +95,17 @@ function renderFieldInfoBlock(
 function renderInfoTrigger(
   fieldName: string,
   isOpen: boolean,
+  locale: "en" | "de",
   onToggle?: (key: string) => void,
 ): TemplateResult | typeof nothing {
   if (!onToggle) return nothing;
+  const label = locale === "de" ? "Details & Dokumentation anzeigen" : "Show setting details & documentation";
   return html`
     <button
       type="button"
       class="ha-cfg-info-btn ${isOpen ? "active" : ""}"
-      title="Show setting details & documentation"
-      aria-label="Show setting details & documentation"
+      title=${label}
+      aria-label=${label}
       aria-expanded=${isOpen ? "true" : "false"}
       @click=${(e: Event) => {
         e.preventDefault();
@@ -109,6 +118,11 @@ function renderInfoTrigger(
   `;
 }
 
+function renderLabel(label: string, field: HaSchemaField): TemplateResult {
+  const req = field.required === true && !field.optional;
+  return html`<span class="ha-cfg-label">${label}${req ? html`<span class="ha-cfg-req" aria-hidden="true">*</span>` : nothing}</span>`;
+}
+
 export function renderSchemaField(
   field: HaSchemaField,
   value: unknown,
@@ -118,17 +132,24 @@ export function renderSchemaField(
   onValueChange: (key: string, val: unknown) => void,
   opts?: ConfigViewRenderOptions,
 ): TemplateResult {
+  const domain = opts?.meta?.domain ?? "";
+  const locale = resolveFlowLocale(opts?.locale, opts?.hass);
+  const de = locale === "de";
   const { label, description } = resolveFieldMeta(
     field.name,
     stepId,
     opts?.meta,
-    opts?.meta?.domain,
+    domain,
     state.liveTranslations,
   );
   const infoOpen = Boolean(state.openInfoKeys?.[field.name]);
-  const infoBtn = renderInfoTrigger(field.name, infoOpen, opts?.onToggleInfo);
-  const infoBox = renderFieldInfoBlock(field, description, infoOpen, opts);
-  const errEl = fieldError ? html`<div class="ha-cfg-err">${fieldError}</div>` : nothing;
+  const infoBtn = renderInfoTrigger(field.name, infoOpen, locale, opts?.onToggleInfo);
+  const infoBox = renderFieldInfoBlock(field, description, infoOpen, locale, opts);
+  const translatedErr = fieldError
+    ? resolveFlowError(domain, fieldError, state.liveTranslations, locale)
+    : undefined;
+  const errEl = translatedErr ? html`<div class="ha-cfg-err" role="alert">${translatedErr}</div>` : nothing;
+  const invalid = translatedErr ? "true" : "false";
 
   const isBool = field.type === "boolean" || field.selector?.boolean !== undefined;
   if (isBool) {
@@ -136,13 +157,14 @@ export function renderSchemaField(
       <div class="ha-cfg-toggle-card">
         <div class="ha-cfg-toggle-top">
           <div style="display:flex;align-items:center;gap:8px;min-width:0">
-            <span class="ha-cfg-label">${label}</span>
+            ${renderLabel(label, field)}
             ${infoBtn}
           </div>
           <label class="ha-switch">
             <input
               type="checkbox"
               .checked=${Boolean(value)}
+              aria-label=${label}
               @change=${(e: Event) => onValueChange(field.name, (e.target as HTMLInputElement).checked)}
             />
             <span class="ha-switch-track"></span>
@@ -171,10 +193,7 @@ export function renderSchemaField(
       const selected = Array.isArray(value) ? value.map(String) : [];
       return html`
         <div class="ha-cfg-field">
-          <div class="ha-cfg-label-row">
-            <label class="ha-cfg-label">${label}</label>
-            ${infoBtn}
-          </div>
+          <div class="ha-cfg-label-row">${renderLabel(label, field)}${infoBtn}</div>
           ${infoBox}
           <div class="ha-cfg-pills">
             ${normalized.map(([val, lbl]) => {
@@ -183,6 +202,7 @@ export function renderSchemaField(
                 <button
                   type="button"
                   class="ha-cfg-pill-opt ${active ? "active" : ""}"
+                  aria-pressed=${active ? "true" : "false"}
                   @click=${() => {
                     const next = active ? selected.filter((s) => s !== val) : [...selected, val];
                     onValueChange(field.name, next);
@@ -202,10 +222,7 @@ export function renderSchemaField(
       const current = String(value ?? "");
       return html`
         <div class="ha-cfg-field">
-          <div class="ha-cfg-label-row">
-            <label class="ha-cfg-label">${label}</label>
-            ${infoBtn}
-          </div>
+          <div class="ha-cfg-label-row">${renderLabel(label, field)}${infoBtn}</div>
           ${infoBox}
           <div class="ha-cfg-pills">
             ${normalized.map(
@@ -213,6 +230,7 @@ export function renderSchemaField(
                 <button
                   type="button"
                   class="ha-cfg-pill-opt ${current === val ? "active" : ""}"
+                  aria-pressed=${current === val ? "true" : "false"}
                   @click=${() => onValueChange(field.name, val)}
                 >
                   ${lbl}
@@ -227,13 +245,11 @@ export function renderSchemaField(
 
     return html`
       <div class="ha-cfg-field">
-        <div class="ha-cfg-label-row">
-          <label class="ha-cfg-label">${label}</label>
-          ${infoBtn}
-        </div>
+        <div class="ha-cfg-label-row">${renderLabel(label, field)}${infoBtn}</div>
         ${infoBox}
         <select
           class="ha-cfg-select"
+          aria-invalid=${invalid}
           .value=${String(value ?? "")}
           @change=${(e: Event) => onValueChange(field.name, (e.target as HTMLSelectElement).value)}
         >
@@ -256,17 +272,15 @@ export function renderSchemaField(
       .sort();
     return html`
       <div class="ha-cfg-field">
-        <div class="ha-cfg-label-row">
-          <label class="ha-cfg-label">${label}</label>
-          ${infoBtn}
-        </div>
+        <div class="ha-cfg-label-row">${renderLabel(label, field)}${infoBtn}</div>
         ${infoBox}
         <select
           class="ha-cfg-select"
+          aria-invalid=${invalid}
           .value=${String(value ?? "")}
           @change=${(e: Event) => onValueChange(field.name, (e.target as HTMLSelectElement).value)}
         >
-          <option value="">— Select Entity —</option>
+          <option value="">${de ? "— Entität wählen —" : "— Select Entity —"}</option>
           ${entityIds.map((eid) => {
             const fname = opts.hass?.states?.[eid]?.attributes?.friendly_name;
             return html`<option value=${eid} ?selected=${String(value ?? "") === eid}>${fname ? `${fname} (${eid})` : eid}</option>`;
@@ -288,10 +302,7 @@ export function renderSchemaField(
     const numVal = Number(value ?? min ?? 0);
     return html`
       <div class="ha-cfg-field">
-        <div class="ha-cfg-label-row">
-          <label class="ha-cfg-label">${label}${unit ? ` (${unit})` : ""}</label>
-          ${infoBtn}
-        </div>
+        <div class="ha-cfg-label-row">${renderLabel(`${label}${unit ? ` (${unit})` : ""}`, field)}${infoBtn}</div>
         ${infoBox}
         <div class="ha-cfg-range-row">
           ${hasRange
@@ -308,6 +319,7 @@ export function renderSchemaField(
             : nothing}
           <input
             class="ha-cfg-input"
+            aria-invalid=${invalid}
             style=${hasRange ? "max-width:110px" : ""}
             type="number"
             min=${min ?? nothing}
@@ -327,15 +339,21 @@ export function renderSchemaField(
 
   if (field.selector?.object !== undefined) {
     const jsonText = typeof value === "string" ? value : JSON.stringify(value ?? {}, null, 2);
+    let jsonInvalid = false;
+    if (typeof value === "string" && value.trim()) {
+      try {
+        JSON.parse(value);
+      } catch {
+        jsonInvalid = true;
+      }
+    }
     return html`
       <div class="ha-cfg-field">
-        <div class="ha-cfg-label-row">
-          <label class="ha-cfg-label">${label}</label>
-          ${infoBtn}
-        </div>
+        <div class="ha-cfg-label-row">${renderLabel(label, field)}${infoBtn}</div>
         ${infoBox}
         <textarea
           class="ha-cfg-textarea"
+          aria-invalid=${jsonInvalid || Boolean(translatedErr) ? "true" : "false"}
           rows="4"
           .value=${jsonText}
           @change=${(e: Event) => {
@@ -347,6 +365,9 @@ export function renderSchemaField(
             }
           }}
         ></textarea>
+        ${jsonInvalid
+          ? html`<div class="ha-cfg-err" role="alert">${de ? "Ungültiges JSON-Format." : "Invalid JSON syntax."}</div>`
+          : nothing}
         ${errEl}
       </div>
     `;
@@ -355,13 +376,11 @@ export function renderSchemaField(
   if (field.selector?.text?.multiline) {
     return html`
       <div class="ha-cfg-field">
-        <div class="ha-cfg-label-row">
-          <label class="ha-cfg-label">${label}</label>
-          ${infoBtn}
-        </div>
+        <div class="ha-cfg-label-row">${renderLabel(label, field)}${infoBtn}</div>
         ${infoBox}
         <textarea
           class="ha-cfg-textarea"
+          aria-invalid=${invalid}
           rows="3"
           .value=${String(value ?? "")}
           @input=${(e: Event) => onValueChange(field.name, (e.target as HTMLTextAreaElement).value)}
@@ -371,21 +390,59 @@ export function renderSchemaField(
     `;
   }
 
+  if (field.selector?.time !== undefined) {
+    return html`
+      <div class="ha-cfg-field">
+        <div class="ha-cfg-label-row">${renderLabel(label, field)}${infoBtn}</div>
+        ${infoBox}
+        <input
+          class="ha-cfg-input"
+          aria-invalid=${invalid}
+          type="time"
+          .value=${String(value ?? "")}
+          @input=${(e: Event) => onValueChange(field.name, (e.target as HTMLInputElement).value)}
+        />
+        ${errEl}
+      </div>
+    `;
+  }
+
+  if (field.selector?.date !== undefined) {
+    return html`
+      <div class="ha-cfg-field">
+        <div class="ha-cfg-label-row">${renderLabel(label, field)}${infoBtn}</div>
+        ${infoBox}
+        <input
+          class="ha-cfg-input"
+          aria-invalid=${invalid}
+          type="date"
+          .value=${String(value ?? "")}
+          @input=${(e: Event) => onValueChange(field.name, (e.target as HTMLInputElement).value)}
+        />
+        ${errEl}
+      </div>
+    `;
+  }
+
+  const textType = field.selector?.text?.type;
   const isSecret =
-    field.selector?.text?.type === "password" ||
-    /token|password|secret|api_key|passphrase/i.test(field.name);
+    textType === "password" || /token|password|secret|api_key|passphrase/i.test(field.name);
   const revealed = Boolean(state.revealedSecrets?.[field.name]);
+  const inputType = isSecret && !revealed
+    ? "password"
+    : textType === "url" || textType === "email"
+      ? textType
+      : "text";
   return html`
     <div class="ha-cfg-field">
-      <div class="ha-cfg-label-row">
-        <label class="ha-cfg-label">${label}</label>
-        ${infoBtn}
-      </div>
+      <div class="ha-cfg-label-row">${renderLabel(label, field)}${infoBtn}</div>
       ${infoBox}
       <div style="display:flex;gap:6px;align-items:center">
         <input
           class="ha-cfg-input"
-          type=${isSecret && !revealed ? "password" : "text"}
+          aria-invalid=${invalid}
+          type=${inputType}
+          autocomplete=${isSecret ? "new-password" : "off"}
           .value=${String(value ?? "")}
           @input=${(e: Event) => onValueChange(field.name, (e.target as HTMLInputElement).value)}
         />
@@ -394,10 +451,10 @@ export function renderSchemaField(
               <button
                 type="button"
                 class="ha-ui-btn"
-                style="min-height:var(--faserf-tap-min,44px);padding:8px 12px;font-size:0.76rem"
+                style="min-height:var(--faserf-tap-min,44px);padding:8px 12px;font-size:0.76rem;flex-shrink:0"
                 @click=${() => opts.onToggleSecret?.(field.name)}
               >
-                ${revealed ? "Hide" : "Show"}
+                ${revealed ? (de ? "Verbergen" : "Hide") : (de ? "Anzeigen" : "Show")}
               </button>
             `
           : nothing}

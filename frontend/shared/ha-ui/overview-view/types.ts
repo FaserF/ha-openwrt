@@ -1,6 +1,6 @@
 import type { TemplateResult } from "lit";
 import type { nothing } from "lit";
-import type { HaStatusTone } from "./primitives";
+import type { HaStatusTone } from "../primitives";
 
 export type { HaStatusTone };
 

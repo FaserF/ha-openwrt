@@ -16,7 +16,6 @@ from custom_components.openwrt.api.provisioning import build_provision_script
 
 
 @pytest.fixture
-@pytest.fixture
 def luci_client() -> LuciRpcClient:
     """Fixture for LuCI RPC client."""
     return LuciRpcClient(

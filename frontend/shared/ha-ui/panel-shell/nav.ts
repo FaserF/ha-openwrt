@@ -18,6 +18,29 @@ export function toggleHaSidebar(host: HTMLElement): void {
   }
 }
 
+export function navigateToHaPath(path: string, replace = false): void {
+  const targetPath = path || "/";
+  try {
+    const win = window.parent && window.parent !== window ? window.parent : window;
+    if (win.history?.pushState) {
+      if (replace) {
+        win.history.replaceState(win.history.state, "", targetPath);
+      } else {
+        win.history.pushState(null, "", targetPath);
+      }
+      win.dispatchEvent(new CustomEvent("location-changed", { detail: { replace } }));
+      return;
+    }
+  } catch {
+    // Cross-origin or sandboxed iframe fallback
+  }
+  try {
+    window.parent?.location?.assign(targetPath);
+  } catch {
+    window.location.assign(targetPath);
+  }
+}
+
 export function navigateBackToHa(): void {
   try {
     if (window.parent && window.parent !== window) {

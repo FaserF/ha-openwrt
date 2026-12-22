@@ -39,18 +39,22 @@ export interface ConfigViewState {
   flow?: HaOptionsFlowStep | null;
   stepHistory?: string[];
   values: Record<string, unknown>;
+  initialValues?: Record<string, unknown>;
+  dirty?: boolean;
   liveTranslations?: Record<string, string>;
   openInfoKeys?: Record<string, boolean>;
   revealedSecrets?: Record<string, boolean>;
   loading?: boolean;
   saving?: boolean;
   reloadingEntry?: boolean;
+  pollingProgress?: boolean;
   error?: string;
   savedMsg?: string;
 }
 
 export interface ConfigHassApi {
   language?: string;
+  locale?: { language?: string };
   states?: Record<string, { entity_id: string; state: string; attributes?: Record<string, any> }>;
   callWS?: <T = unknown>(msg: Record<string, unknown>) => Promise<T>;
   callApi: <T = unknown>(method: string, path: string, data?: Record<string, unknown>) => Promise<T>;
@@ -59,9 +63,14 @@ export interface ConfigHassApi {
 export interface ConfigViewRenderOptions {
   meta?: HaRepoMeta;
   hass?: ConfigHassApi;
+  locale?: "en" | "de";
+  standalone?: boolean;
   onToggleInfo?: (key: string) => void;
   onToggleSecret?: (key: string) => void;
   onSelectMenu?: (nextStepId: string) => void;
+  onBackStep?: () => void;
   onOpenReadme?: (sectionId: string) => void;
   onReloadEntry?: (entryId: string) => void;
+  onNavigateHa?: (path: string) => void;
+  onCopyDeepLink?: (url: string) => void;
 }

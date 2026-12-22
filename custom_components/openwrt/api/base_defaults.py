@@ -1,3 +1,4 @@
+# mypy: disable-error-code="attr-defined"
 """Default UCI, log, backup, and optional feature methods for OpenWrtClient."""
 
 from __future__ import annotations

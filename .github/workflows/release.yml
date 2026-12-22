@@ -69,14 +69,35 @@ on:
           - auto
           - "true"
           - "false"
+      verify_mode:
+        description: "Release gate mode ('auto': full on stable & fast on pre-release)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - full
+          - fast
+          - skip
+      skip_gates:
+        description: "Emergency hotfix bypass for pre-release gates"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
   packages: write
+  pull-requests: write
+  actions: read
 
 jobs:
   release:
-    uses: FaserF/repo-template/.github/workflows/reusable-release.yml@v6
+    uses: FaserF/repo-template/.github/workflows/reusable-release.yml@v8
     with:
       tag_name: ${{ github.event_name == 'push' && github.ref_name || '' }}
       channel: ${{ github.event_name == 'workflow_dispatch' && inputs.channel || 'stable' }}
@@ -88,4 +109,7 @@ jobs:
       draft: ${{ github.event_name == 'workflow_dispatch' && inputs.draft || false }}
       custom_message: ${{ github.event_name == 'workflow_dispatch' && inputs.custom_message || '' }}
       post_dev_bump: ${{ github.event_name == 'workflow_dispatch' && inputs.post_dev_bump || 'auto' }}
+      verify_mode: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_mode || 'auto' }}
+      skip_gates: ${{ github.event_name == 'workflow_dispatch' && inputs.skip_gates || false }}
+      template_ref: "v8"
     secrets: inherit

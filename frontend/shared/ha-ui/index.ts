@@ -55,12 +55,16 @@ export {
   type RenderAsyncViewOptions,
 } from "@faserf/ui-core";
 export {
+  buildHaIntegrationUrl,
+  buildPanelDeepLink,
   haPanelShellStyles,
   navigateBackToHa,
+  navigateToHaPath,
   renderHaNav,
   renderHaTopBar,
   renderThemeSwitcher,
   resolveInitialPanelRoute,
+  syncPanelUrl,
   ScrollChromeController,
   syncHostFaserfTheme,
   toggleHaSidebar,
@@ -75,6 +79,7 @@ export {
   haAboutStyles,
   renderAboutView,
   type AboutSubTab,
+  type AboutViewRenderOptions,
   type AboutViewState,
   type GitHubIssueItem,
 } from "./about-view";
@@ -96,9 +101,16 @@ export {
   cleanFlowSubmitValues,
   extractFlowValues,
   haConfigStyles,
+  isFlowDirty,
   loadIntegrationOptionsFlow,
+  pollIntegrationOptionsProgress,
   reloadIntegrationConfigEntry,
   renderConfigView,
+  resolveFlowAbortReason,
+  resolveFlowError,
+  resolveFlowLocale,
+  resolveFlowStepMeta,
+  resolveMenuOptionMeta,
   submitIntegrationOptionsFlow,
   type ConfigHassApi,
   type ConfigViewRenderOptions,
@@ -171,13 +183,17 @@ export {
 export {
   haFintechStyles,
   renderBentoKpiCard,
+  renderBriefingStrip,
   renderFab,
+  renderGreetingHeader,
   renderGroupedListHeader,
   renderPrivacyToggle,
   renderPullToRefreshBar,
   renderSafeToSpendGauge,
   SilentRefreshController,
   type BentoKpiOptions,
+  type BriefingItem,
+  type GreetingHeaderOptions,
   type SafeToSpendOptions,
   type SilentRefreshOptions,
 } from "./fintech-primitives";
@@ -199,7 +215,16 @@ export {
   type StandaloneHassLike,
   type StandaloneSessionInfo,
 } from "./standalone-bridge";
-export { HaPanelBase, type HaPrimaryTab, type HaSystemSubTab } from "./panel-base";
+export {
+  createMockHass,
+  type CreateMockHassOptions,
+  type DemoActivityEntry,
+  type DemoFixture,
+  type DemoScenarioPatch,
+  type MockHassController,
+  type MockHassInstance,
+} from "./mock-hass";
+export { HaPanelBase, type HaPanelTabDef, type HaPrimaryTab, type HaSystemSubTab } from "./panel-base";
 export {
   CHART_PALETTE,
   buildSmoothPath,

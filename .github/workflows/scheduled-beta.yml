@@ -2,7 +2,7 @@ name: Scheduled Weekly Beta Release
 
 on:
   schedule:
-    - cron: "0 5 * * 1"  # Every Monday at 05:00 UTC
+    - cron: "11 5 * * 1"  # Weekly Monday (staggered)
   workflow_dispatch:
     inputs:
       force:
@@ -14,7 +14,8 @@ on:
 permissions:
   contents: write
   packages: write
-  pull-requests: read
+  pull-requests: write
+  actions: read
 
 concurrency:
   group: scheduled-beta-${{ github.ref }}
@@ -22,7 +23,7 @@ concurrency:
 
 jobs:
   scheduled-beta:
-    uses: FaserF/repo-template/.github/workflows/reusable-scheduled-beta.yml@v6
+    uses: FaserF/repo-template/.github/workflows/reusable-scheduled-beta.yml@v8
     with:
       force: ${{ github.event.inputs.force || false }}
     secrets: inherit

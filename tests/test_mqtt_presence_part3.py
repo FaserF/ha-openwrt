@@ -20,7 +20,6 @@ from custom_components.openwrt.const import (
 
 
 @pytest.fixture
-@pytest.fixture
 def mock_config_entry():
     """Mock config entry."""
     entry = MagicMock()

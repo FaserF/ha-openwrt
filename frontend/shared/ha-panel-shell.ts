@@ -1,6 +1,9 @@
 export {
+  buildHaIntegrationUrl,
+  buildPanelDeepLink,
   haPanelShellStyles,
   navigateBackToHa,
+  navigateToHaPath,
   renderHaNav,
   renderHaTopBar,
   renderThemeSwitcher,

@@ -22,7 +22,6 @@ from custom_components.openwrt.flows.helpers import PASSWORD_UNCHANGED
 
 
 @pytest.fixture
-@pytest.fixture
 def mock_config_entry():
     """Mock config entry."""
     entry = MagicMock()

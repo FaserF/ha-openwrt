@@ -421,3 +421,9 @@ class OpenWrtDataCoordinator(
         """Shut down the coordinator and disconnect."""
         await super().async_shutdown()
         await self.client.disconnect()
+
+
+# Re-exported symbols expected by tests patching custom_components.openwrt.coordinator.*
+from homeassistant.util import dt as dt_util  # noqa: E402, F401
+
+from ..repairs import async_create_connection_lost_repair  # noqa: E402, F401
