@@ -357,7 +357,7 @@ async def test_asu_install_passes_image_sha256(hass: HomeAssistant) -> None:
     )
 
     url = "https://asu.example.com/store/f00d/fw-squashfs-sysupgrade.bin"
-    with patch("custom_components.openwrt.update.AsuClient") as asu_cls:
+    with patch("custom_components.openwrt.update_install.AsuClient") as asu_cls:
         asu_cls.return_value.request_build = AsyncMock(return_value="f00d")
         asu_cls.return_value.poll_build_status = AsyncMock(
             return_value=AsuImage(url=url, sha256=SHA)

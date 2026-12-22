@@ -105,7 +105,7 @@ async def test_reboot_polls_quickly_until_router_is_back(hass) -> None:
     now += 10
     with (
         patch(
-            "custom_components.openwrt.coordinator.async_create_connection_lost_repair"
+            "custom_components.openwrt.coordinator.fetch.async_create_connection_lost_repair"
         ) as repair,
         pytest.raises(UpdateFailed),
     ):
@@ -137,7 +137,7 @@ async def test_reboot_state_ends_after_timeout(hass) -> None:
     now += 601
     with (
         patch(
-            "custom_components.openwrt.coordinator.async_create_connection_lost_repair"
+            "custom_components.openwrt.coordinator.fetch.async_create_connection_lost_repair"
         ) as repair,
         pytest.raises(UpdateFailed),
     ):

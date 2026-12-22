@@ -14,6 +14,7 @@ from custom_components.openwrt.const import CONF_CONNECTION_TYPE, CONNECTION_TYP
 def flow(hass, monkeypatch) -> OpenWrtConfigFlow:
     """A flow that has everything it needs to create the entry."""
     monkeypatch.setattr(BaseConfigFlow, "PRIVACY_STEP_ENABLED", True)
+    monkeypatch.setattr(BaseConfigFlow, "PRIVACY_MODE", "required")
     flow = OpenWrtConfigFlow()
     flow.hass = hass
     flow.context = {"source": "user"}

@@ -60,7 +60,7 @@ async def test_ws_xray_snapshot_nulls_missing_metrics(hass) -> None:
     hass.data = {DOMAIN: {"e1": {DATA_COORDINATOR: coord}}}
     conn = MagicMock()
 
-    await ws_api.ws_xray_snapshot(
+    await getattr(ws_api.ws_xray_snapshot, '__wrapped__', ws_api.ws_xray_snapshot)(
         hass, conn, {"id": 42, "type": "openwrt/xray_snapshot"}
     )
 
@@ -171,7 +171,7 @@ async def test_ws_xray_snapshot_populates_station_wifi_and_services(hass) -> Non
     hass.data = {DOMAIN: {"e2": {DATA_COORDINATOR: coord}}}
     conn = MagicMock()
 
-    await ws_api.ws_xray_snapshot(
+    await getattr(ws_api.ws_xray_snapshot, '__wrapped__', ws_api.ws_xray_snapshot)(
         hass, conn, {"id": 7, "type": "openwrt/xray_snapshot"}
     )
 
