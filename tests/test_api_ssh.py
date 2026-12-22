@@ -13,7 +13,6 @@ from custom_components.openwrt.api.ssh import (
 
 
 @pytest.fixture
-@pytest.fixture
 def ssh_client() -> SshClient:
     """Fixture for SSH client."""
     return SshClient(

@@ -13,7 +13,6 @@ CONF_MQTT_PRESENCE = "mqtt_presence"
 
 
 @pytest.fixture(autouse=True)
-@pytest.fixture(autouse=True)
 def bypass_setup_fixture():
     """Prevent setup."""
     with patch(

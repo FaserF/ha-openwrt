@@ -8,7 +8,6 @@ from custom_components.openwrt.api.ubus import UbusClient
 
 
 @pytest.fixture
-@pytest.fixture
 def ubus_client() -> UbusClient:
     """Fixture for Ubus client."""
     return UbusClient(

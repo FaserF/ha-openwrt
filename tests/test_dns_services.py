@@ -127,7 +127,6 @@ WWW = {
 
 
 @pytest.fixture
-@pytest.fixture
 def router() -> FakeRouter:
     return FakeRouter(SECTIONS)
 

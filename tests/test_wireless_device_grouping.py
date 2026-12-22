@@ -15,7 +15,6 @@ from custom_components.openwrt.helpers import format_ap_stable_id
 
 
 @pytest.fixture
-@pytest.fixture
 def ubus_client() -> UbusClient:
     """Return a minimal UbusClient for testing."""
     client = UbusClient(

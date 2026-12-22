@@ -26,7 +26,6 @@ from custom_components.openwrt.device_tracker import OpenWrtDeviceTracker
 
 
 @pytest.fixture
-@pytest.fixture
 def mock_coordinator() -> MagicMock:
     """Mock coordinator."""
     coordinator = MagicMock()
