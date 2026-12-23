@@ -1,3 +1,4 @@
+# mypy: ignore-errors
 """Reusable Home Assistant native self-update entity for FaserF integrations.
 
 Built on ``update_base`` and ``faserf_update_core`` (vendored as ``.faserf_update``

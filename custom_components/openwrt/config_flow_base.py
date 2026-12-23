@@ -105,7 +105,7 @@ else:
             "sentinel_issues_opt_in",
             "sentinel_analytics_opt_in",
         )
-        is_ha_sentinel_installed = lambda _hass: False  # noqa: E731
+        is_ha_sentinel_installed = lambda hass: False  # noqa: E731
 
 
 class BaseConfigFlow(ProgressFlowMixin, config_entries.ConfigFlow):
