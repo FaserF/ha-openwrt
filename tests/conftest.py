@@ -1,6 +1,7 @@
 """Pytest configuration and fixtures for the OpenWrt integration tests."""
 
 import asyncio
+import importlib.machinery
 import sys
 import types
 from collections.abc import Generator
@@ -38,6 +39,10 @@ def mock_submodule(name):
         full_name = ".".join(parts[:i])
         if full_name not in sys.modules:
             mock = MagicMock()
+            mock.__spec__ = importlib.machinery.ModuleSpec(
+                full_name, None, is_package=True
+            )
+            mock.__path__ = []
             sys.modules[full_name] = mock
             if i > 1:
                 parent_name = ".".join(parts[: i - 1])
@@ -148,14 +153,26 @@ for platform in platforms:
 
     sys.modules[module_name] = mock_module
 
+mock_submodule("homeassistant.util.hass_dict")
+mock_submodule("homeassistant.helpers.service")
+mock_submodule("homeassistant.components.http")
+mock_submodule("homeassistant.components.frontend")
+
+def _make_ha_mock(name: str) -> MagicMock:
+    m = MagicMock()
+    m.__spec__ = importlib.machinery.ModuleSpec(name, None, is_package=True)
+    m.__path__ = []
+    return m
+
+
 # Other required classes
-sys.modules["homeassistant.exceptions"] = MagicMock()
-sys.modules["homeassistant.const"] = MagicMock()
-core_mock = MagicMock()
+sys.modules["homeassistant.exceptions"] = _make_ha_mock("homeassistant.exceptions")
+sys.modules["homeassistant.const"] = _make_ha_mock("homeassistant.const")
+core_mock = _make_ha_mock("homeassistant.core")
 core_mock.callback = lambda x: x
 sys.modules["homeassistant.core"] = core_mock
-sys.modules["homeassistant.helpers"] = MagicMock()
-sys.modules["homeassistant.helpers.entity"] = MagicMock()
+sys.modules["homeassistant.helpers"] = _make_ha_mock("homeassistant.helpers")
+sys.modules["homeassistant.helpers.entity"] = _make_ha_mock("homeassistant.helpers.entity")
 sys.modules["homeassistant.helpers.entity"].EntityDescription = MockEntityDescription
 sys.modules["homeassistant.helpers.entity"].Entity = MockEntity
 
@@ -174,7 +191,9 @@ class MockDataUpdateCoordinator:
         return cls
 
 
-sys.modules["homeassistant.helpers.update_coordinator"] = MagicMock()
+sys.modules["homeassistant.helpers.update_coordinator"] = _make_ha_mock(
+    "homeassistant.helpers.update_coordinator"
+)
 sys.modules[
     "homeassistant.helpers.update_coordinator"
 ].CoordinatorEntity = MockCoordinatorEntity
