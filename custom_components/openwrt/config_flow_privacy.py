@@ -343,9 +343,7 @@ def build_start_screen_summary(
     if discovery_status:
         badge = f"🔌 {discovery_status}"
     elif iot.startswith("local"):
-        badge = (
-            "🏠 Lokal (kein Cloud-Zwang)" if is_de else "🏠 Local (no cloud required)"
-        )
+        badge = "🏠 Lokal (kein Cloud-Zwang)" if is_de else "🏠 Local (no cloud required)"
     elif iot == "calculated":
         badge = "🧮 Lokal berechnet" if is_de else "🧮 Local calculated"
     elif iot.startswith("cloud"):
