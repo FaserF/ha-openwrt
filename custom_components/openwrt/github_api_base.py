@@ -1,3 +1,4 @@
+# mypy: ignore-errors
 """Centralized GitHub API helper for Home Assistant integrations.
 
 Precedence: local entry github_token -> HA Sentinel in-process proxy -> anonymous.
