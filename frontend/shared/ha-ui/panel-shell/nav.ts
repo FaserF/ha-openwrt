@@ -61,10 +61,24 @@ export function navigateBackToHa(): void {
   }
 }
 
-export function syncHostFaserfTheme(host: HTMLElement): FaserfThemeId {
+export function syncHostFaserfTheme(
+  host: HTMLElement,
+  haDarkMode?: boolean,
+): FaserfThemeId {
   const state = getStoredThemeState(host);
-  applyTheme(state.theme, state.oled, { root: host, persist: false });
-  return state.theme as FaserfThemeId;
+  const hostDark =
+    typeof haDarkMode === "boolean"
+      ? haDarkMode
+      : (host as HTMLElement & { hass?: { themes?: { darkMode?: boolean } } }).hass?.themes?.darkMode;
+  const effectiveTheme =
+    state.theme === "auto" && typeof hostDark === "boolean"
+      ? (hostDark ? "dark" : "light")
+      : state.theme;
+  applyTheme(effectiveTheme, effectiveTheme === "dark" ? state.oled : false, {
+    root: host,
+    persist: false,
+  });
+  return effectiveTheme as FaserfThemeId;
 }
 
 export function renderThemeSwitcher(
