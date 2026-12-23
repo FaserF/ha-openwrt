@@ -272,9 +272,11 @@
       },
       "privacy": {
         "title": "Datenverarbeitung & Datenschutz",
-        "description": "**{integration_name}** — Transparenz-Übersicht:\n\n- **Verarbeitete Daten:** {data_scope}\n- **Externe APIs / Datenquellen:** {external_apis}\n- **Ziel:** {destination}\n- **Aktualisierung:** {frequency}\n- **Lokale Speicherung:** {storage}",
+        "description": "**{integration_name}** — Transparenz-Übersicht:\n\n- **Verarbeitete Daten:** {data_scope}\n- **Externe APIs / Datenquellen:** {external_apis}\n- **Ziel:** {destination}\n- **Aktualisierung:** {frequency}\n- **Lokale Speicherung:** {storage}\n\n{sentinel_status_hint}",
         "data": {
-          "privacy_accepted": "Ich habe die Datenverarbeitung verstanden und akzeptiere sie"
+          "privacy_accepted": "Ich habe die Datenverarbeitung verstanden und akzeptiere sie",
+          "sentinel_issues_opt_in": "Optional: Geschwärzte Fehler- & Diagnoseberichte über HA Sentinel teilen",
+          "sentinel_analytics_opt_in": "Optional: Anonyme Nutzungszähler über HA Sentinel teilen"
         }
       }
     },

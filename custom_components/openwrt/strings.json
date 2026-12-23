@@ -272,9 +272,11 @@
       },
       "privacy": {
         "title": "Data Processing & Privacy",
-        "description": "**{integration_name}** — Transparency Summary:\n\n- **Data processed:** {data_scope}\n- **External APIs / Data sources:** {external_apis}\n- **Destination:** {destination}\n- **Update frequency:** {frequency}\n- **Local storage:** {storage}",
+        "description": "**{integration_name}** — Transparency Summary:\n\n- **Data processed:** {data_scope}\n- **External APIs / Data sources:** {external_apis}\n- **Destination:** {destination}\n- **Update frequency:** {frequency}\n- **Local storage:** {storage}\n\n{sentinel_status_hint}",
         "data": {
-          "privacy_accepted": "I understand and accept this data processing"
+          "privacy_accepted": "I understand and accept this data processing",
+          "sentinel_issues_opt_in": "Optional: Share redacted error & diagnostic reports via HA Sentinel",
+          "sentinel_analytics_opt_in": "Optional: Share anonymous usage counters via HA Sentinel"
         }
       }
     },

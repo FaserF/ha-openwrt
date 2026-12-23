@@ -1,4 +1,4 @@
-# mypy: disable-error-code="attr-defined,unused-ignore,arg-type,return-value,no-redef,no-untyped-def"
+# mypy: disable-error-code="attr-defined,unused-ignore,arg-type,return-value,no-redef"
 """Privacy & start-screen summary formatting for HA ConfigFlow introspection."""
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ _SKIP_PY_FILES = frozenset(
 )
 
 
-def _get_intro():
+def _get_intro() -> Any:
     if __package__:
         from . import config_flow_introspection as _mod
     else:
@@ -253,6 +253,24 @@ def _extract_storage(package_dir: Path | None, *, lang: str = "en") -> str:
     )
 
 
+def build_sentinel_status_hint(
+    *, sentinel_installed: bool = False, lang: str = "en"
+) -> str:
+    """Return a concise status hint for optional HA Sentinel community reporting."""
+    is_de = lang.lower().startswith("de")
+    if sentinel_installed:
+        return (
+            "✅ **HA Sentinel erkannt:** Optionale Einstellungen unten werden automatisch mit deiner lokalen HA-Sentinel-Instanz synchronisiert."
+            if is_de
+            else "✅ **HA Sentinel detected:** Optional choices below sync automatically with your local HA Sentinel instance."
+        )
+    return (
+        "ℹ️ **Optionaler Begleiter (`FaserF/ha-sentinel`):** Keine Diagnose- oder Nutzungsdaten verlassen Home Assistant, solange du unten nicht zustimmst **und** die optionale Open-Source-Integration [HA Sentinel](https://github.com/FaserF/ha-sentinel) via HACS installiert hast."
+        if is_de
+        else "ℹ️ **Optional Companion (`FaserF/ha-sentinel`):** Nothing leaves Home Assistant unless you opt in below **and** install the optional open-source [HA Sentinel](https://github.com/FaserF/ha-sentinel) integration via HACS."
+    )
+
+
 def build_privacy_summary(
     package_dir: Path | str | None,
     entry_data: dict[str, Any] | None = None,
@@ -260,6 +278,7 @@ def build_privacy_summary(
     extra_hosts: list[str] | None = None,
     scan_interval_seconds: int | None = None,
     data_scope: str | None = None,
+    sentinel_installed: bool = False,
     lang: str = "en",
 ) -> dict[str, str]:
     """Build a truthful, zero-maintenance privacy summary from integration code."""
@@ -294,6 +313,9 @@ def build_privacy_summary(
         "storage": _extract_storage(pkg, lang=lang),
         "docs_url": str(manifest.get("documentation") or ""),
         "iot_class": iot_class,
+        "sentinel_status_hint": build_sentinel_status_hint(
+            sentinel_installed=sentinel_installed, lang=lang
+        ),
     }
 
 
@@ -318,30 +340,31 @@ def build_start_screen_summary(
     )
     is_de = lang.lower().startswith("de")
     iot = summary["iot_class"].lower()
-    status_line = (
-        discovery_status
-        or (
-            "Lokale Integration (kein Cloud-Zwang)"
-            if is_de
-            else "Local integration (no cloud required)"
-        )
-        if (discovery_status or iot.startswith("local"))
-        else (
-            ("Cloud-/API-Integration" if is_de else "Cloud / external API integration")
-            if iot.startswith("cloud")
-            else ("Bereit zur Einrichtung" if is_de else "Ready for setup")
-        )
-    )
+    if discovery_status:
+        badge = f"🔌 {discovery_status}"
+    elif iot.startswith("local"):
+        badge = "🏠 Lokal (kein Cloud-Zwang)" if is_de else "🏠 Local (no cloud required)"
+    elif iot == "calculated":
+        badge = "🧮 Lokal berechnet" if is_de else "🧮 Local calculated"
+    elif iot.startswith("cloud"):
+        badge = "☁️ Cloud / API" if is_de else "☁️ Cloud / external API"
+    else:
+        badge = "✨ Bereit zur Einrichtung" if is_de else "✨ Ready for setup"
     lbl = (
-        ("Externe APIs / Datenquellen", "Aktualisierung", "Speicherung")
+        ("Externe APIs", "Aktualisierung", "Datenschutz")
         if is_de
-        else ("External APIs / Data sources", "Update frequency", "Storage")
+        else ("External APIs", "Update cadence", "Privacy")
     )
-    summary["discovery_status"] = status_line
+    privacy_line = (
+        "🔒 Keine Telemetrie ohne aktives Opt-in"
+        if is_de
+        else "🔒 Zero telemetry by default (opt-in only)"
+    )
+    summary["discovery_status"] = badge
     summary["start_banner"] = (
-        f"**{summary['integration_name']}** — {status_line}\n"
+        f"**{summary['integration_name']}** · {badge}\n"
         f"- **{lbl[0]}:** {summary['external_apis']}\n"
         f"- **{lbl[1]}:** {summary['frequency']}\n"
-        f"- **{lbl[2]}:** {summary['storage']}"
+        f"- **{lbl[2]}:** {privacy_line}"
     )
     return summary
