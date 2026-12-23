@@ -7,7 +7,6 @@ devices disconnect. Uses the HA event entity model (2023.8+).
 from __future__ import annotations
 
 import logging
-
 from typing import Any
 
 from homeassistant.components.event import EventDeviceClass, EventEntity
