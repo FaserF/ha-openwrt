@@ -37,6 +37,7 @@ from .const import (
 )
 from .coordinator import OpenWrtDataCoordinator
 from .helpers.asu import AsuClient, sysupgrade_image_types  # noqa: F401
+from .self_update_base import async_setup_self_update
 from .update_base import FaserFUpdateEntityMixin
 from .update_install import ASU_PACKAGE_NAME as ASU_PACKAGE_NAME
 from .update_install import MANUAL_UPGRADE_HINT as MANUAL_UPGRADE_HINT
@@ -97,6 +98,7 @@ async def async_setup_entry(
             async_add_entities(new_entities)
 
     _async_add_new_entities()
+    await async_setup_self_update(hass, entry, async_add_entities)
     entry.async_on_unload(coordinator.async_add_listener(_async_add_new_entities))
 
 

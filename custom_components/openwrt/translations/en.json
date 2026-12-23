@@ -1146,6 +1146,17 @@
           "provision_failed": "Failed to update permissions for the dedicated user."
         }
       }
+    },
+    "restart_required": {
+      "title": "Restart required to finish updating {domain}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Restart Home Assistant",
+            "description": "{domain} was updated to {version}. Confirm to restart Home Assistant now and load the new version."
+          }
+        }
+      }
     }
   },
   "services": {
