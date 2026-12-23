@@ -75,6 +75,42 @@ def async_create_stale_permissions_repair(
 
 
 @callback
+def async_delete_entry_repairs(hass: HomeAssistant, entry_id: str) -> None:
+    """Remove all entry-scoped repairs when a config entry is deleted."""
+    for prefix in (
+        "auth_failed_",
+        "stale_permissions_",
+        "missing_packages_",
+        "firmware_outdated_",
+        "connection_lost_",
+    ):
+        ir.async_delete_issue(hass, DOMAIN, f"{prefix}{entry_id}")
+
+
+@callback
+def async_prune_orphaned_repairs(hass: HomeAssistant) -> None:
+    """Remove legacy auth_failed and orphaned entry-scoped repairs."""
+    valid_ids = {e.entry_id for e in hass.config_entries.async_entries(DOMAIN)}
+    prefixes = (
+        "stale_permissions_",
+        "missing_packages_",
+        "firmware_outdated_",
+        "connection_lost_",
+    )
+    for domain, issue_id in list(ir.async_get(hass).issues):
+        if domain != DOMAIN:
+            continue
+        if issue_id.startswith("auth_failed_"):
+            ir.async_delete_issue(hass, DOMAIN, issue_id)
+            continue
+        for prefix in prefixes:
+            if issue_id.startswith(prefix):
+                if issue_id[len(prefix) :] not in valid_ids:
+                    ir.async_delete_issue(hass, DOMAIN, issue_id)
+                break
+
+
+@callback
 def async_delete_stale_permissions_repair(
     hass: HomeAssistant,
     entry: ConfigEntry,

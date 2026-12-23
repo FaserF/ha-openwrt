@@ -74,11 +74,10 @@ type OpenWrtConfigEntry = ConfigEntry
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     async_setup_ws_api(hass)
     """Set up integration."""
-    # Older versions raised their own repair on a failed login, which stayed
-    # after the login worked again. Home Assistant's reauthentication replaces it.
-    for domain, issue_id in list(ir.async_get(hass).issues):
-        if domain == DOMAIN and issue_id.startswith("auth_failed_"):
-            ir.async_delete_issue(hass, DOMAIN, issue_id)
+    # Prune legacy auth_failed and orphaned repairs belonging to deleted config entries.
+    from .repairs import async_prune_orphaned_repairs
+
+    async_prune_orphaned_repairs(hass)
     return True
 
 
@@ -426,7 +425,10 @@ REMOVE_ENTRY_ROUTER_TIMEOUT = 60
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Undo MQTT presence when the router is removed: its login and its scripts."""
+    """Undo MQTT presence and delete entry-scoped repairs when the router is removed."""
+    from .repairs import async_delete_entry_repairs
+
+    async_delete_entry_repairs(hass, entry.entry_id)
     if entry.options.get(CONF_MQTT_MANAGED) and entry.options.get(CONF_MQTT_USERNAME):
         await async_remove_broker_user(hass, entry.options[CONF_MQTT_USERNAME])
     if not entry.options.get(CONF_MQTT_PRESENCE):
