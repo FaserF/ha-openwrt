@@ -1,6 +1,6 @@
 import { html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
-import type { StaticLease, StaticLeases } from "../../shared/types";
+import type { StaticLease, StaticLeases } from "../../types";
 import { ActionTab, readOnlyNote } from "./action-tab";
 import { panelStyles } from "./styles";
 

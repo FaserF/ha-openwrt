@@ -3,5 +3,5 @@
   "compilerOptions": {
     "noEmit": true
   },
-  "include": ["dashboard/src/**/*.ts", "panel/src/**/*.ts", "shared/**/*.ts"]
+  "include": ["dashboard/src/**/*.ts", "panel/src/**/*.ts", "types.ts"]
 }

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { DnsRecord } from "../../shared/types";
+import type { DnsRecord } from "../../types";
 import "./index";
 import type { OpenWrtDnsTab } from "./dns-tab";
 import { $, $$, calls, click, mockHass, mount, settle, submit, type } from "./test-helpers";

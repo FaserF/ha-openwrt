@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 import type { LitElement } from "lit";
-import type { HassLike } from "../../shared/types";
+import type { HassLike } from "../../types";
 
 export type Handler = (msg: Record<string, any>) => unknown;
 

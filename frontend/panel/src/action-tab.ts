@@ -1,6 +1,6 @@
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
-import type { HassLike } from "../../shared/types";
+import type { HassLike } from "../../types";
 import { callAction, errMsg } from "./actions";
 import "./dialog";
 

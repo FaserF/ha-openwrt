@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { StaticLeases } from "../../shared/types";
+import type { StaticLeases } from "../../types";
 import "./index";
 import type { OpenWrtDhcpTab } from "./dhcp-tab";
 import { $, $$, calls, click, mockHass, mount, settle, submit, type } from "./test-helpers";

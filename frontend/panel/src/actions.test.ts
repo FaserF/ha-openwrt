@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { HassLike } from "../../shared/types";
+import type { HassLike } from "../../types";
 import { callAction, errMsg } from "./actions";
 
 describe("action client", () => {

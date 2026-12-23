@@ -1,4 +1,4 @@
-import type { HassLike } from "../../shared/types";
+import type { HassLike } from "../../types";
 
 /**
  * Call an openwrt action over the WebSocket and return its response (`response`: ask for it).

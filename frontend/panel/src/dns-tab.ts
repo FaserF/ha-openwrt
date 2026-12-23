@@ -1,6 +1,6 @@
 import { css, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
-import type { DnsRecord, DnsType } from "../../shared/types";
+import type { DnsRecord, DnsType } from "../../types";
 import { ActionTab, readOnlyNote } from "./action-tab";
 import { panelStyles } from "./styles";
 
