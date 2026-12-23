@@ -52,5 +52,6 @@ jobs:
       project_type: "ha-integration"
       tier: ${{ github.event.inputs.tier || 'auto' }}
       run_live_e2e: ${{ github.event.inputs.run_live_e2e || 'auto' }}
+      min_coverage: 65
       template_ref: "v8"
     secrets: inherit
