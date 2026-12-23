@@ -371,70 +371,9 @@ def normalize_hassio_discovery(discovery_info: Any) -> dict[str, Any]:
     return dict(config) if isinstance(config, dict) else {}
 
 
-def is_hassio_environment(hass: Any) -> bool:
-    """Return True when Home Assistant is running under Supervisor (Hass.io)."""
-    if hass is None:
-        return False
-    try:
-        hassio_mod = importlib.import_module("homeassistant.components." + "hassio")
-        fn = getattr(hassio_mod, "is_hassio", None)
-        return bool(fn(hass)) if callable(fn) else False
-    except Exception as err:
-        if not isinstance(err, (ImportError, AttributeError)):
-            raise
-        return False
-
-
-def discover_companion_entries(
-    hass: Any, domain_fields: dict[str, tuple[str, ...]] | None = None
-) -> dict[str, dict[str, Any]]:
-    """Auto-discover configured companion integrations from hass.config_entries."""
-    if hass is None:
-        return {}
-    targets = domain_fields or {
-        "mcphub": ("api_url", "api_key"),
-        "paseo": ("url", "api_key"),
-        "agy_headless": ("url", "api_key"),
-        "omniroute": ("api_url", "api_key"),
-        "oidc_provider": ("issuer_url",),
-    }
-    found: dict[str, dict[str, Any]] = {}
-    for domain, fields in targets.items():
-        for entry in hass.config_entries.async_entries(domain):
-            merged = {**entry.data, **entry.options}
-            extracted = {
-                f: merged.get(f) for f in fields if merged.get(f) not in (None, "")
-            }
-            if extracted:
-                found[domain] = extracted
-                break
-    return found
-
-
-async def async_ensure_application_credentials(
-    hass: Any, domain: str, client_id: str, client_secret: str, name: str = ""
-) -> bool:
-    """Import OAuth2 client credentials into HA Application Credentials when available."""
-    if hass is None or not client_id or not client_secret:
-        return False
-    try:
-        mod = importlib.import_module(
-            "homeassistant.components." + "application_credentials"
-        )
-        await mod.async_import_client_credential(
-            hass,
-            domain,
-            mod.ClientCredential(client_id, client_secret, name=name or domain),
-        )
-        return True
-    except Exception as err:
-        if not isinstance(err, (ImportError, AttributeError, ValueError)):
-            raise
-        return False
-
-
 if __package__:
     from .config_flow_selectors import (
+        async_ensure_application_credentials,
         build_boolean_selector,
         build_number_selector,
         build_panel_deep_link,
@@ -443,6 +382,8 @@ if __package__:
         build_select_selector,
         build_text_selector,
         build_url_selector,
+        discover_companion_entries,
+        is_hassio_environment,
         map_connection_error,
     )
 else:
@@ -456,15 +397,21 @@ else:
     _sel_mod = _iu.module_from_spec(_sel_spec)
     _sys.modules["config_flow_selectors"] = _sel_mod
     _sel_spec.loader.exec_module(_sel_mod)
-    build_boolean_selector = _sel_mod.build_boolean_selector
-    build_number_selector = _sel_mod.build_number_selector
-    build_panel_deep_link = _sel_mod.build_panel_deep_link
-    build_password_selector = _sel_mod.build_password_selector
-    build_section = _sel_mod.build_section
-    build_select_selector = _sel_mod.build_select_selector
-    build_text_selector = _sel_mod.build_text_selector
-    build_url_selector = _sel_mod.build_url_selector
-    map_connection_error = _sel_mod.map_connection_error
+    for _name in (
+        "async_ensure_application_credentials",
+        "build_boolean_selector",
+        "build_number_selector",
+        "build_panel_deep_link",
+        "build_password_selector",
+        "build_section",
+        "build_select_selector",
+        "build_text_selector",
+        "build_url_selector",
+        "discover_companion_entries",
+        "is_hassio_environment",
+        "map_connection_error",
+    ):
+        globals()[_name] = getattr(_sel_mod, _name)
 
 
 __all__ = [
