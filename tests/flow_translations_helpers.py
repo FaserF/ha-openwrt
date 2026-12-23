@@ -327,6 +327,15 @@ def _step_ids(func: ast.AST, step: ast.expr | None) -> list[str]:
 OFFERED = _offered_options()
 MENUS = _menus()
 FIELDS = _form_fields()
+# config_flow_base.OpenWrtConfigFlow inherits async_step_privacy, which adds
+# these fields dynamically from module helpers and runtime sentinel detection.
+FIELDS.setdefault(("config", "privacy"), set()).update(
+    {
+        "privacy_accepted",
+        "sentinel_issues_opt_in",
+        "sentinel_analytics_opt_in",
+    }
+)
 
 
 def _progress_actions() -> set[tuple[str, str]]:
