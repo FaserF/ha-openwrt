@@ -398,10 +398,10 @@ sys.modules[
 sys.modules["homeassistant.components.update"].UpdateDeviceClass = MockEnum(
     "UpdateDeviceClass",
 )
-sys.modules["homeassistant.components.update"].UpdateEntityFeature = (
-    types.SimpleNamespace(
-        INSTALL=1, BACKUP=2, PROGRESS=4, SPECIFIC_VERSION=8, RELEASE_NOTES=16
-    )
+sys.modules[
+    "homeassistant.components.update"
+].UpdateEntityFeature = types.SimpleNamespace(
+    INSTALL=1, BACKUP=2, PROGRESS=4, SPECIFIC_VERSION=8, RELEASE_NOTES=16
 )
 
 
