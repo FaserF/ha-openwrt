@@ -1,0 +1,28 @@
+name: Manual Version Bump Guard
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - "VERSION"
+      - "custom_components/*/manifest.json"
+      - "*/config.yaml"
+      - "config.yaml"
+      - "pyproject.toml"
+      - "package.json"
+      - "pubspec.yaml"
+      - "**/*.csproj"
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  guard:
+    uses: FaserF/repo-template/.github/workflows/reusable-manual-bump-guard.yml@v8
+    with:
+      release_workflow: "release.yml"
+      template_ref: "v8"
+    secrets: inherit
