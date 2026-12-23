@@ -228,9 +228,7 @@ def _find_extracted_component(stage_root: Path, domain: str) -> Path:
         return nested
     if (stage_root / "manifest.json").is_file():
         return stage_root
-    raise ValueError(
-        f"Release archive does not contain custom_components/{domain}/manifest.json"
-    )
+    raise ValueError(f"Release archive does not contain custom_components/{domain}/manifest.json")
 
 
 def _install_zip_sync(
@@ -255,9 +253,7 @@ def _install_zip_sync(
                 f"Manifest domain mismatch: expected {domain}, got {manifest.get('domain')}"
             )
         manifest_ver = str(manifest.get("version") or "")
-        if expected_version and normalize_version(manifest_ver) != normalize_version(
-            expected_version
-        ):
+        if expected_version and normalize_version(manifest_ver) != normalize_version(expected_version):
             raise ValueError(
                 f"Manifest version mismatch: expected {expected_version}, got {manifest_ver}"
             )

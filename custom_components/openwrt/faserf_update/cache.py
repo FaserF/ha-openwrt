@@ -79,9 +79,7 @@ class UpdateCacheStore:
         try:
             raw = json.loads(self.cache_path.read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
-            _LOGGER.debug(
-                "Ignoring unreadable update cache %s: %s", self.cache_path, exc
-            )
+            _LOGGER.debug("Ignoring unreadable update cache %s: %s", self.cache_path, exc)
             return
         if not isinstance(raw, dict):
             return
@@ -102,7 +100,9 @@ class UpdateCacheStore:
         }
         try:
             self.cache_path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = self.cache_path.with_name(f"{self.cache_path.name}.{os.getpid()}.tmp")
+            tmp = self.cache_path.with_name(
+                f"{self.cache_path.name}.{os.getpid()}.tmp"
+            )
             tmp.write_text(
                 json.dumps(payload, indent=2, ensure_ascii=False),
                 encoding="utf-8",
