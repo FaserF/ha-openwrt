@@ -12,6 +12,7 @@ import aiohttp
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from ..api.base import OpenWrtData
+from ..github_api_base import async_github_api_get_json
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -41,17 +42,17 @@ class CustomFirmwareMixin:
         session = async_get_clientsession(self.hass)
         headers = {"Accept": "application/vnd.github+json"}
 
-        # 1. Get releases
+        # 1. Get releases (local token -> HA Sentinel proxy -> anonymous)
         with contextlib.suppress(Exception):
-            url = f"https://api.github.com/repos/{owner}/{repo}/releases"
-            async with session.get(
-                url, headers=headers, timeout=aiohttp.ClientTimeout(total=10)
-            ) as resp:
-                if resp.status != 200:
-                    return
-                releases = await resp.json()
-                if not releases:
-                    return
+            rel_status, releases, _rel_hdrs = await async_github_api_get_json(
+                self.hass,
+                f"/repos/{owner}/{repo}/releases",
+                entry=getattr(self, "config_entry", None),
+                timeout=10.0,
+                session=session,
+            )
+            if rel_status != 200 or not isinstance(releases, list) or not releases:
+                return
 
             # 2. Try to identify current version by commit hash if unknown
             if router_hash:
@@ -113,16 +114,19 @@ class CustomFirmwareMixin:
     ) -> str | None:
         """Find a GitHub tag that matches the router's commit hash."""
         with contextlib.suppress(Exception):
-            url = f"https://api.github.com/repos/{owner}/{repo}/tags?per_page=100"
-            async with session.get(
-                url, headers=headers, timeout=aiohttp.ClientTimeout(total=10)
-            ) as resp:
-                if resp.status == 200:
-                    tags = await resp.json()
-                    for tag in tags:
-                        sha = tag.get("commit", {}).get("sha", "")
-                        if sha.startswith(router_hash):
-                            return str(tag.get("name"))
+            del headers
+            t_status, tags, _t_hdrs = await async_github_api_get_json(
+                self.hass,
+                f"/repos/{owner}/{repo}/tags?per_page=100",
+                entry=getattr(self, "config_entry", None),
+                timeout=10.0,
+                session=session,
+            )
+            if t_status == 200 and isinstance(tags, list):
+                for tag in tags:
+                    sha = tag.get("commit", {}).get("sha", "")
+                    if sha.startswith(router_hash):
+                        return str(tag.get("name"))
         return None
 
     def _get_latest_version_string(self, release: dict[str, Any]) -> str:

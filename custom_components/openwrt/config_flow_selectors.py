@@ -350,12 +350,20 @@ def merge_privacy_opt_in(
     return merged
 
 
-def build_github_api_fields(vol_mod: Any, token_key: str, current: str = "") -> dict[Any, Any]:
+def build_github_api_fields(
+    vol_mod: Any, token_key: str, current: str = ""
+) -> dict[Any, Any]:
     """Build optional masked GitHub token field for OptionsFlow."""
-    return {vol_mod.Optional(token_key, default=str(current or "")): build_password_selector()}
+    return {
+        vol_mod.Optional(
+            token_key, default=str(current or "")
+        ): build_password_selector()
+    }
 
 
-def normalize_github_token_option(flat: dict[str, Any], token_key: str = "github_token") -> dict[str, Any]:
+def normalize_github_token_option(
+    flat: dict[str, Any], token_key: str = "github_token"
+) -> dict[str, Any]:
     """Strip whitespace from optional github_token option if present."""
     if token_key in flat:
         flat[token_key] = str(flat[token_key] or "").strip()
@@ -373,11 +381,16 @@ def inject_github_api_section(
     """Append collapsed github_api section unless disabled or already present."""
     merged = dict(sections)
     if enabled and "github_api" not in merged:
-        merged["github_api"] = (build_github_api_fields(vol_mod, token_key, current_token), True)
+        merged["github_api"] = (
+            build_github_api_fields(vol_mod, token_key, current_token),
+            True,
+        )
     return merged
 
 
-def get_sentinel_github_hint(hass: Any, entry: Any = None, lang: str | None = None) -> str:
+def get_sentinel_github_hint(
+    hass: Any, entry: Any = None, lang: str | None = None
+) -> str:
     """Resolve active GitHub auth source via HA Sentinel and return localized hint."""
     if lang is None:
         cfg = getattr(getattr(hass, "config", None), "language", "en")
@@ -386,11 +399,54 @@ def get_sentinel_github_hint(hass: Any, entry: Any = None, lang: str | None = No
     if hass is not None and isinstance(getattr(hass, "data", None), dict):
         prov = hass.data.get("ha_sentinel_github_provider")
         try:
-            has_sentinel = prov is not None and bool(prov.is_sharing_enabled()) and bool(prov.is_authenticated())
+            has_sentinel = (
+                prov is not None
+                and bool(prov.is_sharing_enabled())
+                and bool(prov.is_authenticated())
+            )
         except (AttributeError, RuntimeError, TypeError):
             has_sentinel = False
     del entry
     return format_github_auth_hint(has_sentinel, lang)
+
+
+class FallbackConfigFlow:
+    """Minimal ConfigFlow fallback for standalone test environments without HA."""
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        pass
+
+
+class FallbackOptionsFlow:
+    """Minimal OptionsFlow fallback for standalone test environments without HA."""
+
+    config_entry: Any = None
+
+
+class FallbackConfigEntries:
+    """Minimal config_entries module fallback when HA is not installed."""
+
+    ConfigFlow = FallbackConfigFlow
+    OptionsFlow = FallbackOptionsFlow
+    OptionsFlowWithReload = FallbackOptionsFlow
+    ConfigFlowResult = dict
+    SOURCE_IMPORT = "import"
+
+
+def load_sibling_module(anchor_file: str | Any, mod_name: str) -> Any:
+    """Load a sibling module by filename when imported outside a package."""
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    p = Path(anchor_file).with_name(f"{mod_name}.py")
+    spec = importlib.util.spec_from_file_location(mod_name, p)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Could not load {p}")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[mod_name] = mod
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def format_github_auth_hint(sentinel_available: bool, lang: str = "en") -> str:
