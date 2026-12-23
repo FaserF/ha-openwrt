@@ -232,7 +232,7 @@
         },
         "data_description": {
           "tracked_devices": "Dieses Feld und die Liste darunter leer lassen, um alle Geräte zu verfolgen.",
-          "manual_tracked_devices": "MAC-Adressen von Geräten, die gerade nicht verbunden sind. Sie bekommen sofort einen Tracker, der sie als abwesend zeigt, bis sie sich verbinden."
+          "manual_tracked_devices": "MAC-Adressen von Geräten, die gerade nicht verbunden sind. Diese bekommen sofort einen Tracker, der sie als abwesend zeigt, bis sie sich verbinden."
         }
       },
       "mqtt_presence": {
@@ -493,14 +493,14 @@
       },
       "options_select_devices": {
         "title": "Geräte zum Tracking auswählen",
-        "description": "Wählen Sie die Geräte aus, die in Home Assistant verfolgt werden sollen. Wenn keine ausgewählt sind, werden alle erkannten Geräte verfolgt.",
+        "description": "Wähle die Geräte aus, die in Home Assistant verfolgt werden sollen. Wenn keine ausgewählt sind, werden alle erkannten Geräte verfolgt.",
         "data": {
           "tracked_devices": "Verfolgte Geräte",
           "manual_tracked_devices": "Manuelle MAC-Adress-Whitelist (Eine pro Zeile)"
         },
         "data_description": {
           "tracked_devices": "Dieses Feld und die Liste darunter leer lassen, um alle Geräte zu verfolgen.",
-          "manual_tracked_devices": "MAC-Adressen von Geräten, die gerade nicht verbunden sind. Sie bekommen sofort einen Tracker, der sie als abwesend zeigt, bis sie sich verbinden."
+          "manual_tracked_devices": "MAC-Adressen von Geräten, die gerade nicht verbunden sind. Diese bekommen sofort einen Tracker, der sie als abwesend zeigt, bis sie sich verbinden."
         }
       }
     },
@@ -1456,7 +1456,7 @@
         },
         "hexdata": {
           "name": "Daten",
-          "description": "RR-Einträge: die Daten des Eintrags als Hexadezimalziffern. Sie können leer sein."
+          "description": "RR-Einträge: die Daten des Eintrags als Hexadezimalziffern. Diese können leer sein."
         }
       }
     },
