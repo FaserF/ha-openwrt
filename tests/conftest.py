@@ -163,6 +163,7 @@ mock_submodule("homeassistant.auth.providers.homeassistant")
 mock_submodule("homeassistant.components.http")
 mock_submodule("homeassistant.components.frontend")
 
+
 def _make_ha_mock(name: str) -> MagicMock:
     m = MagicMock()
     m.__spec__ = importlib.machinery.ModuleSpec(name, None, is_package=True)
@@ -177,7 +178,9 @@ core_mock = _make_ha_mock("homeassistant.core")
 core_mock.callback = lambda x: x
 sys.modules["homeassistant.core"] = core_mock
 sys.modules["homeassistant.helpers"] = _make_ha_mock("homeassistant.helpers")
-sys.modules["homeassistant.helpers.entity"] = _make_ha_mock("homeassistant.helpers.entity")
+sys.modules["homeassistant.helpers.entity"] = _make_ha_mock(
+    "homeassistant.helpers.entity"
+)
 sys.modules["homeassistant.helpers.entity"].EntityDescription = MockEntityDescription
 sys.modules["homeassistant.helpers.entity"].Entity = MockEntity
 
