@@ -8,11 +8,14 @@ from __future__ import annotations
 
 import logging
 
+from typing import Any
+
 from homeassistant.components.event import EventDeviceClass, EventEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
@@ -24,6 +27,12 @@ from .const import (
 from .coordinator import OpenWrtDataCoordinator
 
 _LOGGER = logging.getLogger(__name__)
+KNOWN_MACS_STORE_VERSION = 1
+
+
+def _all_devices(data: Any) -> list[Any]:
+    """Return every client passing internal filters, ignoring the tracking whitelist."""
+    return list(data.all_connected_devices or data.connected_devices)
 
 
 async def async_setup_entry(
@@ -98,14 +107,44 @@ class OpenWrtNewDeviceEvent(CoordinatorEntity[OpenWrtDataCoordinator], EventEnti
         # mac -> last_seen_connected_timestamp
         self._connected_macs: dict[str, float] = {}
         self._initialized = False
+        # Track every MAC this entry has ever seen independently of coordinator._device_history,
+        # which is updated inside _async_update_data() before listeners run.
+        self._known_macs: set[str] = set()
+        self._known_store: Store[list[str]] = Store(
+            coordinator.hass,
+            KNOWN_MACS_STORE_VERSION,
+            f"{DOMAIN}_{entry.entry_id}_known_macs",
+        )
 
         # Populate initial connected MACs
         if coordinator.data:
             current_time = coordinator.hass.loop.time()
-            for device in coordinator.data.connected_devices:
+            for device in _all_devices(coordinator.data):
                 if device.mac and device.connected:
                     self._connected_macs[device.mac] = current_time
             self._initialized = True
+
+    async def async_added_to_hass(self) -> None:
+        """Load persisted known MACs before listening to coordinator updates."""
+        stored = await self._known_store.async_load()
+        if isinstance(stored, list):
+            self._known_macs = {m.lower() for m in stored if isinstance(m, str)}
+            self._connected_macs = {
+                m: t
+                for m, t in self._connected_macs.items()
+                if m.lower() in self._known_macs
+            }
+        else:
+            # First run: seed with everything already seen so existing clients aren't announced.
+            self._known_macs = {m.lower() for m in self._connected_macs}
+            self._known_macs |= {m.lower() for m in self.coordinator._device_history}
+            self._known_macs |= {
+                m.lower()
+                for m in self.hass.data.get(DOMAIN, {}).get("hostname_registry", {})
+                if isinstance(m, str)
+            }
+            self._known_store.async_delay_save(lambda: sorted(self._known_macs), 0)
+        await super().async_added_to_hass()
 
     @callback
     def _handle_coordinator_update(self) -> None:
@@ -114,9 +153,10 @@ class OpenWrtNewDeviceEvent(CoordinatorEntity[OpenWrtDataCoordinator], EventEnti
             super()._handle_coordinator_update()
             return
 
+        devices = _all_devices(self.coordinator.data)
         current_time = self.coordinator.hass.loop.time()
         current_connected: set[str] = set()
-        for device in self.coordinator.data.connected_devices:
+        for device in devices:
             if device.mac and device.connected:
                 current_connected.add(device.mac)
 
@@ -131,16 +171,18 @@ class OpenWrtNewDeviceEvent(CoordinatorEntity[OpenWrtDataCoordinator], EventEnti
         for mac in current_connected:
             if mac not in self._connected_macs:
                 device_info = next(
-                    (
-                        d
-                        for d in self.coordinator.data.connected_devices
-                        if d.mac == mac
-                    ),
+                    (d for d in devices if d.mac == mac),
                     None,
                 )
                 if device_info:
                     # Determine if it's truly new or just reconnected
-                    is_truly_new = mac not in self.coordinator._device_history
+                    mac_lower = mac.lower()
+                    is_truly_new = mac_lower not in self._known_macs
+                    if is_truly_new:
+                        self._known_macs.add(mac_lower)
+                        self._known_store.async_delay_save(
+                            lambda: sorted(self._known_macs), 10
+                        )
                     event_type = (
                         "new_device_connected" if is_truly_new else "device_connected"
                     )
@@ -156,6 +198,8 @@ class OpenWrtNewDeviceEvent(CoordinatorEntity[OpenWrtDataCoordinator], EventEnti
                             "interface": device_info.interface,
                         },
                     )
+                    # Write state per event so multiple events in one poll aren't overwritten.
+                    self.async_write_ha_state()
                     _LOGGER.debug(
                         "%s event: %s (%s) connected",
                         event_type.replace("_", " ").title(),
@@ -180,6 +224,7 @@ class OpenWrtNewDeviceEvent(CoordinatorEntity[OpenWrtDataCoordinator], EventEnti
                 "device_disconnected",
                 {"mac": mac},
             )
+            self.async_write_ha_state()
             _LOGGER.debug("Device disconnected event: %s", mac)
             del self._connected_macs[mac]
 
