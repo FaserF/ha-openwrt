@@ -19,6 +19,13 @@ from .download import (
     is_allowed_download_url,
     verify_sha256,
 )
+from .github_api import (
+    GITHUB_API_BASE,
+    GitHubApiClient,
+    GitHubResponse,
+    SentinelProxyFn,
+    normalize_github_api_path,
+)
 from .install_fs import atomic_swap_dir, extract_zip_safe, rollback_dir_swap
 from .models import (
     AssetSelection,
@@ -54,12 +61,15 @@ __all__ = [
     "DEFAULT_ALLOWED_HOSTS",
     "DEFAULT_MANUAL_COOLDOWN_SECONDS",
     "DEFAULT_TTL_SECONDS",
+    "GITHUB_API_BASE",
     "MUTABLE_TAGS",
     "AiohttpTransport",
     "AssetSelection",
     "Channel",
     "CheckResult",
     "CheckStatus",
+    "GitHubApiClient",
+    "GitHubResponse",
     "HttpResponse",
     "HttpTransport",
     "HttpxTransport",
@@ -68,6 +78,7 @@ __all__ = [
     "ReleaseAsset",
     "ReleaseInfo",
     "RepoCacheEntry",
+    "SentinelProxyFn",
     "SourceKind",
     "UpdateCacheStore",
     "UpdateChecker",
@@ -87,6 +98,7 @@ __all__ = [
     "is_dev_sha",
     "is_mutable_tag",
     "is_newer",
+    "normalize_github_api_path",
     "normalize_version",
     "parse_changelog_sections",
     "parse_digest",

@@ -103,6 +103,7 @@ class BaseConfigFlow(ProgressFlowMixin, config_entries.ConfigFlow):
     PRIVACY_STEP_ENABLED: bool = True
     PRIVACY_REQUIRE_ACKNOWLEDGE: bool = True
     COMMUNITY_OPT_IN_ENABLED: bool = True
+    GITHUB_TOKEN_IN_CONFIG_FLOW: bool = False
 
     def _package_dir(self) -> Path | None:
         mod = __import__(self.__class__.__module__, fromlist=["__file__"])
@@ -363,6 +364,8 @@ class BaseConfigFlow(ProgressFlowMixin, config_entries.ConfigFlow):
 class BaseOptionsFlow(ProgressFlowMixin, _OPTIONS_FLOW_BASE):  # type: ignore[valid-type,misc]
     """Shared OptionsFlow base with automatic reload, collapsible sections, and menus."""
 
+    GITHUB_API_OPTIONS_ENABLED: bool = True
+
     def __init__(self, config_entry: Any = None) -> None:
         if config_entry is not None:
             self._legacy_config_entry = config_entry
@@ -382,15 +385,22 @@ class BaseOptionsFlow(ProgressFlowMixin, _OPTIONS_FLOW_BASE):  # type: ignore[va
             return default
         return entry.options.get(key, entry.data.get(key, default))
 
+    def build_github_api_schema(self) -> dict[Any, Any]:
+        return _cf_selectors.build_github_api_fields(vol, "github_token", str(self.get_option("github_token", "") or ""))
+
+    def get_github_auth_hint(self, lang: str | None = None) -> str:
+        return _cf_selectors.get_sentinel_github_hint(getattr(self, "hass", None), self._entry, lang)
+
     def build_section_schema(
         self,
         sections: dict[str, tuple[dict[Any, Any], bool]],
         *,
         top_fields: dict[Any, Any] | None = None,
+        include_github_api: bool | None = None,
     ) -> vol.Schema:
-        return _cf_selectors.build_section_schema_with(
-            vol, sections, top_fields=top_fields
-        )
+        add_gh = bool(getattr(self, "GITHUB_API_OPTIONS_ENABLED", True)) if include_github_api is None else include_github_api
+        merged = _cf_selectors.inject_github_api_section(vol, sections, current_token=str(self.get_option("github_token", "") or ""), enabled=add_gh)
+        return _cf_selectors.build_section_schema_with(vol, merged, top_fields=top_fields)
 
     @staticmethod
     def flatten_section_input(
@@ -415,7 +425,8 @@ class BaseOptionsFlow(ProgressFlowMixin, _OPTIONS_FLOW_BASE):  # type: ignore[va
     def async_save_options(
         self, updates: dict[str, Any], *, section_keys: set[str] | None = None
     ) -> config_entries.ConfigFlowResult:
-        flat = self.flatten_section_input(updates, section_keys=section_keys)
+        eff_keys = (set(section_keys) | {"github_api"}) if section_keys is not None else None
+        flat = _cf_selectors.normalize_github_token_option(self.flatten_section_input(updates, section_keys=eff_keys))
         entry = self._entry
         existing = dict(entry.options) if entry is not None else {}
         existing.update(flat)
@@ -451,36 +462,22 @@ class BaseOptionsFlow(ProgressFlowMixin, _OPTIONS_FLOW_BASE):  # type: ignore[va
         )
 
     def build_runtime_tuning_schema(
-        self,
-        *,
-        default_scan_interval: int = 300,
-        min_scan_interval: int = 30,
-        max_scan_interval: int = 86400,
-        default_request_timeout: float = 15.0,
-        default_startup_timeout: float = 8.0,
-        default_max_backoff: int = 300,
+        self, *, default_scan_interval: int = 300, min_scan_interval: int = 30,
+        max_scan_interval: int = 86400, default_request_timeout: float = 15.0,
+        default_startup_timeout: float = 8.0, default_max_backoff: int = 300,
         include_scan_interval: bool = True,
     ) -> dict[Any, Any]:
         return _cf_selectors.build_runtime_tuning_schema_from(
-            self._opt_num,
-            self.build_scan_interval_field,
-            default_scan_interval=default_scan_interval,
-            min_scan_interval=min_scan_interval,
-            max_scan_interval=max_scan_interval,
-            default_request_timeout=default_request_timeout,
-            default_startup_timeout=default_startup_timeout,
-            default_max_backoff=default_max_backoff,
+            self._opt_num, self.build_scan_interval_field,
+            default_scan_interval=default_scan_interval, min_scan_interval=min_scan_interval,
+            max_scan_interval=max_scan_interval, default_request_timeout=default_request_timeout,
+            default_startup_timeout=default_startup_timeout, default_max_backoff=default_max_backoff,
             include_scan_interval=include_scan_interval,
         )
 
-    def build_entity_hygiene_schema(
-        self, *, include_pruning: bool = False, default_ttl_hours: float = 24.0
-    ) -> dict[Any, Any]:
+    def build_entity_hygiene_schema(self, *, include_pruning: bool = False, default_ttl_hours: float = 24.0) -> dict[Any, Any]:
         return _cf_selectors.build_entity_hygiene_schema_from(
-            self._opt_bool,
-            self._opt_num,
-            include_pruning=include_pruning,
-            default_ttl_hours=default_ttl_hours,
+            self._opt_bool, self._opt_num, include_pruning=include_pruning, default_ttl_hours=default_ttl_hours,
         )
 
     def build_community_opt_in_schema(self) -> dict[Any, Any]:

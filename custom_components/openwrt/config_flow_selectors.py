@@ -348,3 +348,65 @@ def merge_privacy_opt_in(
     merged[issues_key] = bool(user_input.get(issues_key, False))
     merged[analytics_key] = bool(user_input.get(analytics_key, False))
     return merged
+
+
+def build_github_api_fields(vol_mod: Any, token_key: str, current: str = "") -> dict[Any, Any]:
+    """Build optional masked GitHub token field for OptionsFlow."""
+    return {vol_mod.Optional(token_key, default=str(current or "")): build_password_selector()}
+
+
+def normalize_github_token_option(flat: dict[str, Any], token_key: str = "github_token") -> dict[str, Any]:
+    """Strip whitespace from optional github_token option if present."""
+    if token_key in flat:
+        flat[token_key] = str(flat[token_key] or "").strip()
+    return flat
+
+
+def inject_github_api_section(
+    vol_mod: Any,
+    sections: dict[str, tuple[dict[Any, Any], bool]],
+    *,
+    current_token: str = "",
+    enabled: bool = True,
+    token_key: str = "github_token",
+) -> dict[str, tuple[dict[Any, Any], bool]]:
+    """Append collapsed github_api section unless disabled or already present."""
+    merged = dict(sections)
+    if enabled and "github_api" not in merged:
+        merged["github_api"] = (build_github_api_fields(vol_mod, token_key, current_token), True)
+    return merged
+
+
+def get_sentinel_github_hint(hass: Any, entry: Any = None, lang: str | None = None) -> str:
+    """Resolve active GitHub auth source via HA Sentinel and return localized hint."""
+    if lang is None:
+        cfg = getattr(getattr(hass, "config", None), "language", "en")
+        lang = "de" if str(cfg or "en").lower().startswith("de") else "en"
+    has_sentinel = False
+    if hass is not None and isinstance(getattr(hass, "data", None), dict):
+        prov = hass.data.get("ha_sentinel_github_provider")
+        try:
+            has_sentinel = prov is not None and bool(prov.is_sharing_enabled()) and bool(prov.is_authenticated())
+        except (AttributeError, RuntimeError, TypeError):
+            has_sentinel = False
+    del entry
+    return format_github_auth_hint(has_sentinel, lang)
+
+
+def format_github_auth_hint(sentinel_available: bool, lang: str = "en") -> str:
+    """Return localized hint describing active GitHub API auth source."""
+    if sentinel_available:
+        return (
+            "HA Sentinel GitHub-Authentifizierung ist aktiv (5.000 Anfr./h). "
+            "Leer lassen, um HA Sentinel zu nutzen, oder eigenen Token zum Überschreiben angeben."
+            if lang == "de"
+            else "HA Sentinel GitHub authentication is active (5,000 req/h). "
+            "Leave empty to use HA Sentinel, or enter a personal token to override."
+        )
+    return (
+        "Optionaler GitHub-API-Token für höhere Limits (5.000 Anfr./h). "
+        "Mit installiertem & verbundenem HA Sentinel wird GitHub automatisch genutzt."
+        if lang == "de"
+        else "Optional GitHub API token for higher rate limits (5,000 req/h). "
+        "Connect HA Sentinel to share GitHub auth automatically."
+    )

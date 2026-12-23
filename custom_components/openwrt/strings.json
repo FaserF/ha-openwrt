@@ -381,7 +381,16 @@
           "reverse_dns": "Looks up a name for devices without a DHCP hostname, through the DNS resolver Home Assistant uses.",
           "use_hostname_as_name": "Names the router device after its hostname instead of its model, which tells routers of the same model apart."
         },
-        "description": "Configure OpenWrt integration options."
+        "description": "Configure OpenWrt integration options.",
+        "sections": {
+          "github_api": {
+            "name": "GitHub API (Optional)",
+            "description": "Optional GitHub API token for higher rate limits (5,000 req/h). If HA Sentinel is installed and connected to GitHub, it is used automatically.",
+            "data": {
+              "github_token": "GitHub Personal Access Token (optional override)"
+            }
+          }
+        }
       },
       "options_permissions": {
         "title": "Permissions Summary",
