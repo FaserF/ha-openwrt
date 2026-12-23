@@ -96,8 +96,9 @@ class FetchMixin:
                 break
             except Exception as err:
                 if attempt < 3:
-                    _LOGGER.warning(
-                        "Initial connection failed, retrying in 5s: %s",
+                    _LOGGER.debug(
+                        "Initial connection attempt %s/3 failed, retrying in 5s: %s",
+                        attempt,
                         err,
                     )
                     await asyncio.sleep(5)
