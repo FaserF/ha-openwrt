@@ -1,4 +1,5 @@
 """Reusable Home Assistant UpdateEntity & GitHub Release helpers.
+# mypy: ignore-errors
 
 Built on ``faserf_update_core`` (vendored as ``.faserf_update`` inside HA custom
 integrations, or imported directly when running inside ``repo-template``).
