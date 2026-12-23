@@ -32,6 +32,7 @@ import {
   renderToast,
   resolveInitialPanelRoute,
   submitIntegrationOptionsFlow,
+  syncHostFaserfTheme,
   syncPanelUrl,
 } from "@faserf/ha-ui";
 import { getStrings, resolvePanelLang } from "./i18n";
@@ -111,6 +112,7 @@ export class OpenWrtPanel extends LitElement {
 
   willUpdate(changed: Map<string, unknown>): void {
     if (changed.has("hass") && this.hass) {
+      syncHostFaserfTheme(this);
       if (this._tab === "system" && this._sysTab === "config" && !this._cfg.entries && !this._cfg.loading) {
         void this._loadConfig(this._preferredEntryId);
       }
