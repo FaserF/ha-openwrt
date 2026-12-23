@@ -154,7 +154,12 @@ for platform in platforms:
     sys.modules[module_name] = mock_module
 
 mock_submodule("homeassistant.util.hass_dict")
+mock_submodule("homeassistant.util.network")
 mock_submodule("homeassistant.helpers.service")
+mock_submodule("homeassistant.helpers.redact")
+mock_submodule("homeassistant.auth")
+mock_submodule("homeassistant.auth.providers")
+mock_submodule("homeassistant.auth.providers.homeassistant")
 mock_submodule("homeassistant.components.http")
 mock_submodule("homeassistant.components.frontend")
 
