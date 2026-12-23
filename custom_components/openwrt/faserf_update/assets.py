@@ -98,7 +98,9 @@ def select_asset(
             )
             candidates.append((score, item))
         if candidates:
-            candidates.sort(key=lambda pair: (-pair[0], len(pair[1].name), pair[1].name))
+            candidates.sort(
+                key=lambda pair: (-pair[0], len(pair[1].name), pair[1].name)
+            )
             chosen = candidates[0][1]
 
     if chosen is None:

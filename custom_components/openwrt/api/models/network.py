@@ -409,7 +409,7 @@ def parse_odhcpd_leases(data: Any, lease_type: str = "v4") -> list[DhcpLease]:
                 expires = lease.get("valid", 0)
             try:
                 expires_int = int(expires or 0)
-            except TypeError, ValueError:
+            except (TypeError, ValueError):
                 expires_int = 0
             parsed.append(
                 DhcpLease(

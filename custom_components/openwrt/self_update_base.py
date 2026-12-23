@@ -160,8 +160,12 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
         self.hass = hass
         self._entry = entry
         self._manifest = load_component_manifest(component_dir)
-        self._domain = str(self._manifest.get("domain") or getattr(entry, "domain", "integration"))
-        self._owner_repo = owner_repo or derive_owner_repo_from_manifest(self._manifest) or ""
+        self._domain = str(
+            self._manifest.get("domain") or getattr(entry, "domain", "integration")
+        )
+        self._owner_repo = (
+            owner_repo or derive_owner_repo_from_manifest(self._manifest) or ""
+        )
         self._asset_name = f"{self._domain}.zip"
         self._installed = str(self._manifest.get("version") or "0.0.0")
         self._attr_installed_version = self._installed

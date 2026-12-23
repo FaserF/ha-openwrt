@@ -90,7 +90,7 @@ class UbusClientAuthMixin:
                         "common self-signed case unless you enable it)",
                         self._base_url,
                     )
-        except aiohttp.ClientConnectorError, aiohttp.ConnectionTimeoutError:
+        except (aiohttp.ClientConnectorError, aiohttp.ConnectionTimeoutError):
             # The login goes to the same address, so it would fail the same way.
             raise
         except Exception as err:  # noqa: BLE001

@@ -355,7 +355,7 @@ class UbusSystemMixin(UbusSystemExtraMixin, UbusSystemOpsMixin):
                                 )
                                 resources.storage.append(usage)
                                 self._update_legacy_fs_fields(resources, usage)
-                            except ValueError, IndexError:
+                            except (ValueError, IndexError):
                                 continue
 
     def _update_legacy_fs_fields(self, resources: SystemResources, usage: Any) -> None:

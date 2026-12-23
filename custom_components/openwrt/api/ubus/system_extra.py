@@ -129,7 +129,7 @@ class UbusSystemExtraMixin:
                         command=" ".join(parts[cmd_idx:]),
                     )
                 )
-            except ValueError, IndexError:
+            except (ValueError, IndexError):
                 continue
 
             # Only keep top 10

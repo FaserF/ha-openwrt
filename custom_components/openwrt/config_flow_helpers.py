@@ -418,9 +418,13 @@ async def async_ensure_application_credentials(
     if hass is None or not client_id or not client_secret:
         return False
     try:
-        mod = importlib.import_module("homeassistant.components." + "application_credentials")
+        mod = importlib.import_module(
+            "homeassistant.components." + "application_credentials"
+        )
         await mod.async_import_client_credential(
-            hass, domain, mod.ClientCredential(client_id, client_secret, name=name or domain)
+            hass,
+            domain,
+            mod.ClientCredential(client_id, client_secret, name=name or domain),
         )
         return True
     except Exception as err:
@@ -464,14 +468,37 @@ else:
 
 
 __all__ = [
-    "CONF_PRIVACY_ACCEPTED", "PRIVACY_TRANSLATIONS", "STANDARD_FLOW_TRANSLATIONS",
-    "_extract_destinations", "_extract_frequency", "_extract_host", "_extract_storage",
-    "_format_interval", "_read_manifest", "async_cached_lookup", "async_discover_local_service",
-    "async_ensure_application_credentials", "async_get_lan_gateways", "build_boolean_selector",
-    "build_number_selector", "build_panel_deep_link", "build_password_selector",
-    "build_privacy_summary", "build_section", "build_select_selector",
-    "build_start_screen_summary", "build_text_selector", "build_url_selector",
-    "discover_companion_entries", "format_external_apis", "introspect_integration_package",
-    "is_hassio_environment", "map_connection_error", "normalize_hassio_discovery",
-    "parse_url_input", "probe_candidate_hosts", "probe_candidate_urls", "read_local_api_token",
+    "CONF_PRIVACY_ACCEPTED",
+    "PRIVACY_TRANSLATIONS",
+    "STANDARD_FLOW_TRANSLATIONS",
+    "_extract_destinations",
+    "_extract_frequency",
+    "_extract_host",
+    "_extract_storage",
+    "_format_interval",
+    "_read_manifest",
+    "async_cached_lookup",
+    "async_discover_local_service",
+    "async_ensure_application_credentials",
+    "async_get_lan_gateways",
+    "build_boolean_selector",
+    "build_number_selector",
+    "build_panel_deep_link",
+    "build_password_selector",
+    "build_privacy_summary",
+    "build_section",
+    "build_select_selector",
+    "build_start_screen_summary",
+    "build_text_selector",
+    "build_url_selector",
+    "discover_companion_entries",
+    "format_external_apis",
+    "introspect_integration_package",
+    "is_hassio_environment",
+    "map_connection_error",
+    "normalize_hassio_discovery",
+    "parse_url_input",
+    "probe_candidate_hosts",
+    "probe_candidate_urls",
+    "read_local_api_token",
 ]

@@ -33,7 +33,7 @@ def _opt_float(
         return None
     try:
         num = float(val)
-    except TypeError, ValueError:
+    except (TypeError, ValueError):
         return None
     if positive_only and num <= 0:
         return None
@@ -45,7 +45,7 @@ def _opt_int(val: Any, *, positive_only: bool = True) -> int | None:
         return None
     try:
         num = int(val)
-    except TypeError, ValueError:
+    except (TypeError, ValueError):
         return None
     if positive_only and num <= 0:
         return None

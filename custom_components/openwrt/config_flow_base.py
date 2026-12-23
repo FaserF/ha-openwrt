@@ -230,66 +230,136 @@ class BaseConfigFlow(ProgressFlowMixin, config_entries.ConfigFlow):
 
     def _should_require_privacy_ack(self) -> bool:
         mode = str(getattr(self, "PRIVACY_MODE", "auto")).lower()
-        if not (self.PRIVACY_STEP_ENABLED and self.PRIVACY_REQUIRE_ACKNOWLEDGE and mode not in ("off", "banner_only")):
+        if not (
+            self.PRIVACY_STEP_ENABLED
+            and self.PRIVACY_REQUIRE_ACKNOWLEDGE
+            and mode not in ("off", "banner_only")
+        ):
             return False
         if mode == "required":
             return True
-        iot = str(_cf_helpers._read_manifest(self._package_dir()).get("iot_class") or "").lower()
+        iot = str(
+            _cf_helpers._read_manifest(self._package_dir()).get("iot_class") or ""
+        ).lower()
         return not (iot.startswith("local") or iot == "calculated")
 
     def _should_prompt_privacy_step(self) -> bool:
         mode = str(getattr(self, "PRIVACY_MODE", "auto")).lower()
         if not self.PRIVACY_STEP_ENABLED or mode in ("off", "banner_only"):
             return False
-        return bool(self._should_require_privacy_ack() or getattr(self, "COMMUNITY_OPT_IN_ENABLED", True))
+        return bool(
+            self._should_require_privacy_ack()
+            or getattr(self, "COMMUNITY_OPT_IN_ENABLED", True)
+        )
 
-    def _create_with_optional(self, title: str, data: dict[str, Any], options: dict[str, Any] | None) -> config_entries.ConfigFlowResult:
-        return self.async_create_entry(title=title, data=data, **({"options": options} if options is not None else {}))
+    def _create_with_optional(
+        self, title: str, data: dict[str, Any], options: dict[str, Any] | None
+    ) -> config_entries.ConfigFlowResult:
+        return self.async_create_entry(
+            title=title,
+            data=data,
+            **({"options": options} if options is not None else {}),
+        )
 
     async def async_finish_with_privacy(
-        self, title: str, data: dict[str, Any], *, options: dict[str, Any] | None = None,
-        inline_accepted: bool | None = None, **summary_kw: Any,
+        self,
+        title: str,
+        data: dict[str, Any],
+        *,
+        options: dict[str, Any] | None = None,
+        inline_accepted: bool | None = None,
+        **summary_kw: Any,
     ) -> config_entries.ConfigFlowResult:
         """Create the config entry or route through the unified confirmation & opt-in step."""
-        skip_keys = (_cf_helpers.CONF_PRIVACY_ACCEPTED, CONF_SENTINEL_ISSUES_OPT_IN, CONF_SENTINEL_ANALYTICS_OPT_IN)
+        skip_keys = (
+            _cf_helpers.CONF_PRIVACY_ACCEPTED,
+            CONF_SENTINEL_ISSUES_OPT_IN,
+            CONF_SENTINEL_ANALYTICS_OPT_IN,
+        )
         clean = {k: v for k, v in data.items() if k not in skip_keys}
         src = (getattr(self, "context", None) or {}).get("source")
         is_import = src == getattr(config_entries, "SOURCE_IMPORT", "import")
-        if not self._should_prompt_privacy_step() or (inline_accepted is True and not getattr(self, "COMMUNITY_OPT_IN_ENABLED", True)) or is_import:
+        if (
+            not self._should_prompt_privacy_step()
+            or (
+                inline_accepted is True
+                and not getattr(self, "COMMUNITY_OPT_IN_ENABLED", True)
+            )
+            or is_import
+        ):
             return self._create_with_optional(title, clean, options)
-        self._privacy_pending = {"title": title, "data": clean, "options": dict(options) if options is not None else None, **summary_kw}
+        self._privacy_pending = {
+            "title": title,
+            "data": clean,
+            "options": dict(options) if options is not None else None,
+            **summary_kw,
+        }
         return await self.async_step_privacy()
 
-    async def async_step_privacy(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
+    async def async_step_privacy(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
         """Display transparency summary, privacy notice, and optional HA Sentinel opt-in."""
         pending = getattr(self, "_privacy_pending", None) or {}
         require_ack = self._should_require_privacy_ack()
         show_opt_in = bool(getattr(self, "COMMUNITY_OPT_IN_ENABLED", True))
         errors: dict[str, str] = {}
         if user_input is not None:
-            if require_ack and not bool(user_input.get(_cf_helpers.CONF_PRIVACY_ACCEPTED, False)):
+            if require_ack and not bool(
+                user_input.get(_cf_helpers.CONF_PRIVACY_ACCEPTED, False)
+            ):
                 errors["base"] = "privacy_required"
             else:
                 merged_opts = pending.get("options")
                 if show_opt_in:
                     merged_opts = dict(merged_opts or {})
-                    merged_opts[CONF_SENTINEL_ISSUES_OPT_IN] = bool(user_input.get(CONF_SENTINEL_ISSUES_OPT_IN, False))
-                    merged_opts[CONF_SENTINEL_ANALYTICS_OPT_IN] = bool(user_input.get(CONF_SENTINEL_ANALYTICS_OPT_IN, False))
-                return self._create_with_optional(pending.get("title") or "Integration", pending.get("data") or {}, merged_opts)
+                    merged_opts[CONF_SENTINEL_ISSUES_OPT_IN] = bool(
+                        user_input.get(CONF_SENTINEL_ISSUES_OPT_IN, False)
+                    )
+                    merged_opts[CONF_SENTINEL_ANALYTICS_OPT_IN] = bool(
+                        user_input.get(CONF_SENTINEL_ANALYTICS_OPT_IN, False)
+                    )
+                return self._create_with_optional(
+                    pending.get("title") or "Integration",
+                    pending.get("data") or {},
+                    merged_opts,
+                )
         placeholders = _cf_helpers.build_privacy_summary(
-            self._package_dir(), pending.get("data") or {}, extra_hosts=pending.get("extra_hosts"),
-            scan_interval_seconds=pending.get("scan_interval_seconds"), data_scope=pending.get("data_scope"),
-            sentinel_installed=is_ha_sentinel_installed(getattr(self, "hass", None)), lang=self._flow_language(),
+            self._package_dir(),
+            pending.get("data") or {},
+            extra_hosts=pending.get("extra_hosts"),
+            scan_interval_seconds=pending.get("scan_interval_seconds"),
+            data_scope=pending.get("data_scope"),
+            sentinel_installed=is_ha_sentinel_installed(getattr(self, "hass", None)),
+            lang=self._flow_language(),
         )
         fields: dict[Any, Any] = {}
         if require_ack:
-            fields[vol.Required(_cf_helpers.CONF_PRIVACY_ACCEPTED, default=False)] = _cf_helpers.build_boolean_selector()
+            fields[vol.Required(_cf_helpers.CONF_PRIVACY_ACCEPTED, default=False)] = (
+                _cf_helpers.build_boolean_selector()
+            )
         if show_opt_in:
-            fields[vol.Optional(CONF_SENTINEL_ISSUES_OPT_IN, default=False)] = _cf_helpers.build_boolean_selector()
-            fields[vol.Optional(CONF_SENTINEL_ANALYTICS_OPT_IN, default=False)] = _cf_helpers.build_boolean_selector()
-        return self.async_show_form(step_id="privacy", data_schema=vol.Schema(fields), errors=errors, description_placeholders=placeholders)
+            fields[vol.Optional(CONF_SENTINEL_ISSUES_OPT_IN, default=False)] = (
+                _cf_helpers.build_boolean_selector()
+            )
+            fields[vol.Optional(CONF_SENTINEL_ANALYTICS_OPT_IN, default=False)] = (
+                _cf_helpers.build_boolean_selector()
+            )
+        return self.async_show_form(
+            step_id="privacy",
+            data_schema=vol.Schema(fields),
+            errors=errors,
+            description_placeholders=placeholders,
+        )
 
-    def _update_entry_and_abort(self, entry: Any, data_updates: dict[str, Any], *, title: str | None = None, options: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
+    def _update_entry_and_abort(
+        self,
+        entry: Any,
+        data_updates: dict[str, Any],
+        *,
+        title: str | None = None,
+        options: dict[str, Any] | None = None,
+    ) -> config_entries.ConfigFlowResult:
         kw: dict[str, Any] = {"data_updates": data_updates}
         if title is not None:
             kw["title"] = title
@@ -297,11 +367,19 @@ class BaseConfigFlow(ProgressFlowMixin, config_entries.ConfigFlow):
             kw["options"] = options
         return self.async_update_reload_and_abort(entry, **kw)
 
-    async def async_reconfigure_entry(self, data_updates: dict[str, Any], **kwargs: Any) -> config_entries.ConfigFlowResult:
-        return self._update_entry_and_abort(self._get_reconfigure_entry(), data_updates, **kwargs)
+    async def async_reconfigure_entry(
+        self, data_updates: dict[str, Any], **kwargs: Any
+    ) -> config_entries.ConfigFlowResult:
+        return self._update_entry_and_abort(
+            self._get_reconfigure_entry(), data_updates, **kwargs
+        )
 
-    async def async_reauth_entry(self, data_updates: dict[str, Any], **kwargs: Any) -> config_entries.ConfigFlowResult:
-        return self._update_entry_and_abort(self._get_reauth_entry(), data_updates, **kwargs)
+    async def async_reauth_entry(
+        self, data_updates: dict[str, Any], **kwargs: Any
+    ) -> config_entries.ConfigFlowResult:
+        return self._update_entry_and_abort(
+            self._get_reauth_entry(), data_updates, **kwargs
+        )
 
 
 class BaseOptionsFlow(ProgressFlowMixin, _OPTIONS_FLOW_BASE):  # type: ignore[valid-type,misc]

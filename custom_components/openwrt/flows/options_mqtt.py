@@ -72,7 +72,7 @@ class OptionsMqttFlowMixin:
                     )
                     if coordinator and coordinator.data:
                         self._permissions = coordinator.data.permissions
-                except KeyError, AttributeError:
+                except (KeyError, AttributeError):
                     pass
             if not user_input.get(CONF_MQTT_PRESENCE):
                 # Keep the saved login: the form may hold the password

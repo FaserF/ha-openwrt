@@ -370,7 +370,7 @@ class OpenWrtDeviceTracker(CoordinatorEntity[OpenWrtDataCoordinator], ScannerEnt
         if isinstance(hist, dict) and hist.get("last_seen"):
             try:
                 candidates.append(datetime.fromtimestamp(hist["last_seen"]))
-            except ValueError, OSError, OverflowError:
+            except (ValueError, OSError, OverflowError):
                 pass
 
         return max(candidates) if candidates else None

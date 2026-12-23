@@ -34,7 +34,9 @@ def is_ha_sentinel_installed(hass: Any) -> bool:
             if ce_mgr.async_entries(SENTINEL_DOMAIN):
                 return True
         if cfg is not None and hasattr(cfg, "path"):
-            manifest = Path(cfg.path("custom_components")) / SENTINEL_DOMAIN / "manifest.json"
+            manifest = (
+                Path(cfg.path("custom_components")) / SENTINEL_DOMAIN / "manifest.json"
+            )
             if manifest.is_file():
                 return True
     except (AttributeError, LookupError, OSError, RuntimeError, TypeError):

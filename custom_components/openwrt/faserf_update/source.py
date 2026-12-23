@@ -226,12 +226,16 @@ class UpdateChecker:
                     continue
                 return resp
             except Exception as exc:  # noqa: BLE001
-                _LOGGER.debug("HTTP error fetching %s (attempt %d): %s", url, attempt, exc)
+                _LOGGER.debug(
+                    "HTTP error fetching %s (attempt %d): %s", url, attempt, exc
+                )
                 if attempt == 0:
                     await asyncio.sleep(random.uniform(0.5, 2.0))
         return None
 
-    async def _try_fallbacks(self, owner_repo: str) -> tuple[list[ReleaseInfo], str] | None:
+    async def _try_fallbacks(
+        self, owner_repo: str
+    ) -> tuple[list[ReleaseInfo], str] | None:
         atom_url = f"https://github.com/{owner_repo}/releases.atom"
         raw_url = f"https://raw.githubusercontent.com/{owner_repo}/{self._default_branch}/CHANGELOG.md"
 
@@ -349,7 +353,9 @@ class UpdateChecker:
                         now=now,
                     )
             except ValueError as exc:
-                _LOGGER.debug("Invalid JSON from GitHub API for %s: %s", owner_repo, exc)
+                _LOGGER.debug(
+                    "Invalid JSON from GitHub API for %s: %s", owner_repo, exc
+                )
 
         # Compute backoff WITHOUT overwriting last known good releases/etag
         if resp is not None and _is_rate_limited(resp.status, resp.headers):

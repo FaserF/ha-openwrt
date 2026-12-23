@@ -121,5 +121,5 @@ def decode_https(hexdata: str) -> HttpsRecord | None:
     try:
         record = _parse(bytes.fromhex(normal))
         return record if encode_https(record) == normal else None
-    except ValueError, IndexError, struct.error:
+    except (ValueError, IndexError, struct.error):
         return None

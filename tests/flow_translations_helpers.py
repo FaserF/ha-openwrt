@@ -184,7 +184,7 @@ def _menus() -> dict[tuple[str, str], set[str]]:
                 continue  # A helper that passes **kwargs on
             try:
                 options = ast.literal_eval(kwargs["menu_options"])
-            except ValueError, SyntaxError:
+            except (ValueError, SyntaxError):
                 continue
             menus.setdefault((section, kwargs["step_id"].value), set()).update(options)
     return menus

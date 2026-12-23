@@ -309,7 +309,7 @@ class SshDevicesMixin:
                                         else "wireless"
                                     )
                                 )
-                except json.JSONDecodeError, KeyError:
+                except (json.JSONDecodeError, KeyError):
                     continue
         except SshError:
             raise

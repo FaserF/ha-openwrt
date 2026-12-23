@@ -135,7 +135,7 @@ def _rr_record(source: str, name: str, number: Any, hexdata: str) -> dict[str, A
     hexdata = normalize_hex(hexdata)
     try:
         rrnumber = int(number)
-    except TypeError, ValueError:
+    except (TypeError, ValueError):
         # the init script ignores it: show what is stored, read-only
         return _record(
             "RR",
