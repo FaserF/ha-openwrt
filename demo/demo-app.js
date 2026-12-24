@@ -30,7 +30,7 @@ const pingApi = (path, body) => fetch(`/api/demo/openwrt/${path}`, { method: "PO
 
 function setTheme(next) {
   const theme = next === "dark" ? "dark" : "light";
-  document.documentElement.setAttribute("data-theme", theme);
+  document.documentElement.setAttribute("data-faserf-theme", theme);
   $("#theme-toggle").textContent = `Theme: ${theme === "dark" ? "Dark" : "Light"}`;
   try { localStorage.setItem("faserf-demo-theme", theme); } catch {}
 }
@@ -235,7 +235,7 @@ async function boot() {
   state.mock = window.FaserfHaMockRuntime.createBrowserMockHass(state.fixture);
   await import("./bundle/openwrt.js").catch(() => {});
   setTheme(localStorage.getItem("faserf-demo-theme") || "light");
-  $("#theme-toggle").onclick = () => setTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
+  $("#theme-toggle").onclick = () => setTheme(document.documentElement.getAttribute("data-faserf-theme") === "dark" ? "light" : "dark");
   $("#scenario-select").onchange = (e) => { state.mock.applyScenario(e.target.value); pingApi("scenario", { id: e.target.value }); showTab(state.tab); };
   document.querySelectorAll(".tab-btn").forEach((b) => { b.onclick = () => showTab(b.dataset.tab); });
   window.__FASERF_DEMO_RESET__ = () => { state.fwInstalled = false; state.mock.reset(); showTab("overview"); notify("Demo reset"); };

@@ -18,7 +18,7 @@
   --radius: 14px;
   --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
 }
-[data-theme="dark"] {
+[data-faserf-theme="dark"] {
   --bg: #0b101a;
   --surface: #131b2b;
   --surface-2: #1b2538;

@@ -17,7 +17,6 @@ from .atom import parse_releases_atom
 from .cache import RepoCacheEntry, UpdateCacheStore
 from .changelog import releases_from_changelog, supplement_bodies_from_changelog
 from .channel import select_candidate
-from .github_api import GitHubApiClient, SentinelProxyFn
 from .models import Channel, CheckResult, ReleaseInfo
 from .transport import HttpResponse, HttpTransport
 
@@ -93,8 +92,6 @@ class UpdateChecker:
         jitter_ratio: float = 0.1,
         default_branch: str = "main",
         clock: Callable[[], float] | None = None,
-        github_token: str | None = None,
-        sentinel_proxy: SentinelProxyFn | None = None,
     ) -> None:
         self._transport = transport
         self._cache = cache or UpdateCacheStore()
@@ -106,13 +103,6 @@ class UpdateChecker:
         self._jitter_ratio = jitter_ratio
         self._default_branch = default_branch
         self._clock = clock or time.time
-        self._github = GitHubApiClient(
-            transport,
-            github_token=github_token,
-            sentinel_proxy=sentinel_proxy,
-            user_agent=f"faserf-update/{LIB_VERSION} ({self._app_name}/{self._app_version})",
-            timeout_seconds=timeout_seconds,
-        )
         self._inflight: dict[tuple[str, Channel], asyncio.Task[CheckResult]] = {}
 
     def _headers(self, etag: str = "") -> dict[str, str]:
@@ -309,10 +299,8 @@ class UpdateChecker:
                 now=now,
             )
 
-        api_path = f"/repos/{owner_repo}/releases?per_page=30"
-        resp = await self._github.get(api_path, etag=entry.etag)
-        if resp is None:
-            resp = await self._github.get(api_path, etag=entry.etag)
+        api_url = f"https://api.github.com/repos/{owner_repo}/releases?per_page=30"
+        resp = await self._fetch_with_single_retry(api_url, self._headers(entry.etag))
 
         if resp is not None and resp.status == 304 and entry.releases:
             entry.fetched_at = now

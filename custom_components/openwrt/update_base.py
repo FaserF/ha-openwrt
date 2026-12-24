@@ -182,31 +182,8 @@ async def async_fetch_github_release(
     require_asset: bool = False,
     exact_asset: str | None = None,
     skip_version: str | None = None,
-    hass: Any = None,
-    entry: Any = None,
-    github_token: str | None = None,
-    sentinel_proxy: Any = None,
 ) -> GitHubReleaseCache:
     """Check GitHub releases with ETag, persisted cache, backoff, and fallbacks."""
-    resolved_token = github_token
-    resolved_proxy = sentinel_proxy
-    if resolved_token is None and entry is not None:
-        try:
-            from .github_api_base import get_entry_github_token
-
-            resolved_token = get_entry_github_token(entry)
-        except ImportError:
-            raw = (getattr(entry, "options", None) or {}).get("github_token") or (
-                getattr(entry, "data", None) or {}
-            ).get("github_token")
-            resolved_token = str(raw or "").strip() or None
-    if resolved_proxy is None and hass is not None:
-        try:
-            from .github_api_base import make_sentinel_proxy_fn
-
-            resolved_proxy = make_sentinel_proxy_fn(hass)
-        except ImportError:
-            resolved_proxy = None
     checker = UpdateChecker(
         AiohttpTransport(session),
         cache.store,
@@ -214,8 +191,6 @@ async def async_fetch_github_release(
         ttl_seconds=float(ttl_seconds),
         manual_cooldown_seconds=float(DEFAULT_MANUAL_COOLDOWN_SECONDS),
         timeout_seconds=float(timeout_seconds),
-        github_token=resolved_token,
-        sentinel_proxy=resolved_proxy,
     )
     result = await checker.check(
         owner_repo,
