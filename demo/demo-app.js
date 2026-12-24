@@ -39,7 +39,7 @@ function resolveTheme() {
 function setTheme(next, persist = true) {
   const theme = next === "dark" ? "dark" : "light";
   document.documentElement.setAttribute("data-faserf-theme", theme);
-  document.documentElement.setAttribute("data-theme", theme);
+  document.documentElement.setAttribute("data-faserf-theme", theme);
   $("#theme-toggle").textContent = `Theme: ${theme === "dark" ? "Dark" : "Light"}`;
   if (persist) {
     try {

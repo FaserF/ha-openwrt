@@ -19,7 +19,7 @@
   --radius: 14px;
   color-scheme: light;
 }
-[data-faserf-theme="dark"], [data-theme="dark"] {
+[data-faserf-theme="dark"], [data-faserf-theme="dark"] {
   --bg: #09090b;
   --surface: #111113;
   --surface-2: #18181b;
@@ -39,7 +39,7 @@
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-faserf-theme="light"]):not([data-theme="light"]) {
+  :root:not([data-faserf-theme="light"]):not([data-faserf-theme="light"]) {
     --bg: #09090b;
     --surface: #111113;
     --surface-2: #18181b;
