@@ -47,6 +47,23 @@ These rules apply to **every response** without exception:
 - **Traceback Preservation**: NEVER use `raise e`. ALWAYS use `raise ... from e` or a naked `raise` to prevent stack trace destruction.
 - **Silent Failure Prohibition**: `except: pass` is FORBIDDEN. All exceptions must be wrapped and propagated, or logged with context.
 - **Async HA Patterns**: Ensure all Home Assistant async updates are correctly handled (e.g. using `async_write_ha_state`).
+
+---
+
+## Fast Access, Testing & OpenWrt Verification
+
+Privacy-safe access patterns for fast `ha-openwrt` development and verification (no personal domains, private/Tailscale IPs, user-home paths, or secrets).
+
+| Target / Tool | Access Pattern | Best Used For |
+|---|---|---|
+| **SSH: `dell-worker`** | `ssh dell-worker` (often already local) | `pytest`, `ruff`, `mypy`, and mocked `ubus`/LuCI/SSH coordinator tests |
+| **SSH: `ha`** | `ssh ha` | Live `ha core logs`, entity state checks (`ha-api states --compact openwrt`), and reload verification |
+| **HA Dev Instance** | Dev add-on / `ha-dev` (`:8124`) | Testing `config_flow`, multi-router options flow, and sensor/switch platforms safely |
+| **MCPHub Gateway** | `$MCPHUB_URL` (`Authorization: Bearer $MCPHUB_TOKEN`) | Unified MCP access for Home Assistant checks and docs without local secrets |
+| **Infisical** | `$INFISICAL_HOST` / `infisical run -- ...` | Inject test credentials locally; never hardcode router passwords, IPs, MACs, or SSH keys |
+
+- **HA 2026.12+ check:** Raise `UpdateFailedUnreachable` only for network/timeout/unreachable failures, keep `UpdateFailed` for parse/API errors, and redact `host`, `ip`, `mac`, `username`, and `token` in diagnostics.
+
 ---
 
 <!-- faserf-agents-tooling-v10 -->
