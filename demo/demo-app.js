@@ -28,11 +28,25 @@ const notify = (msg) => {
 };
 const pingApi = (path, body) => fetch(`/api/demo/openwrt/${path}`, { method: "POST", body: JSON.stringify(body || {}) }).catch(() => {});
 
-function setTheme(next) {
+function resolveTheme() {
+  try {
+    const stored = localStorage.getItem("faserf-theme") || localStorage.getItem("faserf-demo-theme");
+    if (stored === "dark" || stored === "light") return stored;
+  } catch {}
+  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function setTheme(next, persist = true) {
   const theme = next === "dark" ? "dark" : "light";
   document.documentElement.setAttribute("data-faserf-theme", theme);
+  document.documentElement.setAttribute("data-theme", theme);
   $("#theme-toggle").textContent = `Theme: ${theme === "dark" ? "Dark" : "Light"}`;
-  try { localStorage.setItem("faserf-demo-theme", theme); } catch {}
+  if (persist) {
+    try {
+      localStorage.setItem("faserf-theme", theme);
+      localStorage.setItem("faserf-demo-theme", theme);
+    } catch {}
+  }
 }
 
 function renderOverview() {
@@ -234,7 +248,12 @@ async function boot() {
   state.fixture = await res.json();
   state.mock = window.FaserfHaMockRuntime.createBrowserMockHass(state.fixture);
   await import("./bundle/openwrt.js").catch(() => {});
-  setTheme(localStorage.getItem("faserf-demo-theme") || "light");
+  setTheme(resolveTheme(), false);
+  window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", (ev) => {
+    let saved = null;
+    try { saved = localStorage.getItem("faserf-theme") || localStorage.getItem("faserf-demo-theme"); } catch {}
+    if (!saved) setTheme(ev.matches ? "dark" : "light", false);
+  });
   $("#theme-toggle").onclick = () => setTheme(document.documentElement.getAttribute("data-faserf-theme") === "dark" ? "light" : "dark");
   $("#scenario-select").onchange = (e) => { state.mock.applyScenario(e.target.value); pingApi("scenario", { id: e.target.value }); showTab(state.tab); };
   document.querySelectorAll(".tab-btn").forEach((b) => { b.onclick = () => showTab(b.dataset.tab); });
