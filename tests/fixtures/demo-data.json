@@ -8,76 +8,133 @@
     "title": "OpenWrt"
   },
   "config_entries": [
-    {
-      "entry_id": "openwrt_demo_entry",
-      "domain": "openwrt",
-      "title": "OpenWrt (Demo)",
-      "state": "loaded",
-      "supports_options": true
-    }
+    { "entry_id": "gw_main", "domain": "openwrt", "title": "Gateway AX6000 (192.0.2.1)", "state": "loaded", "supports_options": true },
+    { "entry_id": "ap_living", "domain": "openwrt", "title": "Living Room AP (192.0.2.2)", "state": "loaded", "supports_options": true },
+    { "entry_id": "ap_office", "domain": "openwrt", "title": "Office Mesh AP (192.0.2.3)", "state": "loaded", "supports_options": true }
   ],
   "devices": [
-    {
-      "id": "openwrt_demo_device",
-      "name": "OpenWrt Hub",
-      "manufacturer": "FaserF",
-      "model": "OpenWrt",
-      "sw_version": "1.0.0",
-      "identifiers": [["openwrt", "demo"]]
-    }
+    { "id": "dev_gw_main", "name": "Gateway AX6000", "manufacturer": "OpenWrt", "model": "Xiaomi AX6000 (Demo)", "sw_version": "24.10.2 (r28427)", "identifiers": [["openwrt", "gw_main"]] },
+    { "id": "dev_ap_living", "name": "Living Room AP", "manufacturer": "OpenWrt", "model": "Redmi AX3000 (Demo)", "sw_version": "24.10.2 (r28427)", "identifiers": [["openwrt", "ap_living"]], "via_device_id": "dev_gw_main" },
+    { "id": "dev_ap_office", "name": "Office Mesh AP", "manufacturer": "OpenWrt", "model": "Redmi AX3000 (Demo)", "sw_version": "24.10.0 (r28210)", "identifiers": [["openwrt", "ap_office"]], "via_device_id": "dev_gw_main" }
   ],
   "entities": [
-    {
-      "entity_id": "sensor.openwrt_status",
-      "platform": "openwrt",
-      "device_id": "openwrt_demo_device",
-      "config_entry_id": "openwrt_demo_entry",
-      "name": "Status",
-      "original_name": "Status",
-      "disabled_by": null
-    },
-    {
-      "entity_id": "switch.openwrt_enabled",
-      "platform": "openwrt",
-      "device_id": "openwrt_demo_device",
-      "config_entry_id": "openwrt_demo_entry",
-      "name": "Enabled",
-      "original_name": "Enabled",
-      "disabled_by": null
-    }
+    { "entity_id": "sensor.gw_main_connected_devices", "platform": "openwrt", "device_id": "dev_gw_main", "config_entry_id": "gw_main", "name": "Connected Devices", "original_name": "Connected Devices", "disabled_by": null },
+    { "entity_id": "sensor.gw_main_cpu_usage", "platform": "openwrt", "device_id": "dev_gw_main", "config_entry_id": "gw_main", "name": "CPU Usage", "original_name": "CPU Usage", "disabled_by": null },
+    { "entity_id": "sensor.gw_main_memory_used_percent", "platform": "openwrt", "device_id": "dev_gw_main", "config_entry_id": "gw_main", "name": "Memory Used", "original_name": "Memory Used", "disabled_by": null },
+    { "entity_id": "sensor.gw_main_wan_download", "platform": "openwrt", "device_id": "dev_gw_main", "config_entry_id": "gw_main", "name": "WAN Download Rate", "original_name": "WAN Download Rate", "disabled_by": null },
+    { "entity_id": "sensor.gw_main_wan_upload", "platform": "openwrt", "device_id": "dev_gw_main", "config_entry_id": "gw_main", "name": "WAN Upload Rate", "original_name": "WAN Upload Rate", "disabled_by": null },
+    { "entity_id": "sensor.gw_main_ping_latency", "platform": "openwrt", "device_id": "dev_gw_main", "config_entry_id": "gw_main", "name": "WAN Ping Latency", "original_name": "WAN Ping Latency", "disabled_by": null },
+    { "entity_id": "sensor.gw_main_dhcp_leases", "platform": "openwrt", "device_id": "dev_gw_main", "config_entry_id": "gw_main", "name": "Active DHCP Leases", "original_name": "Active DHCP Leases", "disabled_by": null },
+    { "entity_id": "sensor.gw_main_conntrack", "platform": "openwrt", "device_id": "dev_gw_main", "config_entry_id": "gw_main", "name": "Firewall Conntrack", "original_name": "Firewall Conntrack", "disabled_by": null },
+    { "entity_id": "switch.gw_main_wifi_home_5g", "platform": "openwrt", "device_id": "dev_gw_main", "config_entry_id": "gw_main", "name": "Wi-Fi HomeNet-5G", "original_name": "Wi-Fi HomeNet-5G", "disabled_by": null },
+    { "entity_id": "switch.gw_main_wifi_guest", "platform": "openwrt", "device_id": "dev_gw_main", "config_entry_id": "gw_main", "name": "Wi-Fi HomeNet-Guest", "original_name": "Wi-Fi HomeNet-Guest", "disabled_by": null },
+    { "entity_id": "switch.gw_main_wifi_iot", "platform": "openwrt", "device_id": "dev_gw_main", "config_entry_id": "gw_main", "name": "Wi-Fi HomeNet-IoT", "original_name": "Wi-Fi HomeNet-IoT", "disabled_by": null },
+    { "entity_id": "switch.gw_main_adblock", "platform": "openwrt", "device_id": "dev_gw_main", "config_entry_id": "gw_main", "name": "AdBlock Filtering", "original_name": "AdBlock Filtering", "disabled_by": null },
+    { "entity_id": "button.gw_main_wake_nas", "platform": "openwrt", "device_id": "dev_gw_main", "config_entry_id": "gw_main", "name": "Wake on LAN: Home NAS", "original_name": "Wake on LAN: Home NAS", "disabled_by": null },
+    { "entity_id": "update.ap_office_firmware", "platform": "openwrt", "device_id": "dev_ap_office", "config_entry_id": "ap_office", "name": "OpenWrt Firmware", "original_name": "OpenWrt Firmware", "disabled_by": null },
+    { "entity_id": "binary_sensor.gw_main_wan_online", "platform": "openwrt", "device_id": "dev_gw_main", "config_entry_id": "gw_main", "name": "WAN Connectivity", "original_name": "WAN Connectivity", "disabled_by": null },
+    { "entity_id": "binary_sensor.gw_main_wireguard", "platform": "openwrt", "device_id": "dev_gw_main", "config_entry_id": "gw_main", "name": "WireGuard VPN", "original_name": "WireGuard VPN", "disabled_by": null }
   ],
   "states": {
-    "sensor.openwrt_status": {
-      "entity_id": "sensor.openwrt_status",
-      "state": "Connected",
-      "attributes": { "friendly_name": "Status" },
-      "last_changed": "2026-12-21T10:00:00+00:00",
-      "last_updated": "2026-12-21T10:00:00+00:00"
-    },
-    "switch.openwrt_enabled": {
-      "entity_id": "switch.openwrt_enabled",
-      "state": "on",
-      "attributes": { "friendly_name": "Enabled" },
-      "last_changed": "2026-12-21T10:00:00+00:00",
-      "last_updated": "2026-12-21T10:00:00+00:00"
-    }
+    "sensor.gw_main_connected_devices": { "entity_id": "sensor.gw_main_connected_devices", "state": "12", "attributes": { "friendly_name": "Connected Devices", "unit_of_measurement": "devices", "wireless": 9, "wired": 3 } },
+    "sensor.gw_main_cpu_usage": { "entity_id": "sensor.gw_main_cpu_usage", "state": "14.2", "attributes": { "friendly_name": "CPU Usage", "unit_of_measurement": "%", "load_1m": 0.42 } },
+    "sensor.gw_main_memory_used_percent": { "entity_id": "sensor.gw_main_memory_used_percent", "state": "38.6", "attributes": { "friendly_name": "Memory Used", "unit_of_measurement": "%" } },
+    "sensor.gw_main_wan_download": { "entity_id": "sensor.gw_main_wan_download", "state": "284.6", "attributes": { "friendly_name": "WAN Download Rate", "unit_of_measurement": "Mbit/s" } },
+    "sensor.gw_main_wan_upload": { "entity_id": "sensor.gw_main_wan_upload", "state": "48.2", "attributes": { "friendly_name": "WAN Upload Rate", "unit_of_measurement": "Mbit/s" } },
+    "sensor.gw_main_ping_latency": { "entity_id": "sensor.gw_main_ping_latency", "state": "11.4", "attributes": { "friendly_name": "WAN Ping Latency", "unit_of_measurement": "ms", "packet_loss": 0.0, "target": "198.51.100.1" } },
+    "sensor.gw_main_dhcp_leases": { "entity_id": "sensor.gw_main_dhcp_leases", "state": "12", "attributes": { "friendly_name": "Active DHCP Leases", "subnet": "192.0.2.0/24" } },
+    "sensor.gw_main_conntrack": { "entity_id": "sensor.gw_main_conntrack", "state": "1420", "attributes": { "friendly_name": "Firewall Conntrack", "max": 65536, "utilization_pct": 2.2 } },
+    "switch.gw_main_wifi_home_5g": { "entity_id": "switch.gw_main_wifi_home_5g", "state": "on", "attributes": { "friendly_name": "Wi-Fi HomeNet-5G", "band": "5GHz", "channel": 36, "encryption": "SAE (WPA3)", "clients": 5 } },
+    "switch.gw_main_wifi_guest": { "entity_id": "switch.gw_main_wifi_guest", "state": "on", "attributes": { "friendly_name": "Wi-Fi HomeNet-Guest", "band": "5GHz", "channel": 36, "isolated": true, "clients": 1 } },
+    "switch.gw_main_wifi_iot": { "entity_id": "switch.gw_main_wifi_iot", "state": "on", "attributes": { "friendly_name": "Wi-Fi HomeNet-IoT", "band": "2.4GHz", "channel": 6, "vlan": 20, "clients": 3 } },
+    "switch.gw_main_adblock": { "entity_id": "switch.gw_main_adblock", "state": "on", "attributes": { "friendly_name": "AdBlock Filtering", "blocked_domains": 148920 } },
+    "button.gw_main_wake_nas": { "entity_id": "button.gw_main_wake_nas", "state": "2026-12-23T18:10:00+00:00", "attributes": { "friendly_name": "Wake on LAN: Home NAS", "mac": "02:42:ac:11:00:10" } },
+    "update.ap_office_firmware": { "entity_id": "update.ap_office_firmware", "state": "on", "attributes": { "friendly_name": "OpenWrt Firmware (Office AP)", "installed_version": "24.10.0", "latest_version": "24.10.2", "title": "OpenWrt 24.10.2 (ASU)" } },
+    "binary_sensor.gw_main_wan_online": { "entity_id": "binary_sensor.gw_main_wan_online", "state": "on", "attributes": { "friendly_name": "WAN Connectivity", "device_class": "connectivity", "public_ip": "203.0.113.42" } },
+    "binary_sensor.gw_main_wireguard": { "entity_id": "binary_sensor.gw_main_wireguard", "state": "on", "attributes": { "friendly_name": "WireGuard VPN", "device_class": "connectivity", "peers_online": 2 } }
   },
   "options_flow": {
     "flow_id": "openwrt_demo_flow",
     "type": "form",
     "step_id": "init",
     "data_schema": [
-      { "name": "scan_interval", "type": "integer", "default": 30, "description": { "suggested_value": 30 } }
+      { "name": "update_interval", "type": "integer", "default": 30, "description": { "suggested_value": 30 } },
+      { "name": "track_devices", "type": "boolean", "default": true, "description": { "suggested_value": true } },
+      { "name": "ignore_randomized_mac", "type": "boolean", "default": true, "description": { "suggested_value": true } },
+      { "name": "enable_nlbwmon", "type": "boolean", "default": true, "description": { "suggested_value": true } }
     ]
   },
-  "translations": {},
-  "ws_responses": {},
+  "translations": {
+    "component.openwrt.options.step.init.title": "OpenWrt Options",
+    "component.openwrt.options.step.init.data.update_interval": "Polling interval (seconds)",
+    "component.openwrt.options.step.init.data.track_devices": "Enable device presence tracking",
+    "component.openwrt.options.step.init.data.ignore_randomized_mac": "Ignore randomized MAC addresses",
+    "component.openwrt.options.step.init.data.enable_nlbwmon": "Enable NLBWMon bandwidth sensor"
+  },
+  "ws_responses": {
+    "openwrt/xray_snapshot": {
+      "routers": [
+        { "entry_id": "gw_main", "name": "Gateway AX6000", "host": "gw-main.lan", "model": "Xiaomi AX6000", "firmware": "24.10.2 (r28427)", "kernel_version": "6.6.73", "architecture": "aarch64_cortex-a53", "uptime": 1843200, "cpu_load": 14.2, "load_1m": 0.42, "mem_pct": 38.6, "mem_total": 536870912, "mem_used": 207232172, "mem_free": 329638740, "temperature": 49, "conntrack_count": 1420, "conntrack_max": 65536, "online": true, "client_count": 5, "capabilities": { "read_system": true, "write_system": true, "read_network": true, "read_wireless": true, "write_wireless": true, "read_devices": true, "read_services": true, "write_services": true } },
+        { "entry_id": "ap_living", "name": "Living Room AP", "host": "ap-living.lan", "model": "Redmi AX3000", "firmware": "24.10.2 (r28427)", "kernel_version": "6.6.73", "architecture": "aarch64_cortex-a53", "uptime": 1296400, "cpu_load": 9.8, "load_1m": 0.24, "mem_pct": 42.1, "mem_total": 268435456, "mem_used": 113011327, "mem_free": 155424129, "temperature": 44, "conntrack_count": 410, "conntrack_max": 32768, "online": true, "client_count": 4, "capabilities": { "read_system": true, "write_system": true, "read_network": true, "read_wireless": true, "write_wireless": true, "read_devices": true, "read_services": true, "write_services": true } },
+        { "entry_id": "ap_office", "name": "Office Mesh AP", "host": "ap-office.lan", "model": "Redmi AX3000", "firmware": "24.10.0 (r28210)", "kernel_version": "6.6.68", "architecture": "aarch64_cortex-a53", "uptime": 604800, "cpu_load": 18.5, "load_1m": 0.58, "mem_pct": 47.4, "mem_total": 268435456, "mem_used": 127238406, "mem_free": 141197050, "temperature": 47, "conntrack_count": 295, "conntrack_max": 32768, "online": true, "client_count": 3, "capabilities": { "read_system": true, "write_system": true, "read_network": true, "read_wireless": true, "write_wireless": true, "read_devices": true, "read_services": true, "write_services": true } }
+      ],
+      "clients": [
+        { "mac": "02:42:ac:11:00:10", "ip": "192.0.2.10", "hostname": "nas-storage", "ssid": "Wired", "band": "wired", "interface": "br-lan", "is_wireless": false, "signal": null, "rx_rate": 2500, "tx_rate": 2500, "router_host": "gw-main.lan", "entry_id": "gw_main", "source": "lease" },
+        { "mac": "02:42:ac:11:00:11", "ip": "192.0.2.11", "hostname": "workstation-pro", "ssid": "Wired", "band": "wired", "interface": "br-lan", "is_wireless": false, "signal": null, "rx_rate": 1000, "tx_rate": 1000, "router_host": "ap_office.lan", "entry_id": "ap_office", "source": "lease" },
+        { "mac": "02:42:ac:11:00:12", "ip": "192.0.2.12", "hostname": "ha-server", "ssid": "Wired", "band": "wired", "interface": "br-lan", "is_wireless": false, "signal": null, "rx_rate": 1000, "tx_rate": 1000, "router_host": "gw-main.lan", "entry_id": "gw_main", "source": "lease" },
+        { "mac": "02:42:ac:11:00:21", "ip": "192.0.2.21", "hostname": "pixel-phone", "ssid": "HomeNet-6G", "band": "6GHz", "interface": "phy2-ap0", "is_wireless": true, "signal": -48, "rx_rate": 1920, "tx_rate": 1680, "router_host": "gw-main.lan", "entry_id": "gw_main", "source": "station" },
+        { "mac": "02:42:ac:11:00:22", "ip": "192.0.2.22", "hostname": "laptop-ultrabook", "ssid": "HomeNet-5G", "band": "5GHz", "interface": "phy1-ap0", "is_wireless": true, "signal": -53, "rx_rate": 1201, "tx_rate": 1080, "router_host": "ap-office.lan", "entry_id": "ap_office", "source": "station" },
+        { "mac": "02:42:ac:11:00:23", "ip": "192.0.2.23", "hostname": "living-room-tv", "ssid": "HomeNet-5G", "band": "5GHz", "interface": "phy1-ap0", "is_wireless": true, "signal": -51, "rx_rate": 866, "tx_rate": 780, "router_host": "ap-living.lan", "entry_id": "ap_living", "source": "station" },
+        { "mac": "02:42:ac:11:00:24", "ip": "192.0.2.24", "hostname": "tablet-slate", "ssid": "HomeNet-5G", "band": "5GHz", "interface": "phy1-ap0", "is_wireless": true, "signal": -59, "rx_rate": 866, "tx_rate": 650, "router_host": "ap-living.lan", "entry_id": "ap_living", "source": "station" },
+        { "mac": "02:42:ac:11:00:25", "ip": "192.0.2.25", "hostname": "guest-phone", "ssid": "HomeNet-Guest", "band": "5GHz", "interface": "phy1-ap1", "is_wireless": true, "signal": -62, "rx_rate": 520, "tx_rate": 433, "router_host": "gw-main.lan", "entry_id": "gw_main", "source": "station" },
+        { "mac": "02:42:ac:11:00:31", "ip": "192.0.2.31", "hostname": "smart-plug-desk", "ssid": "HomeNet-IoT", "band": "2.4GHz", "interface": "phy0-ap0", "is_wireless": true, "signal": -57, "rx_rate": 72, "tx_rate": 65, "router_host": "ap-office.lan", "entry_id": "ap_office", "source": "station" },
+        { "mac": "02:42:ac:11:00:32", "ip": "192.0.2.32", "hostname": "kitchen-display", "ssid": "HomeNet-IoT", "band": "2.4GHz", "interface": "phy0-ap0", "is_wireless": true, "signal": -60, "rx_rate": 144, "tx_rate": 130, "router_host": "ap-living.lan", "entry_id": "ap_living", "source": "station" },
+        { "mac": "02:42:ac:11:00:33", "ip": "192.0.2.33", "hostname": "climate-sensor", "ssid": "HomeNet-IoT", "band": "2.4GHz", "interface": "phy0-ap0", "is_wireless": true, "signal": -66, "rx_rate": 54, "tx_rate": 54, "router_host": "ap-living.lan", "entry_id": "ap_living", "source": "station" },
+        { "mac": "02:42:ac:11:00:34", "ip": "192.0.2.34", "hostname": "robot-vacuum", "ssid": "HomeNet-IoT", "band": "2.4GHz", "interface": "phy0-ap0", "is_wireless": true, "signal": -64, "rx_rate": 72, "tx_rate": 65, "router_host": "gw-main.lan", "entry_id": "gw_main", "source": "station" }
+      ],
+      "wireless": [
+        { "entry_id": "gw_main", "router_host": "gw-main.lan", "name": "phy2-ap0", "ssid": "HomeNet-6G", "band": "6GHz", "channel": 37, "width": "160MHz", "encryption": "SAE (WPA3)", "clients_count": 1, "up": true, "enabled": true, "radio": "radio2", "radio_enabled": true, "txpower": 23, "htmode": "HE160", "standard": "802.11ax" },
+        { "entry_id": "gw_main", "router_host": "gw-main.lan", "name": "phy1-ap0", "ssid": "HomeNet-5G", "band": "5GHz", "channel": 36, "width": "80MHz", "encryption": "SAE (WPA3)", "clients_count": 2, "up": true, "enabled": true, "radio": "radio1", "radio_enabled": true, "txpower": 20, "htmode": "HE80", "standard": "802.11ax" },
+        { "entry_id": "gw_main", "router_host": "gw-main.lan", "name": "phy1-ap1", "ssid": "HomeNet-Guest", "band": "5GHz", "channel": 36, "width": "80MHz", "encryption": "WPA2-PSK", "clients_count": 1, "up": true, "enabled": true, "radio": "radio1", "radio_enabled": true, "txpower": 20, "htmode": "HE80", "standard": "802.11ax" },
+        { "entry_id": "gw_main", "router_host": "gw-main.lan", "name": "phy0-ap0", "ssid": "HomeNet-IoT", "band": "2.4GHz", "channel": 6, "width": "20MHz", "encryption": "WPA2-PSK", "clients_count": 1, "up": true, "enabled": true, "radio": "radio0", "radio_enabled": true, "txpower": 17, "htmode": "HE20", "standard": "802.11ax" },
+        { "entry_id": "ap_living", "router_host": "ap-living.lan", "name": "phy1-ap0", "ssid": "HomeNet-5G", "band": "5GHz", "channel": 52, "width": "80MHz", "encryption": "SAE (WPA3)", "clients_count": 2, "up": true, "enabled": true, "radio": "radio1", "radio_enabled": true, "txpower": 20, "htmode": "HE80", "standard": "802.11ax" },
+        { "entry_id": "ap_living", "router_host": "ap-living.lan", "name": "phy0-ap0", "ssid": "HomeNet-IoT", "band": "2.4GHz", "channel": 1, "width": "20MHz", "encryption": "WPA2-PSK", "clients_count": 2, "up": true, "enabled": true, "radio": "radio0", "radio_enabled": true, "txpower": 17, "htmode": "HE20", "standard": "802.11ax" },
+        { "entry_id": "ap_office", "router_host": "ap-office.lan", "name": "phy1-ap0", "ssid": "HomeNet-5G", "band": "5GHz", "channel": 100, "width": "80MHz", "encryption": "SAE (WPA3)", "clients_count": 1, "up": true, "enabled": true, "radio": "radio1", "radio_enabled": true, "txpower": 20, "htmode": "HE80", "standard": "802.11ax" },
+        { "entry_id": "ap_office", "router_host": "ap-office.lan", "name": "phy0-ap0", "ssid": "HomeNet-IoT", "band": "2.4GHz", "channel": 11, "width": "20MHz", "encryption": "WPA2-PSK", "clients_count": 1, "up": true, "enabled": true, "radio": "radio0", "radio_enabled": true, "txpower": 17, "htmode": "HE20", "standard": "802.11ax" }
+      ],
+      "interfaces": [
+        { "entry_id": "gw_main", "router_host": "gw-main.lan", "name": "wan", "up": true, "ipv4": "203.0.113.42", "ipv6": "2001:db8::42", "rx_bytes": 984210042100, "tx_bytes": 142910034210, "rx_rate": 284.6, "tx_rate": 48.2 },
+        { "entry_id": "gw_main", "router_host": "gw-main.lan", "name": "lan", "up": true, "ipv4": "192.0.2.1", "ipv6": "fd00:db8::1", "rx_bytes": 54210034200, "tx_bytes": 89100234000, "rx_rate": 124.2, "tx_rate": 211.4 },
+        { "entry_id": "ap_living", "router_host": "ap-living.lan", "name": "lan", "up": true, "ipv4": "192.0.2.2", "ipv6": "fd00:db8::2", "rx_bytes": 12450012000, "tx_bytes": 41200120000, "rx_rate": 36.1, "tx_rate": 95.8 },
+        { "entry_id": "ap_office", "router_host": "ap-office.lan", "name": "lan", "up": true, "ipv4": "192.0.2.3", "ipv6": "fd00:db8::3", "rx_bytes": 19120034000, "tx_bytes": 28400340000, "rx_rate": 52.3, "tx_rate": 64.9 }
+      ],
+      "services": [
+        { "entry_id": "gw_main", "router_host": "gw-main.lan", "name": "dnsmasq", "running": true, "enabled": true },
+        { "entry_id": "gw_main", "router_host": "gw-main.lan", "name": "firewall", "running": true, "enabled": true },
+        { "entry_id": "gw_main", "router_host": "gw-main.lan", "name": "uhttpd", "running": true, "enabled": true },
+        { "entry_id": "gw_main", "router_host": "gw-main.lan", "name": "wpad", "running": true, "enabled": true },
+        { "entry_id": "gw_main", "router_host": "gw-main.lan", "name": "adblock", "running": true, "enabled": true },
+        { "entry_id": "gw_main", "router_host": "gw-main.lan", "name": "sqm", "running": true, "enabled": true },
+        { "entry_id": "gw_main", "router_host": "gw-main.lan", "name": "wireguard", "running": true, "enabled": true },
+        { "entry_id": "ap_living", "router_host": "ap-living.lan", "name": "wpad", "running": true, "enabled": true },
+        { "entry_id": "ap_office", "router_host": "ap-office.lan", "name": "wpad", "running": true, "enabled": true }
+      ]
+    }
+  },
   "scenarios": {
-    "default": { "label": "Normal Operation", "states": {} },
+    "default": { "label": "Healthy Mesh", "states": {} },
     "attention": {
-      "label": "Warning State",
+      "label": "High Load & Update Ready",
       "states": {
-        "sensor.openwrt_status": { "state": "Degraded", "attributes": { "friendly_name": "Status" } }
+        "sensor.gw_main_cpu_usage": { "state": "88.4", "attributes": { "friendly_name": "CPU Usage", "unit_of_measurement": "%" } },
+        "sensor.gw_main_ping_latency": { "state": "64.2", "attributes": { "friendly_name": "WAN Ping Latency", "unit_of_measurement": "ms", "packet_loss": 2.4 } },
+        "update.ap_office_firmware": { "state": "on", "attributes": { "friendly_name": "OpenWrt Firmware (Office AP)", "installed_version": "24.10.0", "latest_version": "24.10.2" } }
+      }
+    },
+    "guest_off": {
+      "label": "Guest Wi-Fi Off",
+      "states": {
+        "switch.gw_main_wifi_guest": { "state": "off", "attributes": { "friendly_name": "Wi-Fi HomeNet-Guest", "clients": 0 } }
       }
     }
   }

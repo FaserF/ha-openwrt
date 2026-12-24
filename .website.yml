@@ -1,0 +1,183 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/FaserF/repo-template/main/website-template/schema/website.schema.json
+site:
+  title: "ha-openwrt"
+  description: "Production-ready Home Assistant integration for OpenWrt routers, mesh APs, Wi-Fi management, DHCP/DNS, WireGuard, SQM, and attended firmware updates."
+  url: "https://faserf.github.io/ha-openwrt/"
+  repo_url: "https://github.com/FaserF/ha-openwrt"
+  branch: "main"
+  author: "Fabian Seitz (FaserF)"
+  sponsor_url: "https://github.com/sponsors/FaserF"
+  default_lang: "en"
+  languages:
+    - code: "en"
+      label: "English"
+    - code: "de"
+      label: "Deutsch"
+  nav:
+    - label: "Overview"
+      short_label: "Home"
+      href: "/"
+      i18n_key: "nav.home"
+    - label: "Live Demo"
+      short_label: "Demo"
+      href: "/demo/"
+      i18n_key: "nav.demo"
+    - label: "Features"
+      href: "/#features"
+      i18n_key: "nav.features"
+    - label: "Docs"
+      href: "/docs/"
+      i18n_key: "nav.docs"
+  legal:
+    name: "Fabian Seitz"
+    hosting_provider: "github-pages"
+    uses_turnstile: false
+    uses_github_api: false
+
+theme:
+  brand_hue: 215
+  brand_chroma: 0.16
+  default_mode: "auto"
+  eco: "ha"
+
+hero:
+  status_pill: "Home Assistant · Platinum Quality Scale"
+  status_tone: "ok"
+  status_icon: "wifi"
+  title: "Full OpenWrt control inside"
+  highlight: "Home Assistant."
+  subtitle: "Monitor routers & mesh APs, toggle Wi-Fi SSIDs, manage DHCP/DNS, track connected devices, control WireGuard & SQM, and trigger Attended Sysupgrade firmware updates — all via UI with zero YAML."
+  actions:
+    - label: "Launch Live Demo"
+      href: "/demo/"
+      variant: "primary"
+      icon: "sparkles"
+      i18n_key: "hero.action.0"
+    - label: "Read Docs"
+      href: "/docs/"
+      variant: "ghost"
+      icon: "book"
+      i18n_key: "hero.action.1"
+    - label: "GitHub Repository"
+      href: "https://github.com/FaserF/ha-openwrt"
+      variant: "ghost"
+      icon: "external-link"
+      external: true
+      i18n_key: "hero.action.2"
+
+bento:
+  heading: "Built for real home networks"
+  lead: "Native Ubus, uapi, LuCI RPC, and SSH adapters powering every router metric and network control."
+  cards:
+    - eyebrow: "Mesh & Wi-Fi"
+      title: "Multi-AP X-Ray & SSID Controls"
+      body: "Gateway and Mesh AP topology with per-band client tracking, Wi-Fi TX power sliders, WPS, and instant guest/IoT SSID toggles."
+      icon: "wifi"
+      col_span: 6
+      href: "/docs/network-panel/"
+      link_label: "Network Panel Guide"
+    - eyebrow: "DHCP & DNS"
+      title: "Static Leases & Local Records"
+      body: "Add, edit, and delete dnsmasq reservations and local A/AAAA/CNAME/HTTPS DNS records straight from Home Assistant."
+      icon: "server"
+      col_span: 6
+      href: "/docs/services/"
+      link_label: "Services Reference"
+    - eyebrow: "Security"
+      title: "WireGuard, Tailscale, AdBlock & Conntrack"
+      body: "Real-time VPN tunnel health, peer stats, Tailscale state, Snort IDS alerts, Ban-IP, and firewall conntrack utilization."
+      icon: "shield"
+      col_span: 4
+      href: "/docs/permissions/"
+      link_label: "ACL & Security"
+    - eyebrow: "Presence"
+      title: "Multi-Source Device Tracking"
+      body: "Combines DHCP leases, ARP/NDP tables, randomized MAC filtering, and optional low-latency MQTT presence detection."
+      icon: "users"
+      col_span: 4
+      href: "/docs/device-tracking/"
+      link_label: "Device Tracking"
+    - eyebrow: "Firmware"
+      title: "Attended Sysupgrade & Backups"
+      body: "Native update entity for official releases, snapshots, ASU builds, automated pre-update backups, and SHA256 verification."
+      icon: "rocket"
+      col_span: 4
+      href: "/docs/firmware-updates/"
+      link_label: "Firmware Updates"
+
+docs:
+  title: "OpenWrt Documentation"
+  include_changelog: true
+  include_security: true
+  include_architecture: true
+
+demo:
+  enabled: true
+  label: "Live Demo"
+  mode: "custom-dir"
+  source_dir: "demo"
+  fixture_script: "scripts/build_demo.mjs"
+  fixture_file: "tests/fixtures/demo-data.json"
+  routes:
+    - "/demo/"
+  interactive_selectors:
+    - "#theme-toggle"
+    - "#scenario-select"
+    - "#faserf-demo-reset-btn"
+
+i18n:
+  en:
+    nav:
+      home: "Overview"
+      demo: "Live Demo"
+      features: "Features"
+      docs: "Docs"
+    footer:
+      imprint: "Imprint (§ 5 DDG)"
+      privacy: "Privacy Policy (DSGVO)"
+  de:
+    nav:
+      home: "Übersicht"
+      demo: "Live-Demo"
+      features: "Funktionen"
+      docs: "Doku"
+    footer:
+      imprint: "Impressum (§ 5 DDG)"
+      privacy: "Datenschutz (DSGVO)"
+    hero:
+      status_pill: "Home Assistant · Platinum Quality Scale"
+      title: "Volle OpenWrt-Kontrolle in"
+      highlight: "Home Assistant."
+      subtitle: "Überwache Router & Mesh-APs, schalte WLAN-SSIDs, verwalte DHCP/DNS, erkenne Geräte, steuere WireGuard & SQM und starte Attended-Sysupgrade-Updates — komplett über die UI ohne YAML."
+      action:
+        "0": "Live-Demo starten"
+        "1": "Dokumentation lesen"
+        "2": "GitHub-Repository"
+    bento:
+      heading: "Gemacht für echte Heimnetzwerke"
+      lead: "Native Ubus-, uapi-, LuCI-RPC- und SSH-Adapter für alle Router-Metriken und Netzwerksteuerungen."
+      "0":
+        eyebrow: "Mesh & WLAN"
+        title: "Multi-AP-X-Ray & SSID-Steuerung"
+        body: "Gateway- und Mesh-AP-Topologie mit bandgenauer Client-Erkennung, Sendeleistungs-Regler, WPS sowie Gast-/IoT-WLAN-Schaltern."
+        link_label: "Netzwerk-Panel-Doku"
+      "1":
+        eyebrow: "DHCP & DNS"
+        title: "Statische Leases & lokale Einträge"
+        body: "Dnsmasq-Reservierungen und lokale A/AAAA/CNAME/HTTPS-Einträge direkt in Home Assistant anlegen, bearbeiten und löschen."
+        link_label: "Services-Referenz"
+      "2":
+        eyebrow: "Sicherheit"
+        title: "WireGuard, Tailscale, AdBlock & Conntrack"
+        body: "VPN-Tunnelstatus, Peer-Daten, Tailscale-Zustand, Snort-IDS, Ban-IP und Firewall-Conntrack-Auslastung in Echtzeit."
+        link_label: "ACL & Sicherheit"
+      "3":
+        eyebrow: "Präsenz"
+        title: "Multi-Source-Geräteerkennung"
+        body: "Kombiniert DHCP-Leases, ARP/NDP-Tabellen, Zufalls-MAC-Filter und optionale MQTT-Präsenzerkennung."
+        link_label: "Geräte-Tracking"
+      "4":
+        eyebrow: "Firmware"
+        title: "Attended Sysupgrade & Backups"
+        body: "Natives Update-Entity für Releases, Snapshots, ASU-Builds, automatische Backups und SHA256-Prüfung."
+        link_label: "Firmware-Updates"

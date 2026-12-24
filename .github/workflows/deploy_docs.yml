@@ -1,13 +1,16 @@
-name: Deploy Docs
+name: Deploy Website & Docs
 
 on:
   push:
     branches: [main, master]
     paths:
       - "docs/**"
+      - "demo/**"
       - "frontend/**"
-      - "custom_components/*/static/**"
-      - ".pages.yml"
+      - "custom_components/**"
+      - "tests/fixtures/demo-data.json"
+      - "scripts/build_demo.mjs"
+      - ".website.yml"
       - "README.md"
       - "CHANGELOG.md"
       - ".github/workflows/deploy_docs.yml"
@@ -23,5 +26,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    uses: FaserF/repo-template/.github/workflows/reusable-pages.yml@v8
+  website:
+    uses: FaserF/repo-template/.github/workflows/reusable-website.yml@main
+    with:
+      deploy_target: github-pages
+      live_url: "https://faserf.github.io/ha-openwrt/"

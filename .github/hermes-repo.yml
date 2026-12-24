@@ -6,3 +6,7 @@ line_limit:
       reason: "Synced canonical HA ConfigFlow template from repo-template (504 lines)"
     - path: "tests/conftest.py"
       reason: "Legacy test fixture file slightly over 500 lines (508 lines)"
+    - path: "demo/bundle/openwrt-panel.js"
+      reason: "Compiled v2.6.1 HA panel bundle for serverless live demo"
+    - path: "demo/bundle/openwrt.js"
+      reason: "Compiled v2.6.1 HA dashboard card bundle for serverless live demo"

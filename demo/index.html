@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OpenWrt HA Integration — Live Interactive Demo</title>
+  <link rel="stylesheet" href="./demo.css" />
+  <script src="./ha-mock-runtime.js"></script>
+</head>
+<body>
+  <main class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-dot" aria-hidden="true">OW</div>
+        <div>
+          <h1>OpenWrt · Live Interactive Demo</h1>
+          <p>Synthetic 3-node mesh (Gateway + 2 APs) · Zero real IPs or MACs</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <select id="scenario-select" aria-label="Demo scenario">
+          <option value="default">Scenario: Healthy Mesh</option>
+          <option value="attention">Scenario: High Load &amp; Update Ready</option>
+          <option value="guest_off">Scenario: Guest Wi-Fi Off</option>
+        </select>
+        <button id="theme-toggle" class="btn" type="button">Theme: Light</button>
+        <a class="btn" href="../docs/">Docs</a>
+        <a class="btn" href="../">Overview</a>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="OpenWrt demo sections">
+      <button class="tab-btn" role="tab" aria-selected="true" data-tab="overview">Overview &amp; Mesh</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="wifi">Wi-Fi SSIDs</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="clients">Clients (12)</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="dhcp">DHCP &amp; DNS</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="panel">Compiled HA Panel</button>
+    </nav>
+
+    <section id="tab-overview" role="tabpanel"></section>
+    <section id="tab-wifi" role="tabpanel" class="hidden"></section>
+    <section id="tab-clients" role="tabpanel" class="hidden"></section>
+    <section id="tab-dhcp" role="tabpanel" class="hidden"></section>
+    <section id="tab-panel" role="tabpanel" class="hidden">
+      <div class="card">
+        <div class="card-hdr">
+          <div>
+            <h2>Real Compiled OpenWrt Panel &amp; Dashboard Card</h2>
+            <p class="muted">Mounted directly from <code>openwrt-panel.js</code> &amp; <code>openwrt.js</code> with mocked <code>hass</code> WebSocket.</p>
+          </div>
+          <span class="pill ok">Live Bundle</span>
+        </div>
+        <div id="ha-panel-mount" class="panel-frame"></div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./demo-app.js"></script>
+</body>
+</html>
