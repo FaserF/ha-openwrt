@@ -20,17 +20,27 @@ except ImportError:
 try:
     from homeassistant import config_entries
 except ImportError:  # Standalone / test environments without Home Assistant installed
-    config_entries = None  # type: ignore[assignment]
+
+    class _FallbackConfigFlow:
+        def __init_subclass__(cls, **kwargs: Any) -> None:
+            pass
+
+    class _FallbackOptionsFlow:
+        config_entry: Any = None
+
+    class _FallbackConfigEntries:
+        ConfigFlow = _FallbackConfigFlow
+        OptionsFlow = _FallbackOptionsFlow
+        OptionsFlowWithReload = _FallbackOptionsFlow
+        ConfigFlowResult = dict
+        SOURCE_IMPORT = "import"
+
+    config_entries = _FallbackConfigEntries()  # type: ignore[assignment,misc]
 
 if __package__:
     from . import config_flow_helpers as _cf_helpers
     from . import config_flow_selectors as _cf_selectors
-    from .config_flow_progress import (
-        OptionsSchemaMixin,
-        ProgressFlowMixin,
-        _finish,
-        _invoke_next_step,
-    )
+    from .config_flow_progress import ProgressFlowMixin, _finish, _invoke_next_step
     from .ha_sentinel_discovery import (
         CONF_SENTINEL_ANALYTICS_OPT_IN,
         CONF_SENTINEL_ISSUES_OPT_IN,
@@ -40,38 +50,35 @@ else:
     import importlib.util as _iu
     import sys as _sys
 
-    _sel_p = Path(__file__).with_name("config_flow_selectors.py")
-    _sel_spec = _iu.spec_from_file_location("config_flow_selectors", _sel_p)
-    assert _sel_spec is not None and _sel_spec.loader is not None
-    _cf_selectors = _iu.module_from_spec(_sel_spec)
-    _sys.modules["config_flow_selectors"] = _cf_selectors
-    _sel_spec.loader.exec_module(_cf_selectors)
-    _load_sibling = lambda m: _cf_selectors.load_sibling_module(__file__, m)  # noqa: E731
+    def _load_sibling(mod_name: str) -> Any:
+        p = Path(__file__).with_name(f"{mod_name}.py")
+        spec = _iu.spec_from_file_location(mod_name, p)
+        if spec is None or spec.loader is None:
+            raise ImportError(f"Could not load {p}")
+        mod = _iu.module_from_spec(spec)
+        _sys.modules[mod_name] = mod
+        spec.loader.exec_module(mod)
+        return mod
+
     _cf_helpers = _load_sibling("config_flow_helpers")
+    _cf_selectors = _load_sibling("config_flow_selectors")
     _prog_mod = _load_sibling("config_flow_progress")
-    ProgressFlowMixin, OptionsSchemaMixin, _finish, _invoke_next_step = (
+    ProgressFlowMixin, _finish, _invoke_next_step = (
         _prog_mod.ProgressFlowMixin,
-        _prog_mod.OptionsSchemaMixin,
         _prog_mod._finish,
         _prog_mod._invoke_next_step,
     )
-    _sd = (
-        _load_sibling("ha_sentinel_discovery")
-        if Path(__file__).with_name("ha_sentinel_discovery.py").is_file()
-        else None
-    )
-    CONF_SENTINEL_ISSUES_OPT_IN = (
-        _sd.CONF_SENTINEL_ISSUES_OPT_IN if _sd else "sentinel_issues_opt_in"
-    )
-    CONF_SENTINEL_ANALYTICS_OPT_IN = (
-        _sd.CONF_SENTINEL_ANALYTICS_OPT_IN if _sd else "sentinel_analytics_opt_in"
-    )
-    is_ha_sentinel_installed = (
-        _sd.is_ha_sentinel_installed if _sd else (lambda hass: False)
-    )
-
-if config_entries is None:
-    config_entries = _cf_selectors.FallbackConfigEntries()  # type: ignore[assignment,misc]
+    if Path(__file__).with_name("ha_sentinel_discovery.py").is_file():
+        _sd_mod = _load_sibling("ha_sentinel_discovery")
+        CONF_SENTINEL_ISSUES_OPT_IN = _sd_mod.CONF_SENTINEL_ISSUES_OPT_IN
+        CONF_SENTINEL_ANALYTICS_OPT_IN = _sd_mod.CONF_SENTINEL_ANALYTICS_OPT_IN
+        is_ha_sentinel_installed = _sd_mod.is_ha_sentinel_installed
+    else:
+        CONF_SENTINEL_ISSUES_OPT_IN, CONF_SENTINEL_ANALYTICS_OPT_IN = (
+            "sentinel_issues_opt_in",
+            "sentinel_analytics_opt_in",
+        )
+        is_ha_sentinel_installed = lambda hass: False  # noqa: E731
 
 for _sym in _cf_helpers.__all__:
     globals()[_sym] = getattr(_cf_helpers, _sym)
@@ -96,7 +103,6 @@ class BaseConfigFlow(ProgressFlowMixin, config_entries.ConfigFlow):
     PRIVACY_STEP_ENABLED: bool = True
     PRIVACY_REQUIRE_ACKNOWLEDGE: bool = True
     COMMUNITY_OPT_IN_ENABLED: bool = True
-    GITHUB_TOKEN_IN_CONFIG_FLOW: bool = False
 
     def _package_dir(self) -> Path | None:
         mod = __import__(self.__class__.__module__, fromlist=["__file__"])
@@ -354,10 +360,8 @@ class BaseConfigFlow(ProgressFlowMixin, config_entries.ConfigFlow):
         )
 
 
-class BaseOptionsFlow(OptionsSchemaMixin, ProgressFlowMixin, _OPTIONS_FLOW_BASE):  # type: ignore[valid-type,misc]
+class BaseOptionsFlow(ProgressFlowMixin, _OPTIONS_FLOW_BASE):  # type: ignore[valid-type,misc]
     """Shared OptionsFlow base with automatic reload, collapsible sections, and menus."""
-
-    GITHUB_API_OPTIONS_ENABLED: bool = True
 
     def __init__(self, config_entry: Any = None) -> None:
         if config_entry is not None:
@@ -378,36 +382,14 @@ class BaseOptionsFlow(OptionsSchemaMixin, ProgressFlowMixin, _OPTIONS_FLOW_BASE)
             return default
         return entry.options.get(key, entry.data.get(key, default))
 
-    def build_github_api_schema(self) -> dict[Any, Any]:
-        return _cf_selectors.build_github_api_fields(
-            vol, "github_token", str(self.get_option("github_token", "") or "")
-        )
-
-    def get_github_auth_hint(self, lang: str | None = None) -> str:
-        return _cf_selectors.get_sentinel_github_hint(
-            getattr(self, "hass", None), self._entry, lang
-        )
-
     def build_section_schema(
         self,
         sections: dict[str, tuple[dict[Any, Any], bool]],
         *,
         top_fields: dict[Any, Any] | None = None,
-        include_github_api: bool | None = None,
     ) -> vol.Schema:
-        add_gh = (
-            bool(getattr(self, "GITHUB_API_OPTIONS_ENABLED", True))
-            if include_github_api is None
-            else include_github_api
-        )
-        merged = _cf_selectors.inject_github_api_section(
-            vol,
-            sections,
-            current_token=str(self.get_option("github_token", "") or ""),
-            enabled=add_gh,
-        )
         return _cf_selectors.build_section_schema_with(
-            vol, merged, top_fields=top_fields
+            vol, sections, top_fields=top_fields
         )
 
     @staticmethod
@@ -433,16 +415,73 @@ class BaseOptionsFlow(OptionsSchemaMixin, ProgressFlowMixin, _OPTIONS_FLOW_BASE)
     def async_save_options(
         self, updates: dict[str, Any], *, section_keys: set[str] | None = None
     ) -> config_entries.ConfigFlowResult:
-        eff_keys = (
-            (set(section_keys) | {"github_api"}) if section_keys is not None else None
-        )
-        flat = _cf_selectors.normalize_github_token_option(
-            self.flatten_section_input(updates, section_keys=eff_keys)
-        )
+        flat = self.flatten_section_input(updates, section_keys=section_keys)
         entry = self._entry
         existing = dict(entry.options) if entry is not None else {}
         existing.update(flat)
         return self.async_create_entry(title="", data=existing)
+
+    def _opt_num(
+        self, key: str, default: float, min_val: float, max_val: float, **kw: Any
+    ) -> tuple[Any, Any]:
+        as_int = kw.pop("as_int", False)
+        val = (
+            int(self.get_option(key, default))
+            if as_int
+            else float(self.get_option(key, default))
+        )
+        return vol.Optional(key, default=val), _cf_helpers.build_number_selector(
+            min_val, max_val, **kw
+        )
+
+    def _opt_bool(self, key: str, default: bool = False) -> tuple[Any, Any]:
+        val = bool(self.get_option(key, default))
+        return vol.Optional(key, default=val), _cf_helpers.build_boolean_selector()
+
+    def build_scan_interval_field(
+        self,
+        key: str = "scan_interval",
+        default: int = 300,
+        min_val: int = 30,
+        max_val: int = 86400,
+        unit: str | None = "s",
+    ) -> tuple[Any, Any]:
+        return self._opt_num(
+            key, default, min_val, max_val, step=10, unit=unit, as_int=True
+        )
+
+    def build_runtime_tuning_schema(
+        self,
+        *,
+        default_scan_interval: int = 300,
+        min_scan_interval: int = 30,
+        max_scan_interval: int = 86400,
+        default_request_timeout: float = 15.0,
+        default_startup_timeout: float = 8.0,
+        default_max_backoff: int = 300,
+        include_scan_interval: bool = True,
+    ) -> dict[Any, Any]:
+        return _cf_selectors.build_runtime_tuning_schema_from(
+            self._opt_num,
+            self.build_scan_interval_field,
+            default_scan_interval=default_scan_interval,
+            min_scan_interval=min_scan_interval,
+            max_scan_interval=max_scan_interval,
+            default_request_timeout=default_request_timeout,
+            default_startup_timeout=default_startup_timeout,
+            default_max_backoff=default_max_backoff,
+            include_scan_interval=include_scan_interval,
+        )
+
+    def build_entity_hygiene_schema(
+        self, *, include_pruning: bool = False, default_ttl_hours: float = 24.0
+    ) -> dict[Any, Any]:
+        return _cf_selectors.build_entity_hygiene_schema_from(
+            self._opt_bool,
+            self._opt_num,
+            include_pruning=include_pruning,
+            default_ttl_hours=default_ttl_hours,
+        )
 
     def build_community_opt_in_schema(self) -> dict[Any, Any]:
         """Return optional HA Sentinel issue-reporting and anonymous analytics toggles."""
