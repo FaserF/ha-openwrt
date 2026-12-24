@@ -236,7 +236,7 @@ class UbusNetworkWirelessMixin:
 
                 # Check if any existing interface from UCI matches this physical device
                 found_match = False
-                h_ssid = ""
+                h_ssid = h_freq = ""
                 try:
                     info = await self._call("iwinfo", "info", {"device": name})
                     if info and info.get("ssid"):
@@ -270,6 +270,7 @@ class UbusNetworkWirelessMixin:
                             and h_status.get("ssid")
                         ):
                             h_ssid = str(h_status["ssid"])
+                            h_freq = str(h_status.get("freq") or "")
                             for wifi in interfaces:
                                 if (
                                     not wifi.ifname or wifi.ifname == wifi.section
@@ -288,7 +289,12 @@ class UbusNetworkWirelessMixin:
                     # Found a new interface not in UCI status. Set ifname, or the
                     # next candidate would match and overwrite this entry.
                     wifi = WirelessInterface(
-                        name=name, ifname=name, ssid=h_ssid, enabled=True, up=True
+                        name=name,
+                        ifname=name,
+                        ssid=h_ssid,
+                        frequency=h_freq,
+                        enabled=True,
+                        up=True,
                     )
                     interfaces.append(wifi)
                     iface_names.add(name)
@@ -296,7 +302,29 @@ class UbusNetworkWirelessMixin:
             _LOGGER.debug("Supplemental wireless interface discovery failed: %s", err)
 
         # 3. Populate metrics for all discovered interfaces in parallel
+        async def _hostapd_client_count(names: list[str]) -> int | None:
+            """Return the authorized clients, or None if hostapd doesn't answer."""
+            count = None
+            for name in names:
+                with contextlib.suppress(Exception):
+                    data = await self._call(f"hostapd.{name}", "get_clients")
+                    if data and isinstance(data, dict):
+                        count = sum(
+                            1
+                            for c in data.get("clients", {}).values()
+                            if isinstance(c, dict) and c.get("authorized", True)
+                        )
+                        if count:
+                            break
+            return count
+
         async def _fetch_metrics(wifi: WirelessInterface) -> None:
+            candidate_names = [wifi.name]
+            if wifi.ifname and wifi.ifname not in candidate_names:
+                candidate_names.append(wifi.ifname)
+            if wifi.section and wifi.section not in candidate_names:
+                candidate_names.append(wifi.section)
+
             try:
                 iwinfo = {}
                 if not skip_iwinfo_info:
@@ -351,12 +379,6 @@ class UbusNetworkWirelessMixin:
                     wifi.apply_iwinfo_modes(iwinfo)
 
                 # Association list
-                candidate_names = [wifi.name]
-                if wifi.ifname and wifi.ifname not in candidate_names:
-                    candidate_names.append(wifi.ifname)
-                if wifi.section and wifi.section not in candidate_names:
-                    candidate_names.append(wifi.section)
-
                 for cand in candidate_names:
                     with contextlib.suppress(Exception):
                         assoc = await self._call(
@@ -369,21 +391,9 @@ class UbusNetworkWirelessMixin:
                                 break
 
                 if not wifi.clients_count:
-                    for cand in candidate_names:
-                        with contextlib.suppress(Exception):
-                            hostapd_clients = await self._call(
-                                f"hostapd.{cand}", "get_clients"
-                            )
-                            if hostapd_clients and isinstance(hostapd_clients, dict):
-                                clients = hostapd_clients.get("clients", {})
-                                count = sum(
-                                    1
-                                    for c in clients.values()
-                                    if isinstance(c, dict) and c.get("authorized", True)
-                                )
-                                if count > 0:
-                                    wifi.clients_count = count
-                                    break
+                    wifi.clients_count = (
+                        await _hostapd_client_count(candidate_names) or 0
+                    )
 
             except (TimeoutError, UbusError):
                 _LOGGER.debug(
@@ -421,6 +431,11 @@ class UbusNetworkWirelessMixin:
                             wifi.width = prev_wifi.width
                             wifi.standard = prev_wifi.standard
                             break
+
+                # hostapd still knows the clients when only iwinfo is missing
+                count = await _hostapd_client_count(candidate_names)
+                if count is not None:
+                    wifi.clients_count = count
 
         if interfaces:
             await asyncio.gather(*[_fetch_metrics(w) for w in interfaces])

@@ -22,6 +22,7 @@ class UbusDevicesHostapdMixin:
     async def _process_hostapd_fallback(
         self,
         devices: dict[str, ConnectedDevice],
+        iwinfo_signal_macs: set[str],
         scanned_candidates: set[str] | None = None,
     ) -> None:
         """Fallback: Discover and poll hostapd objects directly."""
@@ -35,7 +36,9 @@ class UbusDevicesHostapdMixin:
                         if hostapd_data and isinstance(hostapd_data, dict):
                             clients = hostapd_data.get("clients")
                             if isinstance(clients, dict):
-                                self._merge_hostapd_clients(devices, clients, ifname)
+                                self._merge_hostapd_clients(
+                                    devices, clients, ifname, iwinfo_signal_macs
+                                )
                             if scanned_candidates is not None:
                                 scanned_candidates.add(ifname)
                     except (
@@ -61,6 +64,9 @@ class UbusDevicesHostapdMixin:
                                     prev_dev.is_wireless
                                     and prev_dev.connected
                                     and prev_dev.interface == ifname
+                                    and not self._is_known_wireless(
+                                        devices, prev_dev.mac
+                                    )
                                 ):
                                     dev = devices.setdefault(
                                         prev_dev.mac,
@@ -99,10 +105,24 @@ class UbusDevicesHostapdMixin:
         except Exception:
             pass
 
+    @staticmethod
+    def _is_known_wireless(devices: dict[str, ConnectedDevice], mac: str) -> bool:
+        """Return whether this poll already found the client on an interface."""
+        dev = devices.get(mac)
+        return dev is not None and dev.is_wireless
+
     def _merge_hostapd_clients(
-        self, devices: dict[str, ConnectedDevice], clients: dict[str, Any], ifname: str
+        self,
+        devices: dict[str, ConnectedDevice],
+        clients: dict[str, Any],
+        ifname: str,
+        iwinfo_signal_macs: set[str],
     ) -> None:
-        """Merge client data from hostapd into the devices dictionary."""
+        """Merge client data from hostapd into the devices dictionary.
+
+        A signal from iwinfo is kept. Any other one may belong to the interface
+        the client just left, so it is replaced together with the interface.
+        """
         for mac_addr, client_data in clients.items():
             mac = mac_addr.lower()
             dev = devices.setdefault(mac, ConnectedDevice(mac=mac, connected=True))
@@ -116,7 +136,7 @@ class UbusDevicesHostapdMixin:
                 dev.rx_bytes = bytes_data.get("rx", 0)
                 dev.tx_bytes = bytes_data.get("tx", 0)
 
-            if not dev.signal:
+            if mac not in iwinfo_signal_macs:
                 dev.signal = client_data.get("signal", 0)
             if not dev.rx_rate:
                 dev.rx_rate = self._get_assoc_rate(client_data, "rx")

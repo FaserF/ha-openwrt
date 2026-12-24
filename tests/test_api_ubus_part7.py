@@ -8,7 +8,11 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from custom_components.openwrt.api.base import ConnectedDevice, WirelessInterface
+from custom_components.openwrt.api.base import (
+    ConnectedDevice,
+    OpenWrtData,
+    WirelessInterface,
+)
 from custom_components.openwrt.api.ubus import UbusClient
 from custom_components.openwrt.api.ubus.exceptions import (
     UbusError,
@@ -65,6 +69,7 @@ def router_call(
     iwinfo: bool = True,
     assoclist: dict[str, list[dict[str, Any]]] | None = None,
     hostapd_clients: dict[str, dict[str, Any]] | None = None,
+    failing: tuple[str, ...] = (),
 ) -> Callable[..., Any]:
     """Return a `_call` replacement for the router described by INTERFACES."""
 
@@ -72,6 +77,11 @@ def router_call(
         object_name: str, method: str, params: dict[str, Any] | None = None
     ) -> Any:
         params = params or {}
+        if method in ("assoclist", "get_clients") and (
+            params.get("device") in failing
+            or object_name.removeprefix("hostapd.") in failing
+        ):
+            raise UbusError("Ubus call failed with code 7")
         if object_name == "network.wireless":
             if not network_wireless:
                 raise UbusError("Ubus call failed with code 2")
@@ -117,7 +127,8 @@ def router_call(
             if device not in HOSTAPD_INTERFACES:
                 raise UbusError("Ubus call failed with code 4")
             if method == "get_status":
-                return {"ssid": INTERFACES[device][0]}
+                ssid, frequency, *_ = INTERFACES[device]
+                return {"ssid": ssid, "freq": frequency}
             return {"clients": (hostapd_clients or {}).get(device, {})}
         return {}
 
@@ -153,13 +164,20 @@ async def test_ubus_wireless_iwinfo_only_keeps_every_interface(
 async def test_ubus_wireless_hostapd_only_keeps_every_interface(
     ubus_client: UbusClient,
 ) -> None:
-    """Test that interfaces known only from hostapd keep their SSID (#388)."""
-    with patch.object(ubus_client, "_call", router_call(iwinfo=False)):
-        interfaces = await ubus_client.get_wireless_interfaces()
+    """Test that interfaces known only from hostapd keep SSID, band, clients (#388)."""
+    ubus_client.coordinator = MagicMock(data=OpenWrtData())
+    for client_count in (2, 1, 0):
+        clients = {f"02:00:00:00:00:9{i}": {} for i in range(client_count)}
+        call = router_call(iwinfo=False, hostapd_clients={"phy1-ap1": clients})
+        with patch.object(ubus_client, "_call", call):
+            interfaces = await ubus_client.get_wireless_interfaces()
 
-    assert {wifi.name: wifi.ssid for wifi in interfaces} == {
-        name: INTERFACES[name][0] for name in HOSTAPD_INTERFACES
-    }
+        assert summary(interfaces) == {
+            name: (*EXPECTED[name][:2], client_count if name == "phy1-ap1" else 0)
+            for name in HOSTAPD_INTERFACES
+        }
+        # The next poll must not keep this one's count
+        ubus_client.coordinator.data.wireless_interfaces = interfaces
 
 
 async def test_ubus_wireless_logs_network_wireless_error(
@@ -251,3 +269,65 @@ async def test_ubus_hostapd_signal_only_fills_empty_value(
 
     assert dev.interface == "phy1-ap1"
     assert dev.signal == expected_signal
+
+
+@pytest.mark.parametrize("ifnames", permutations(["phy0-ap1", "phy1-ap0"]))
+async def test_ubus_hostapd_signal_matches_interface_while_roaming(
+    ubus_client: UbusClient, ifnames: tuple[str, str]
+) -> None:
+    """Test a client that two interfaces report during one poll."""
+    signals = {"phy0-ap1": -70, "phy1-ap0": -40}
+    ubus_client._list_objects = AsyncMock(
+        return_value=[f"hostapd.{name}" for name in ifnames]
+    )
+    dev = await _get_client(
+        ubus_client,
+        order=ifnames,
+        assoclist={},
+        hostapd_clients={
+            name: {CLIENT_MAC: {"signal": signal}} for name, signal in signals.items()
+        },
+    )
+
+    assert dev.signal == signals[dev.interface]
+
+
+@pytest.mark.parametrize("ifnames", permutations(["phy0-ap1", "phy1-ap0"]))
+@pytest.mark.parametrize("source", ["interfaces", "hostapd", "iwinfo"])
+async def test_ubus_cached_client_does_not_replace_fresh_one(
+    ubus_client: UbusClient, ifnames: tuple[str, str], source: str
+) -> None:
+    """Test a client that left an interface whose queries fail in this poll."""
+    ubus_client.coordinator = MagicMock(
+        interface_to_stable_id={},
+        data=OpenWrtData(
+            all_connected_devices=[
+                ConnectedDevice(
+                    mac=CLIENT_MAC,
+                    connected=True,
+                    is_wireless=True,
+                    interface="phy0-ap1",
+                    signal=-70,
+                )
+            ]
+        ),
+    )
+    ubus_client._list_objects = AsyncMock(
+        return_value=[f"hostapd.{name}" for name in ifnames]
+    )
+    if source == "iwinfo":
+        ubus_client.get_wireless_interfaces = AsyncMock(return_value=[])
+        clients = {"assoclist": {"phy1-ap0": [{"mac": CLIENT_MAC, "signal": -40}]}}
+    else:
+        clients = {
+            "assoclist": {},
+            "hostapd_clients": {"phy1-ap0": {CLIENT_MAC: {"signal": -40}}},
+        }
+    dev = await _get_client(
+        ubus_client,
+        order=("phy0-ap0",) if source == "hostapd" else ifnames,
+        failing=("phy0-ap1",),
+        **clients,
+    )
+
+    assert (dev.interface, dev.signal) == ("phy1-ap0", -40)
