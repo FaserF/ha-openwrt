@@ -16,5 +16,5 @@ permissions:
 jobs:
   dev-bump:
     if: github.event.pull_request.merged == true
-    uses: FaserF/repo-template/.github/workflows/reusable-dev-bump.yml@v8
+    uses: FaserF/repo-template/.github/workflows/reusable-dev-bump.yml@v10
     secrets: inherit
