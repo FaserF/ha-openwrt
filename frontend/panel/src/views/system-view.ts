@@ -46,23 +46,18 @@ export function renderOpenWrtSystem(
   const canReboot = router?.capabilities?.write_system ?? true;
 
   return html`
-    <div class="ha-tab-enter" style="display:flex;flex-direction:column;gap:14px">
+    <div class="ha-tab-enter ow-stack-lg">
       <!-- Reboot Card -->
-      <div
-        style="padding:14px;border-radius:var(--faserf-radius-lg,16px);background:var(--faserf-surface,var(--surface));border:1px solid var(--faserf-border,var(--border));box-shadow:var(--faserf-shadow-1);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"
-      >
+      <div class="ow-card ow-row-between">
         <div>
-          <div style="font-weight:700;font-size:0.98rem">${t.rebootRouter}</div>
-          <div style="font-size:0.8rem;color:var(--faserf-text-muted,var(--muted));margin-top:2px">
-            ${t.rebootDesc}
-          </div>
+          <div class="ow-title-md">${t.rebootRouter}</div>
+          <div class="ow-sub-sm">${t.rebootDesc}</div>
           ${!canReboot
-            ? html`<div style="font-size:0.74rem;color:var(--faserf-warn,#d97706);margin-top:4px">${t.permMissing}: write_system</div>`
+            ? html`<div class="ow-warn-note">${t.permMissing}: write_system</div>`
             : nothing}
         </div>
         <button
-          class="ha-ui-btn"
-          style="background:var(--faserf-err,#dc2626);color:#fff;border-color:transparent;min-height:44px"
+          class="ha-ui-btn ow-danger-btn"
           ?disabled=${!router || !canReboot}
           @click=${() =>
             cb.onRequestConfirm({
@@ -77,30 +72,26 @@ export function renderOpenWrtSystem(
       </div>
 
       <!-- Services Card -->
-      <div
-        style="padding:14px;border-radius:var(--faserf-radius-lg,16px);background:var(--faserf-surface,var(--surface));border:1px solid var(--faserf-border,var(--border));box-shadow:var(--faserf-shadow-1)"
-      >
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-          <strong style="font-size:0.98rem">${t.services} (${routerServices.length})</strong>
+      <div class="ow-card">
+        <div class="ow-row-between ow-head-gap">
+          <strong class="ow-title-md">${t.services} (${routerServices.length})</strong>
           ${!canWriteServices
-            ? html`<span style="font-size:0.74rem;color:var(--faserf-warn,#d97706)">${t.permMissing}</span>`
+            ? html`<span class="ow-warn-inline">${t.permMissing}</span>`
             : nothing}
         </div>
         ${routerServices.length === 0
           ? renderEmptyState({ title: t.services, subtitle: t.noDataHint })
           : html`
-              <div style="display:flex;flex-direction:column;gap:6px">
+              <div class="ow-svc-list">
                 ${routerServices.map((svc) => {
                   const isBusy = state.busyService === svc.name;
                   return html`
-                    <div
-                      style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;background:var(--faserf-surface-2,var(--surface-2));border:1px solid var(--faserf-border,var(--border))"
-                    >
-                      <div style="display:flex;align-items:center;gap:8px">
-                        <strong style="font-size:0.88rem">${svc.name}</strong>
+                    <div class="ow-svc-item">
+                      <div class="ow-row-gap">
+                        <strong class="ow-title-sm">${svc.name}</strong>
                         ${renderStatusPill(svc.running ? t.running : t.stopped, svc.running ? "pos" : "neg")}
                       </div>
-                      <div style="display:flex;gap:6px">
+                      <div class="ow-actions-gap">
                         ${!svc.running
                           ? html`<button
                               class="ha-ui-btn"
@@ -143,17 +134,15 @@ export function renderOpenWrtSystem(
       </div>
 
       <!-- Logs Card -->
-      <div
-        style="padding:14px;border-radius:var(--faserf-radius-lg,16px);background:var(--faserf-surface,var(--surface));border:1px solid var(--faserf-border,var(--border));box-shadow:var(--faserf-shadow-1)"
-      >
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
-          <strong style="font-size:0.98rem">${t.logs}</strong>
+      <div class="ow-card">
+        <div class="ow-row-between ow-head-gap">
+          <strong class="ow-title-md">${t.logs}</strong>
           <button class="ha-ui-btn primary" ?disabled=${state.logsLoading || !router} @click=${cb.onLoadLogs}>
             ${state.logsLoading ? t.refreshing : t.loadLogs}
           </button>
         </div>
         ${state.logsError
-          ? html`<div style="color:var(--faserf-err,#dc2626);font-size:0.84rem;margin-bottom:8px">${state.logsError}</div>`
+          ? html`<div class="ow-err-line">${state.logsError}</div>`
           : nothing}
         ${state.logs.length
           ? renderLogViewer({
@@ -172,21 +161,18 @@ export function renderOpenWrtSystem(
             <div
               role="dialog"
               aria-modal="true"
-              style="position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.55);backdrop-filter:blur(6px);padding:16px"
+              class="ow-modal-backdrop"
               @click=${(e: Event) => {
                 if (e.target === e.currentTarget) cb.onRequestConfirm(undefined);
               }}
             >
-              <div
-                style="width:min(420px,100%);padding:18px;border-radius:var(--faserf-radius-lg,16px);background:var(--faserf-surface,var(--surface));border:1px solid var(--faserf-border,var(--border));box-shadow:var(--faserf-shadow-2,0 20px 50px rgba(0,0,0,0.4))"
-              >
-                <h3 style="margin:0 0 8px;font-size:1.05rem">${state.confirm.title}</h3>
-                <p style="margin:0 0 16px;font-size:0.88rem;color:var(--faserf-text-muted,var(--muted))">${state.confirm.body}</p>
-                <div style="display:flex;justify-content:flex-end;gap:8px">
+              <div class="ow-modal-card">
+                <h3 class="ow-modal-title">${state.confirm.title}</h3>
+                <p class="ow-modal-body">${state.confirm.body}</p>
+                <div class="ow-row-end">
                   <button class="ha-ui-btn" @click=${() => cb.onRequestConfirm(undefined)}>${t.cancel}</button>
                   <button
-                    class="ha-ui-btn primary"
-                    style=${state.confirm.danger ? "background:var(--faserf-err,#dc2626);color:#fff;border-color:transparent" : ""}
+                    class="ha-ui-btn primary ${state.confirm.danger ? "ow-danger-btn" : ""}"
                     @click=${() => {
                       const fn = state.confirm?.onConfirm;
                       cb.onRequestConfirm(undefined);

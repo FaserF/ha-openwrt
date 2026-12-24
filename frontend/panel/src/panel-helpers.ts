@@ -73,11 +73,11 @@ export function renderRouterPicker(
   const routers = snap?.routers ?? [];
   if (routers.length <= 1) return nothing;
   return html`
-    <div style="margin-bottom:12px">
-      <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.86rem">
+    <div class="ow-picker-wrap">
+      <label class="ow-picker-label">
         ${t.router}
         <select
-          style="min-height:40px;padding:4px 10px;border-radius:10px;border:1px solid var(--faserf-border,var(--border));background:var(--faserf-surface,var(--surface));color:inherit"
+          class="ow-picker-select"
           .value=${entryId}
           @change=${(e: Event) => onSelect((e.target as HTMLSelectElement).value)}
         >

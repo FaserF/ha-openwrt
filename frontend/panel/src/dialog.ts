@@ -20,7 +20,7 @@ export class OpenWrtDialog extends LitElement {
   @query("dialog") private _dialog!: HTMLDialogElement;
 
   static styles = [haUiTokens, css`
-    dialog { box-sizing: border-box; width: min(520px, 92vw); padding: 20px; border: 1px solid var(--ha-ui-glass-border); border-radius: 16px; background: var(--card-background-color, #1c1c1c); color: var(--primary-text-color); box-shadow: var(--ha-ui-shadow-float); }
+    dialog { box-sizing: border-box; width: min(520px, 92vw); padding: 20px; border: 1px solid var(--ha-ui-glass-border); border-radius: 16px; background: var(--faserf-surface, var(--card-background-color)); color: var(--primary-text-color); box-shadow: var(--ha-ui-shadow-float); }
     dialog[open] { animation: ha-modal-in 200ms var(--ha-ui-spring) both; }
     dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
     h2 { margin: 0 0 14px; font-size: 1.1rem; }

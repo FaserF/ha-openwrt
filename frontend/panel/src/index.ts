@@ -49,6 +49,7 @@ import { renderOpenWrtClients } from "./views/clients-view";
 import { renderOpenWrtHomeSlot } from "./views/home-view";
 import { renderOpenWrtSystem, type SystemViewState } from "./views/system-view";
 import { renderOpenWrtWifi } from "./views/wifi-view";
+import { openwrtViewStyles } from "./styles";
 import "./dhcp-tab";
 import "./dns-tab";
 
@@ -58,6 +59,7 @@ export class OpenWrtPanel extends LitElement {
     haUiTokens,
     haPanelShellStyles,
     haUiPrimitiveStyles,
+    openwrtViewStyles,
     haControlStyles,
     haOverviewStyles,
     haAboutStyles,
