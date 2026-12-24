@@ -28,11 +28,11 @@ Home Assistant integration for OpenWrt devices
 <!-- readme:header-end -->
 
 <!-- readme:docs-start -->
-## 📖 Documentation & Guides
+## 📖 Website, Live Demo & Documentation
 
-> Browse the interactive documentation UI at **[https://faserf.github.io/ha-openwrt/](https://faserf.github.io/ha-openwrt/)** — featuring full-text search, dark/light mode, configuration guides, and FAQ.
+> Explore the website & interactive documentation at **[https://faserf.github.io/ha-openwrt/](https://faserf.github.io/ha-openwrt/)** — featuring full-text search, dark/light mode, configuration guides, and FAQ.
 
-[📦 Installation](https://faserf.github.io/ha-openwrt/installation/) · [⚙️ Configuration](https://faserf.github.io/ha-openwrt/configuration/) · [🛠️ Troubleshooting](https://faserf.github.io/ha-openwrt/troubleshooting/) · [🧪 Development](https://faserf.github.io/ha-openwrt/development/) · [🛡️ Security](https://faserf.github.io/ha-openwrt/security/) · [📄 Automations](https://faserf.github.io/ha-openwrt/automations/) · [📄 Community Announcement](https://faserf.github.io/ha-openwrt/community-announcement/) · [📄 Device Tracking](https://faserf.github.io/ha-openwrt/device-tracking/)
+[📦 Installation](https://faserf.github.io/ha-openwrt/installation/) · [⚙️ Configuration](https://faserf.github.io/ha-openwrt/configuration/) · [🛠️ Troubleshooting](https://faserf.github.io/ha-openwrt/troubleshooting/) · [🧪 Development](https://faserf.github.io/ha-openwrt/development/) · [🛡️ Security](https://faserf.github.io/ha-openwrt/security/) · [📄 Automations](https://faserf.github.io/ha-openwrt/automations/) · [📄 Community Announcement](https://faserf.github.io/ha-openwrt/community-announcement/) · [🚀 Live Demo](https://faserf.github.io/ha-openwrt/demo/)
 <!-- readme:docs-end -->
 
 <!-- readme:custom-start -->

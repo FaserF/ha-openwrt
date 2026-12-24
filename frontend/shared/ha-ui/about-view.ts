@@ -39,16 +39,33 @@ const _issuesCache = new Map<string, { at: number; items: GitHubIssueItem[] }>()
 export async function fetchOpenGitHubIssues(
   githubRepo: string,
   force = false,
+  hass?: { callWS?: (msg: Record<string, unknown>) => Promise<unknown> },
 ): Promise<GitHubIssueItem[]> {
   if (!githubRepo) return [];
   const cached = _issuesCache.get(githubRepo);
   if (!force && cached && Date.now() - cached.at < GITHUB_ISSUES_TTL_MS) {
     return cached.items;
   }
+  const apiPath = `/repos/${githubRepo}/issues?state=open&per_page=8`;
+  if (hass && typeof hass.callWS === "function") {
+    try {
+      const wsRes = (await hass.callWS({
+        type: "ha_sentinel/github_proxy",
+        path: apiPath,
+      })) as { status?: number; data?: Array<GitHubIssueItem & { pull_request?: unknown }> };
+      if (wsRes?.status === 200 && Array.isArray(wsRes.data)) {
+        const items = wsRes.data.filter((item) => !item.pull_request);
+        _issuesCache.set(githubRepo, { at: Date.now(), items });
+        return items;
+      }
+    } catch {
+      // Fall back to direct unauthenticated fetch if HA Sentinel WS is unavailable.
+    }
+  }
   const controller = typeof AbortController !== "undefined" ? new AbortController() : undefined;
   const timer = controller ? setTimeout(() => controller.abort(), 5000) : undefined;
   try {
-    const res = await fetch(`https://api.github.com/repos/${githubRepo}/issues?state=open&per_page=8`, {
+    const res = await fetch(`https://api.github.com${apiPath}`, {
       headers: { Accept: "application/vnd.github+json" },
       signal: controller?.signal,
     });
