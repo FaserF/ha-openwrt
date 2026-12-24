@@ -341,6 +341,7 @@
           "skip_random_mac": "Geräte mit zufälligen MAC-Adressen ignorieren",
           "enable_syslog_receiver": "UDP-Syslog-Push-Empfänger aktivieren",
           "syslog_port": "UDP-Syslog-Port",
+          "syslog_all_messages": "Ereignis für jede Syslog-Zeile auslösen",
           "enable_netflow_receiver": "NetFlow/IPFIX-Push-Empfänger aktivieren",
           "netflow_port": "UDP-NetFlow/IPFIX-Port",
           "show_in_sidebar": "OpenWrt Network X-Ray in der Seitenleiste anzeigen",
@@ -367,9 +368,10 @@
           "asu_url": "Der Server, der Firmware-Images mit deinen installierten Paketen baut. Die Vorgabe nur ändern, wenn du einen eigenen betreibst.",
           "target_override": "Nur nötig, wenn der Router ein Target meldet, für das die Update-Prüfung keine Images findet. Sonst leer lassen.",
           "skip_random_mac": "Überspringt Geräte mit privater (zufälliger) WLAN-Adresse, die sich ändern kann und alte Tracker zurücklässt.",
-          "enable_syslog_receiver": "Home Assistant lauscht an einem UDP-Port auf Syslog-Meldungen des Routers und löst für jede Meldung das Ereignis openwrt_syslog_received aus. Trage im Router unter „Externer Protokollserver IP“ die Adresse von Home Assistant und unter „Externer Protokollserver Port“ diesen Port ein.",
+          "enable_syslog_receiver": "Home Assistant lauscht an einem UDP-Port auf Syslog-Meldungen dieses Routers und löst das Ereignis openwrt_syslog_event für Zeilen aus, die etwas bedeuten: ein WLAN-Client kommt oder geht, eine Anmeldung oder eine abgelehnte, eine neue DHCP-Adresse, eine Schnittstelle fällt aus oder kommt zurück. Trage im Router unter „Externer Protokollserver IP“ die Adresse von Home Assistant und unter „Externer Protokollserver Port“ diesen Port ein. Mehrere Router können denselben Port benutzen.",
           "syslog_port": "Port zwischen 1024 und 65535, auf dem Home Assistant lauscht. Wird nur verwendet, wenn der Syslog-Empfang eingeschaltet ist.",
-          "enable_netflow_receiver": "Home Assistant lauscht an einem UDP-Port auf NetFlow-Pakete (v5, v9) und IPFIX-Pakete des Routers und löst für jedes Paket das Ereignis openwrt_netflow_received mit Version und Größe aus.",
+          "syslog_all_messages": "Löst zusätzlich für jede Zeile des Routers das Ereignis openwrt_syslog_received aus. Der Recorder speichert jedes Ereignis, die Datenbank kann bei einem gesprächigen Router also schnell wachsen.",
+          "enable_netflow_receiver": "Home Assistant lauscht an einem UDP-Port auf NetFlow-Pakete (v5, v9) und IPFIX-Pakete dieses Routers und löst einmal pro Minute das Ereignis openwrt_netflow_summary mit Flows, Paketen, Bytes und Protokollen aus. Mehrere Router können denselben Port benutzen.",
           "netflow_port": "Port zwischen 1024 und 65535, auf dem Home Assistant lauscht. Wird nur verwendet, wenn der NetFlow-Empfang eingeschaltet ist.",
           "show_in_sidebar": "Fügt das Panel „OpenWrt Network X-Ray“ zur Home-Assistant-Seitenleiste hinzu. Standardmäßig deaktiviert (Opt-in); es bleibt über die Integrationsseite in den Einstellungen erreichbar.",
           "mqtt_presence": "Der Router meldet WLAN-Verbindungen und -Trennungen per MQTT, und diese ersetzen die eingebauten Geräte-Tracker. Erfordert die Geräteverfolgung, die im Schritt Paket-Übersicht eingestellt wird.",
@@ -1166,6 +1168,14 @@
           }
         }
       }
+    },
+    "receiver_port_syslog": {
+      "title": "Syslog-Port {port} ist für {entry_title} nicht verfügbar",
+      "description": "Home Assistant kann auf UDP-Port {port} keine Syslog-Meldungen von {entry_title} empfangen:\n\n`{error}`\n\nVermutlich benutzt eine andere Integration oder App diesen Port. Schalte sie aus oder wähle in den Optionen dieser Integration und im Router einen anderen Port. Home Assistant versucht es jede Minute erneut, und diese Meldung verschwindet, sobald der Port offen ist."
+    },
+    "receiver_port_netflow": {
+      "title": "NetFlow-Port {port} ist für {entry_title} nicht verfügbar",
+      "description": "Home Assistant kann auf UDP-Port {port} keine NetFlow-Meldungen von {entry_title} empfangen:\n\n`{error}`\n\nVermutlich benutzt eine andere Integration oder App diesen Port. Schalte sie aus oder wähle in den Optionen dieser Integration und im Router einen anderen Port. Home Assistant versucht es jede Minute erneut, und diese Meldung verschwindet, sobald der Port offen ist."
     }
   },
   "services": {

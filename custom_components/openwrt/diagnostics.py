@@ -16,6 +16,7 @@ from .const import (
     CONF_MQTT_PRESENCE,
     DATA_CLIENT,
     DATA_COORDINATOR,
+    DATA_PUSH_MANAGER,
     DOMAIN,
     SECRET_KEYS,
 )
@@ -141,6 +142,9 @@ async def async_get_config_entry_diagnostics(
         "options": async_redact_data(dict(entry.options), TO_REDACT),
         "coordinator_last_update_success": coordinator.last_update_success,
     }
+
+    if push_manager := hass.data[DOMAIN][entry.entry_id].get(DATA_PUSH_MANAGER):
+        diag["push_receivers"] = push_manager.diagnostics()
 
     if data:
         try:

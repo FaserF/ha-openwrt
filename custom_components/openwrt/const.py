@@ -191,6 +191,7 @@ SERVICE_READ_FILE: Final = "read_file"
 # Optional push receiver (syslog & NetFlow)
 CONF_ENABLE_SYSLOG_RECEIVER: Final = "enable_syslog_receiver"
 CONF_SYSLOG_PORT: Final = "syslog_port"
+CONF_SYSLOG_ALL_MESSAGES: Final = "syslog_all_messages"
 CONF_ENABLE_NETFLOW_RECEIVER: Final = "enable_netflow_receiver"
 CONF_NETFLOW_PORT: Final = "netflow_port"
 CONF_SHOW_IN_SIDEBAR: Final = "show_in_sidebar"

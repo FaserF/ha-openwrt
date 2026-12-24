@@ -467,3 +467,25 @@ action:
       title: "🌍 Modem Switched Network"
       message: "The router is now connected via {{ states('sensor.openwrt_qmodem_isp') }}."
 ```
+
+## 🔐 Notification on a Refused Router Login
+
+Needs the [syslog receiver](configuration.md#syslog-and-netflow-receivers).
+
+```yaml
+alias: "Router: Refused Login"
+trigger:
+  - platform: event
+    event_type: openwrt_syslog_event
+    event_data:
+      type: ssh_login_failed
+  - platform: event
+    event_type: openwrt_syslog_event
+    event_data:
+      type: web_login_failed
+action:
+  - service: notify.notify
+    data:
+      title: "🔐 Refused login on the router"
+      message: "From {{ trigger.event.data.src_ip }}"
+```
