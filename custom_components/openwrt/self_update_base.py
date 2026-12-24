@@ -243,6 +243,8 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
             ttl_seconds=DEFAULT_TTL_SECONDS,
             require_asset=True,
             exact_asset=self._asset_name,
+            hass=self.hass,
+            entry=self._entry,
         )
         res = self._cache.last_result
         if res is not None and res.target is not None:

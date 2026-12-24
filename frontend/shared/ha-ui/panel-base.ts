@@ -313,7 +313,7 @@ export abstract class HaPanelBase extends LitElement {
   protected async _loadIssues(): Promise<void> {
     this._about = { ...this._about, issuesLoading: true, issuesError: "" };
     try {
-      const issues = await fetchOpenGitHubIssues(this.repoMeta.githubRepo);
+      const issues = await fetchOpenGitHubIssues(this.repoMeta.githubRepo, false, this.hass);
       this._about = { ...this._about, issues, issuesLoading: false };
     } catch (err) {
       this._about = {
