@@ -144,6 +144,7 @@ The router can send its log and its traffic data to Home Assistant by itself, so
 
 - **Several routers can use the same port.** Each entry only receives the messages of its own router, and other integrations that use the library can share the port too. If something else holds the port, a repair issue says so.
 - **Only the configured router is accepted**, by the address or host name of its entry. A router that sends from another of its addresses is not heard.
+- **NetFlow records with running totals are left out** of the summary. Some IPFIX exporters send the bytes since a flow began instead of the bytes since the last record, which must not be added up.
 - **UDP senders can be forged.** Treat an event as a hint, not as proof.
 
 To send the log, on the router (or in LuCI under **System > System > Logging**):

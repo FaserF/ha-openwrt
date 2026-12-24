@@ -5,6 +5,7 @@ import contextlib
 import socket
 import struct
 from collections.abc import Generator
+from dataclasses import replace
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -142,6 +143,18 @@ async def test_dhcp_lease_fires_only_for_a_new_address(port: int) -> None:
     assert events[0]["client_name"] == "phone"
 
 
+async def test_dhcp_renewal_stays_quiet_after_the_cooldown(port: int) -> None:
+    """The rule reports an unchanged state again after a day, the event does not."""
+    rule = replace(push_receiver.DHCP_LEASE_RULE, cooldown=0)
+    with patch.object(push_receiver, "EVENT_RULES", (rule,)):
+        manager = make_manager(enable_syslog=True, syslog_port=port)
+    async with running(manager):
+        await send(port, DHCP % 10, DHCP % 10, DHCP % 11, DHCP % 11)
+    events = fired(manager, EVENT_SYSLOG_EVENT)
+    assert [e["state"] for e in events] == ["192.0.2.10", "192.0.2.11"]
+    assert manager.syslog_events == 2
+
+
 async def test_every_line_fires_when_asked_for(port: int) -> None:
     """The opt-in event keeps the shape it had, also without a priority."""
     manager = make_manager(
@@ -197,6 +210,16 @@ async def test_ipfix_flows_are_counted_and_summed_up(port: int) -> None:
         "TCP": {"flows": 1, "bytes": 1000},
         "UDP": {"flows": 1, "bytes": 500},
     }
+
+
+async def test_stop_reports_the_started_minute(port: int) -> None:
+    """An unload loses no flows, also not those still on their way."""
+    manager = make_manager(enable_netflow=True, netflow_port=port)
+    async with running(manager):
+        await send(port, ipfix_packet())
+        assert not fired(manager, EVENT_NETFLOW_SUMMARY)
+    (event,) = fired(manager, EVENT_NETFLOW_SUMMARY)
+    assert event["flows"] == 2
 
 
 async def test_busy_port_raises_an_issue_and_recovers(

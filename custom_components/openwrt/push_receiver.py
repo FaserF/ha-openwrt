@@ -70,8 +70,8 @@ PROTOCOL_NAMES: Final = {
     58: "ICMPv6",
 }
 
-# A client got an address it did not have before. Renewals of the same address
-# repeat the state and stay quiet.
+# A client got an address it did not have before. The rule reports a renewal of
+# the same address again after the cooldown; _fire_syslog_events leaves it out.
 DHCP_LEASE_RULE: Final = asnf.EventRule(
     "dhcp_lease",
     match={"event": "DHCPACK", "client_ip": re.compile(".")},
@@ -161,6 +161,8 @@ class OpenWrtPushManager:
         async with self._lock:
             while self._handles:
                 await self._handles.popitem()[1].close()
+            # Closing delivered what was still queued: report the started minute.
+            self._fire_netflow_summary()
             for kind in self._errors:
                 async_delete_receiver_port_repair(self.hass, self.entry, kind)
             self._errors.clear()
@@ -271,6 +273,8 @@ class OpenWrtPushManager:
     def _fire_syslog_events(self, events: Iterable[asnf.Event]) -> None:
         """Fire what the rules found."""
         for event in events:
+            if event.rule == DHCP_LEASE_RULE.name and event.state == event.previous:
+                continue
             self.syslog_events += 1
             sample = event.sample
             self.hass.bus.async_fire(
@@ -300,9 +304,7 @@ class OpenWrtPushManager:
         self._flows.add(batch)
 
     def _fire_netflow_summary(self) -> None:
-        """Fire one event for the last minute, if the router reported traffic."""
-        if NETFLOW not in self._handles:
-            return
+        """Fire one event for the current window, if the router reported traffic."""
         summary = self._flows.rotate()
         versions = sorted(self._netflow_versions)
         self._netflow_versions.clear()
