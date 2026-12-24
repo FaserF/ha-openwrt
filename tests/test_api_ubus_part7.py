@@ -180,6 +180,30 @@ async def test_ubus_wireless_hostapd_only_keeps_every_interface(
         ubus_client.coordinator.data.wireless_interfaces = interfaces
 
 
+async def test_ubus_wireless_hostapd_only_follows_changes(
+    ubus_client: UbusClient,
+) -> None:
+    """Test that cached data doesn't undo a new SSID or band from hostapd."""
+    call = router_call(iwinfo=False)
+    with patch.object(ubus_client, "_call", call):
+        previous = await ubus_client.get_wireless_interfaces()
+    ubus_client.coordinator = MagicMock(data=OpenWrtData(wireless_interfaces=previous))
+
+    changed = {"phy0-ap0": ("Example-Renamed", 2437, "", 0)}
+    with (
+        patch.dict(INTERFACES, changed),
+        patch.object(ubus_client, "_call", call),
+    ):
+        interfaces = await ubus_client.get_wireless_interfaces()
+
+    wifi = next(wifi for wifi in interfaces if wifi.name == "phy0-ap0")
+    assert (wifi.ssid, wifi.frequency, wifi.band) == (
+        "Example-Renamed",
+        "2437",
+        "2.4 GHz",
+    )
+
+
 async def test_ubus_wireless_logs_network_wireless_error(
     ubus_client: UbusClient, caplog: pytest.LogCaptureFixture
 ) -> None:

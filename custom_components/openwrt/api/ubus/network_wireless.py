@@ -406,10 +406,10 @@ class UbusNetworkWirelessMixin:
                 ):
                     for prev_wifi in self.coordinator.data.wireless_interfaces:
                         if prev_wifi.name == wifi.name:
-                            wifi.ssid = prev_wifi.ssid
+                            wifi.ssid = wifi.ssid or prev_wifi.ssid
                             wifi.mac_address = prev_wifi.mac_address
                             wifi.channel = prev_wifi.channel
-                            wifi.frequency = prev_wifi.frequency
+                            wifi.frequency = wifi.frequency or prev_wifi.frequency
                             wifi.signal = prev_wifi.signal
                             wifi.noise = prev_wifi.noise
                             wifi.bitrate = prev_wifi.bitrate
@@ -427,7 +427,7 @@ class UbusNetworkWirelessMixin:
                             wifi.mesh_fwding = prev_wifi.mesh_fwding
                             wifi.ifname = prev_wifi.ifname
                             wifi.section = prev_wifi.section
-                            wifi.band = prev_wifi.band
+                            wifi.band = wifi.band or prev_wifi.band
                             wifi.width = prev_wifi.width
                             wifi.standard = prev_wifi.standard
                             break
