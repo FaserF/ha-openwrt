@@ -116,6 +116,8 @@ class UbusDevicesHostapdMixin:
                 dev.rx_bytes = bytes_data.get("rx", 0)
                 dev.tx_bytes = bytes_data.get("tx", 0)
 
+            if not dev.signal:
+                dev.signal = client_data.get("signal", 0)
             if not dev.rx_rate:
                 dev.rx_rate = self._get_assoc_rate(client_data, "rx")
             if not dev.tx_rate:

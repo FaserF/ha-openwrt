@@ -99,9 +99,13 @@ class UbusNetworkWirelessMixin:
                                 iface_names.add(section)
                             if ifname and ifname != iface_name:
                                 iface_names.add(ifname)
-            except UbusError:
+            except UbusError as err:
+                # OpenWrt's ucode netifd rejects this call over HTTP with code 2
+                # (invalid argument), whatever the ACL: uhttpd adds the session
+                # id to the arguments and netifd accepts only declared ones.
                 _LOGGER.debug(
-                    "network.wireless status call failed, trying UCI fallback"
+                    "network.wireless status call failed (%s), trying UCI fallback",
+                    err,
                 )
             try:
                 uci_wireless = await self._call("uci", "get", {"config": "wireless"})
@@ -232,6 +236,7 @@ class UbusNetworkWirelessMixin:
 
                 # Check if any existing interface from UCI matches this physical device
                 found_match = False
+                h_ssid = ""
                 try:
                     info = await self._call("iwinfo", "info", {"device": name})
                     if info and info.get("ssid"):
@@ -264,15 +269,15 @@ class UbusNetworkWirelessMixin:
                             and isinstance(h_status, dict)
                             and h_status.get("ssid")
                         ):
-                            h_ssid = h_status.get("ssid")
+                            h_ssid = str(h_status["ssid"])
                             for wifi in interfaces:
                                 if (
                                     not wifi.ifname or wifi.ifname == wifi.section
                                 ) and (wifi.ssid == h_ssid or not wifi.ssid):
                                     wifi.name = name
                                     wifi.ifname = name
-                                    if not wifi.ssid and h_ssid:
-                                        wifi.ssid = str(h_ssid)
+                                    if not wifi.ssid:
+                                        wifi.ssid = h_ssid
                                     iface_names.add(name)
                                     found_match = True
                                     break
@@ -280,8 +285,11 @@ class UbusNetworkWirelessMixin:
                         pass
 
                 if not found_match:
-                    # Found a new interface not in UCI status
-                    wifi = WirelessInterface(name=name, enabled=True, up=True)
+                    # Found a new interface not in UCI status. Set ifname, or the
+                    # next candidate would match and overwrite this entry.
+                    wifi = WirelessInterface(
+                        name=name, ifname=name, ssid=h_ssid, enabled=True, up=True
+                    )
                     interfaces.append(wifi)
                     iface_names.add(name)
         except Exception as err:
