@@ -8,6 +8,7 @@ integrations, or imported directly when running inside ``repo-template``).
 
 from __future__ import annotations
 
+import inspect
 import json
 import logging
 import shutil
@@ -139,6 +140,7 @@ class GitHubReleaseCache:
         self,
         cache_path: str | Path | None = None,
         *,
+        lazy: bool = False,
         latest_version: str | None = None,
         release_url: str | None = None,
         release_notes: str | None = None,
@@ -147,7 +149,7 @@ class GitHubReleaseCache:
         fetched_at: float = 0.0,
         rate_limited_until: float = 0.0,
     ) -> None:
-        self.store = UpdateCacheStore(cache_path)
+        self.store = UpdateCacheStore(cache_path, lazy=lazy)
         self.latest_version = latest_version
         self.release_url = release_url
         self.release_notes = release_notes
@@ -182,15 +184,53 @@ async def async_fetch_github_release(
     require_asset: bool = False,
     exact_asset: str | None = None,
     skip_version: str | None = None,
+    hass: Any = None,
+    entry: Any = None,
+    github_token: str | None = None,
+    sentinel_proxy: Any = None,
 ) -> GitHubReleaseCache:
     """Check GitHub releases with ETag, persisted cache, backoff, and fallbacks."""
+    resolved_token = github_token
+    resolved_proxy = sentinel_proxy
+    if resolved_token is None and entry is not None:
+        try:
+            from .github_api_base import get_entry_github_token
+
+            resolved_token = get_entry_github_token(entry)
+        except ImportError:
+            raw = (getattr(entry, "options", None) or {}).get("github_token") or (
+                getattr(entry, "data", None) or {}
+            ).get("github_token")
+            resolved_token = str(raw or "").strip() or None
+    if resolved_proxy is None and hass is not None:
+        try:
+            from .github_api_base import make_sentinel_proxy_fn
+
+            resolved_proxy = make_sentinel_proxy_fn(hass)
+        except ImportError:
+            resolved_proxy = None
+    checker_kwargs: dict[str, Any] = {
+        "app_name": user_agent,
+        "ttl_seconds": float(ttl_seconds),
+        "manual_cooldown_seconds": float(DEFAULT_MANUAL_COOLDOWN_SECONDS),
+        "timeout_seconds": float(timeout_seconds),
+    }
+    try:
+        params = inspect.signature(UpdateChecker.__init__).parameters
+        accepts_var_kw = any(
+            p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values()
+        )
+    except (TypeError, ValueError):
+        params = {}
+        accepts_var_kw = False
+    if accepts_var_kw or "github_token" in params:
+        checker_kwargs["github_token"] = resolved_token
+    if accepts_var_kw or "sentinel_proxy" in params:
+        checker_kwargs["sentinel_proxy"] = resolved_proxy
     checker = UpdateChecker(
         AiohttpTransport(session),
         cache.store,
-        app_name=user_agent,
-        ttl_seconds=float(ttl_seconds),
-        manual_cooldown_seconds=float(DEFAULT_MANUAL_COOLDOWN_SECONDS),
-        timeout_seconds=float(timeout_seconds),
+        **checker_kwargs,
     )
     result = await checker.check(
         owner_repo,
