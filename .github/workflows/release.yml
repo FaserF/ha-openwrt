@@ -97,7 +97,7 @@ permissions:
 
 jobs:
   release:
-    uses: FaserF/repo-template/.github/workflows/reusable-release.yml@v8
+    uses: FaserF/repo-template/.github/workflows/reusable-release.yml@v11
     with:
       tag_name: ${{ github.event_name == 'push' && github.ref_name || '' }}
       channel: ${{ github.event_name == 'workflow_dispatch' && inputs.channel || 'stable' }}
@@ -111,5 +111,5 @@ jobs:
       post_dev_bump: ${{ github.event_name == 'workflow_dispatch' && inputs.post_dev_bump || 'auto' }}
       verify_mode: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_mode || 'auto' }}
       skip_gates: ${{ github.event_name == 'workflow_dispatch' && inputs.skip_gates || false }}
-      template_ref: "v8"
+      template_ref: "v11"
     secrets: inherit

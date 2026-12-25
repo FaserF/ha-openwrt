@@ -10,14 +10,22 @@ export {
   renderAreaTimeChartSvg,
   renderBarComparison,
   renderDonutChartSvg,
+  renderMultiSeriesAreaChart,
+  renderPairedBarChart,
   renderSparklineSvg,
+  renderStackedMonthlyBarChart,
   type AreaTimeChartOptions,
   type BarComparisonItem,
   type BarComparisonOptions,
   type ChartPoint,
   type DonutChartOptions,
   type DonutSegment,
+  type MultiSeriesAreaChartOptions,
+  type MultiSeriesLine,
+  type PairedBarChartOptions,
+  type PairedBarItem,
   type SparklineOptions,
+  type StackedMonthBar,
 } from "@faserf/ui-core";
 
 export const haChartStyles = css`

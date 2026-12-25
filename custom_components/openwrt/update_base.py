@@ -232,6 +232,12 @@ async def async_fetch_github_release(
         cache.store,
         **checker_kwargs,
     )
+    if hass is not None and hasattr(hass, "async_add_executor_job"):
+        store_load = getattr(cache.store, "load", None)
+        if callable(store_load):
+            maybe = hass.async_add_executor_job(store_load)
+            if inspect.isawaitable(maybe):
+                await maybe
     result = await checker.check(
         owner_repo,
         installed_version=installed_version,

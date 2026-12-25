@@ -5,10 +5,11 @@
  */
 import type { ConnectivityState } from "./network-supervisor";
 
+/** Exact sRGB parity with `dark.{ok,warn,err}` in `faserf-tokens.json` for Canvas 2D. */
 const STATUS_COLORS: Record<ConnectivityState, string> = {
-  online: "#10b981",
-  connecting: "#f59e0b",
-  offline: "#f43f5e",
+  online: "#4ac06c",
+  connecting: "#f5a91f",
+  offline: "#f75d59",
 };
 
 let originalHref: string | null = null;

@@ -1,24 +1,14 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 
 /**
- * Native-feeling mobile bottom sheet that automatically morphs into a centered
+ * Native `<dialog>` mobile bottom sheet that automatically morphs into a centered
  * glass modal on desktop (>= 720px).
  */
 export const haBottomSheetStyles = css`
-  .ha-sheet-backdrop {
+  dialog.ha-sheet-dialog {
     position: fixed;
-    inset: 0;
-    z-index: 80;
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    background: rgba(0, 0, 0, 0.56);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    animation: ha-sheet-fade 160ms ease both;
-  }
-
-  .ha-sheet-panel {
+    inset: auto 0 0 0;
+    margin: 0 auto;
     width: 100%;
     max-width: 600px;
     max-height: min(88dvh, 820px);
@@ -26,27 +16,70 @@ export const haBottomSheetStyles = css`
     flex-direction: column;
     border-radius: 22px 22px 0 0;
     background: var(--ha-ui-sheet-bg, var(--surface));
+    color: var(--primary-text-color, var(--faserf-text));
     border: 1px solid var(--ha-ui-glass-border);
     border-bottom: none;
-    box-shadow: var(--faserf-sheet-shadow, 0 -10px 40px rgba(0, 0, 0, 0.36));
+    box-shadow: var(--faserf-sheet-shadow, var(--faserf-shadow-4));
     padding: 8px 18px calc(18px + env(safe-area-inset-bottom, 0px));
     overflow: hidden;
-    animation: ha-sheet-up 240ms var(--ha-ui-spring) both;
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    transition:
+      opacity 220ms var(--ha-ui-spring),
+      transform 260ms var(--ha-ui-spring),
+      overlay 220ms allow-discrete,
+      display 220ms allow-discrete;
+  }
+
+  dialog.ha-sheet-dialog::backdrop {
+    background: var(--faserf-overlay, rgba(0, 0, 0, 0.56));
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    opacity: 1;
+    transition:
+      opacity 200ms ease,
+      overlay 200ms allow-discrete,
+      display 200ms allow-discrete;
+  }
+
+  @starting-style {
+    dialog.ha-sheet-dialog[open] {
+      opacity: 0;
+      transform: translate3d(0, 28px, 0);
+    }
+    dialog.ha-sheet-dialog[open]::backdrop {
+      opacity: 0;
+    }
   }
 
   @media (min-width: 720px) {
-    .ha-sheet-backdrop {
-      align-items: center;
-      padding: 20px;
-    }
-
-    .ha-sheet-panel {
-      width: min(620px, 100%);
-      max-height: min(86vh, 780px);
+    dialog.ha-sheet-dialog {
+      inset: 0;
+      margin: auto;
+      width: min(620px, calc(100vw - 40px));
+      max-height: min(86dvh, 780px);
       border-radius: 20px;
       border-bottom: 1px solid var(--ha-ui-glass-border);
       padding: 18px 22px 22px;
-      animation: ha-modal-in 220ms var(--ha-ui-spring) both;
+    }
+
+    @starting-style {
+      dialog.ha-sheet-dialog[open] {
+        opacity: 0;
+        transform: translate3d(0, 12px, 0) scale(0.97);
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    dialog.ha-sheet-dialog,
+    dialog.ha-sheet-dialog::backdrop {
+      transition: none;
+      transform: none;
+    }
+    dialog.ha-sheet-dialog::backdrop {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
     }
   }
 
@@ -92,7 +125,7 @@ export const haBottomSheetStyles = css`
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
-    padding-right: 2px;
+    padding-inline-end: 2px;
   }
 
   .ha-sheet-footer {
@@ -104,16 +137,6 @@ export const haBottomSheetStyles = css`
     border-top: 1px solid var(--ha-ui-hairline, var(--border));
     flex-shrink: 0;
   }
-
-  @keyframes ha-sheet-fade {
-    from { opacity: 0; }
-    to { opacity: 1; }
-  }
-
-  @keyframes ha-sheet-up {
-    from { transform: translate3d(0, 32px, 0); opacity: 0.6; }
-    to { transform: translate3d(0, 0, 0); opacity: 1; }
-  }
 `;
 
 export interface BottomSheetOptions {
@@ -124,41 +147,81 @@ export interface BottomSheetOptions {
   body: TemplateResult;
   footer?: TemplateResult;
   closeLabel?: string;
+  id?: string;
 }
 
-/** Render an accessible mobile Bottom Sheet / desktop Glass Modal. */
+const SHEET_RETURN_FOCUS = new WeakMap<HTMLDialogElement, HTMLElement>();
+
+function getDeepActive(): HTMLElement | null {
+  let active: Element | null = globalThis.document?.activeElement ?? null;
+  while (active && "shadowRoot" in active && (active as HTMLElement).shadowRoot?.activeElement) {
+    active = (active as HTMLElement).shadowRoot!.activeElement;
+  }
+  return active as HTMLElement | null;
+}
+
+function handleSheetClose(dlg: HTMLDialogElement, onClose: () => void): void {
+  const prev = SHEET_RETURN_FOCUS.get(dlg);
+  SHEET_RETURN_FOCUS.delete(dlg);
+  if (dlg.open && typeof dlg.close === "function") dlg.close();
+  onClose();
+  prev?.focus?.();
+}
+
+/** Render an accessible native `<dialog>` Bottom Sheet / desktop Glass Modal. */
 export function renderBottomSheet(opts: BottomSheetOptions): TemplateResult {
   if (!opts.open) return html`${nothing}`;
+  const titleId = `${opts.id ?? "ha-sheet"}-title`;
   return html`
-    <div
-      class="ha-sheet-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label=${opts.title}
+    <dialog
+      class="ha-sheet-dialog"
+      open
+      aria-labelledby=${titleId}
+      @cancel=${(e: Event) => {
+        e.preventDefault();
+        handleSheetClose(e.currentTarget as HTMLDialogElement, opts.onClose);
+      }}
+      @keydown=${(e: KeyboardEvent) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          handleSheetClose(e.currentTarget as HTMLDialogElement, opts.onClose);
+        }
+      }}
       @click=${(e: Event) => {
-        if (e.target === e.currentTarget) opts.onClose();
+        if (e.target === e.currentTarget) {
+          handleSheetClose(e.currentTarget as HTMLDialogElement, opts.onClose);
+        }
+      }}
+      @focusin=${(e: Event) => {
+        const dlg = e.currentTarget as HTMLDialogElement;
+        if (!SHEET_RETURN_FOCUS.has(dlg)) {
+          const prev = getDeepActive();
+          if (prev && prev !== dlg && !dlg.contains(prev)) SHEET_RETURN_FOCUS.set(dlg, prev);
+        }
       }}
     >
-      <div class="ha-sheet-panel">
-        <div class="ha-sheet-handle" aria-hidden="true"></div>
-        <div class="ha-sheet-head">
-          <div>
-            <h2 class="ha-sheet-title">${opts.title}</h2>
-            ${opts.subtitle ? html`<p class="ha-sheet-subtitle">${opts.subtitle}</p>` : nothing}
-          </div>
-          <button
-            type="button"
-            class="ha-icon-btn"
-            aria-label=${opts.closeLabel ?? "Close"}
-            title=${opts.closeLabel ?? "Close"}
-            @click=${opts.onClose}
-          >
-            ✕
-          </button>
+      <div class="ha-sheet-handle" aria-hidden="true"></div>
+      <div class="ha-sheet-head">
+        <div>
+          <h2 id=${titleId} class="ha-sheet-title">${opts.title}</h2>
+          ${opts.subtitle ? html`<p class="ha-sheet-subtitle">${opts.subtitle}</p>` : nothing}
         </div>
-        <div class="ha-sheet-body">${opts.body}</div>
-        ${opts.footer ? html`<div class="ha-sheet-footer">${opts.footer}</div>` : nothing}
+        <button
+          type="button"
+          class="ha-icon-btn"
+          aria-label=${opts.closeLabel ?? "Close"}
+          title=${opts.closeLabel ?? "Close"}
+          @click=${(e: Event) => {
+            const dlg = (e.currentTarget as HTMLElement).closest("dialog") as HTMLDialogElement | null;
+            if (dlg) handleSheetClose(dlg, opts.onClose);
+            else opts.onClose();
+          }}
+        >
+          ✕
+        </button>
       </div>
-    </div>
+      <div class="ha-sheet-body">${opts.body}</div>
+      ${opts.footer ? html`<div class="ha-sheet-footer">${opts.footer}</div>` : nothing}
+    </dialog>
   `;
 }
