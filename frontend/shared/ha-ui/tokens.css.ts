@@ -44,9 +44,11 @@ export function setStoredFaserfPrivacy(hidden: boolean, host?: HTMLElement | nul
 export function getStoredFaserfTheme(): FaserfThemeId {
   try {
     const raw = globalThis.localStorage?.getItem(THEME_STORAGE_KEY);
-    if (raw === "auto" || raw === "light" || raw === "dark") return raw;
-    if (raw === "glass" || raw === "oled") return "dark";
-    if (raw === "minimal") return "light";
+    const oled = globalThis.localStorage?.getItem(OLED_STORAGE_KEY) === "1";
+    if (raw === "oled") return "oled";
+    if (raw === "dark" || raw === "glass") return oled ? "oled" : "dark";
+    if (raw === "auto") return "auto";
+    if (raw === "light" || raw === "minimal") return "light";
   } catch {
     // Storage unavailable in restricted WebViews
   }
@@ -64,9 +66,7 @@ export function setStoredFaserfTheme(theme: FaserfThemeId, host?: HTMLElement | 
   const oled = theme === "oled";
   try {
     globalThis.localStorage?.setItem(THEME_STORAGE_KEY, normalized);
-    if (oled) {
-      globalThis.localStorage?.setItem(OLED_STORAGE_KEY, "1");
-    }
+    globalThis.localStorage?.setItem(OLED_STORAGE_KEY, oled ? "1" : "0");
   } catch {
     // Ignore storage quota / sandbox restrictions
   }
@@ -74,13 +74,15 @@ export function setStoredFaserfTheme(theme: FaserfThemeId, host?: HTMLElement | 
     host.setAttribute("data-faserf-theme", normalized);
     if (oled) {
       host.setAttribute("data-faserf-oled", "");
+    } else {
+      host.removeAttribute("data-faserf-oled");
     }
   }
-  return normalized;
+  return oled ? "oled" : normalized;
 }
 
 /**
- * FaserF v8.2.0 HA-Native Lit Design Tokens.
+ * FaserF v11.1.0 HA-Native Lit Design Tokens.
  * Zero hardcoded hex fallbacks; consumes --faserf-* v5 tokens and lets HA
  * --primary-color override the accent only when [data-faserf-eco] is absent.
  */
@@ -98,6 +100,10 @@ export const haUiTokens = css`
     --ha-ui-glass-blur: var(--faserf-glass-blur, blur(26px) saturate(170%));
     --ha-ui-shadow-soft: var(--faserf-shadow-2, 0 6px 20px oklch(0 0 0 / 0.14));
     --ha-ui-shadow-float: var(--faserf-shadow-3, 0 14px 36px oklch(0 0 0 / 0.24));
+    --ha-ui-spatial-perspective: var(--faserf-spatial-perspective, 1200px);
+    --ha-ui-spatial-rim-top: var(--faserf-spatial-rim-top, oklch(1 0 0 / 0.14));
+    --ha-ui-shadow-spatial-card: var(--faserf-shadow-spatial-card, 0 2px 6px oklch(0 0 0 / 0.2), 0 14px 34px oklch(0 0 0 / 0.34), inset 0 1px 0 oklch(1 0 0 / 0.14));
+    --ha-ui-shadow-spatial-hero: var(--faserf-shadow-spatial-hero, 0 4px 12px oklch(0 0 0 / 0.28), 0 24px 60px oklch(0 0 0 / 0.46), inset 0 1px 0 oklch(1 0 0 / 0.14));
     --ha-ui-focus-ring: 0 0 0 2px var(--faserf-focus-ring, Highlight);
     --ha-list-padding: 8px 0;
     --ha-list-gap: 4px;
@@ -136,25 +142,25 @@ export const haUiTokens = css`
   :host([data-faserf-theme="light"]),
   :host([data-faserf-theme="minimal"]) {
     color-scheme: light;
-    --primary-background-color: var(--faserf-bg, oklch(0.975 0.006 250));
-    --ha-panel-background: var(--faserf-bg, oklch(0.975 0.006 250));
+    --primary-background-color: var(--faserf-bg, oklch(0.985 0 0));
+    --ha-panel-background: var(--faserf-bg, oklch(0.985 0 0));
     --card-background-color: var(--faserf-surface, oklch(1 0 0));
     --ha-card-background: var(--faserf-surface, oklch(1 0 0));
-    --primary-text-color: var(--faserf-text, oklch(0.205 0.025 258));
-    --secondary-text-color: var(--faserf-text-muted, oklch(0.42 0.024 256));
-    --divider-color: var(--faserf-border, oklch(0.86 0.012 252));
+    --primary-text-color: var(--faserf-text, oklch(0.141 0.005 286));
+    --secondary-text-color: var(--faserf-text-muted, oklch(0.442 0.015 286));
+    --divider-color: var(--faserf-border, oklch(0.141 0.005 286 / 0.08));
   }
 
   :host([data-faserf-theme="dark"]),
   :host([data-faserf-theme="glass"]) {
     color-scheme: dark;
-    --primary-background-color: var(--faserf-bg, oklch(0.145 0.016 255));
-    --ha-panel-background: var(--faserf-bg, oklch(0.145 0.016 255));
-    --card-background-color: var(--faserf-surface, oklch(0.19 0.018 255));
-    --ha-card-background: var(--faserf-surface, oklch(0.19 0.018 255));
-    --primary-text-color: var(--faserf-text, oklch(0.955 0.008 250));
-    --secondary-text-color: var(--faserf-text-muted, oklch(0.73 0.022 255));
-    --divider-color: var(--faserf-border, oklch(1 0 0 / 0.12));
+    --primary-background-color: var(--faserf-bg, oklch(0.141 0.005 286));
+    --ha-panel-background: var(--faserf-bg, oklch(0.141 0.005 286));
+    --card-background-color: var(--faserf-surface, oklch(0.178 0.006 286));
+    --ha-card-background: var(--faserf-surface, oklch(0.178 0.006 286));
+    --primary-text-color: var(--faserf-text, oklch(0.985 0 0));
+    --secondary-text-color: var(--faserf-text-muted, oklch(0.712 0.012 286));
+    --divider-color: var(--faserf-border, oklch(1 0 0 / 0.08));
   }
 
   :host([data-faserf-theme="dark"][data-faserf-oled]),
@@ -172,7 +178,6 @@ export const haUiTokens = css`
   .gpu-layer {
     transform: translate3d(0, 0, 0);
     backface-visibility: hidden;
-    will-change: transform, opacity;
     contain: layout style;
   }
 

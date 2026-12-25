@@ -68,7 +68,7 @@ class UpdateCacheStore:
     """Thread-safe JSON file cache written atomically via temp file + os.replace."""
 
     def __init__(
-        self, cache_path: str | Path | None = None, *, lazy: bool = False
+        self, cache_path: str | Path | None = None, *, lazy: bool = True
     ) -> None:
         self.cache_path = Path(cache_path) if cache_path is not None else None
         self._lock = threading.Lock()

@@ -15,14 +15,18 @@ on:
       - "pubspec.yaml"
       - "**/*.csproj"
 
+concurrency:
+  group: manual-bump-guard-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
   actions: write
 
 jobs:
   guard:
-    uses: FaserF/repo-template/.github/workflows/reusable-manual-bump-guard.yml@v8
+    uses: FaserF/repo-template/.github/workflows/reusable-manual-bump-guard.yml@v11
     with:
       release_workflow: "release.yml"
-      template_ref: "v8"
+      template_ref: "v11"
     secrets: inherit

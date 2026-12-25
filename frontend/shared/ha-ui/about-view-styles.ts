@@ -148,12 +148,14 @@ export function renderOwnerLinks(codeowners: string[]): TemplateResult {
   })}`;
 }
 
-export function renderPersistentFooter(de: boolean): TemplateResult {
+export function renderPersistentFooter(de: boolean, sponsorUrl?: string): TemplateResult {
   return html`
     <footer class="ha-about-footer" data-faserf-footer>
       <div>
         <a href="https://github.com/FaserF" target="_blank" rel="noopener noreferrer" data-faserf-footer-profile>@FaserF ↗</a>
-        <a href="https://fabiseitz.de/sponsor.html" target="_blank" rel="noopener noreferrer" data-faserf-footer-sponsor>♥ ${de ? "Unterstützen / Spenden" : "Support / Donate"}</a>
+        ${sponsorUrl
+          ? html`<a href=${sponsorUrl} target="_blank" rel="noopener noreferrer" data-faserf-footer-sponsor>♥ ${de ? "Unterstützen / Spenden" : "Support / Donate"}</a>`
+          : ""}
         <a href="https://github.com/FaserF/repo-template" target="_blank" rel="noopener noreferrer" data-faserf-footer-attribution>FaserF/repo-template</a>
       </div>
       <div data-faserf-ai-notice style="margin-top:6px;opacity:0.82;">

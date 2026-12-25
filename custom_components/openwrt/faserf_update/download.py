@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import time
 from collections.abc import Callable
@@ -75,9 +76,13 @@ async def async_download_verified(
         raise ValueError(f"Disallowed download URL host: {url}")
 
     assert isinstance(session, aiohttp.ClientSession)
-    dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_name(f"{dest.name}.part")
-    existing = part.stat().st_size if part.is_file() else 0
+
+    def _prepare_part() -> int:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        return part.stat().st_size if part.is_file() else 0
+
+    existing = await asyncio.to_thread(_prepare_part)
     headers: dict[str, str] = {"User-Agent": "faserf-update/8.4.0"}
     mode = "wb"
     downloaded = 0
@@ -97,7 +102,7 @@ async def async_download_verified(
         if not is_allowed_download_url(str(resp.url), allowed_hosts):
             raise ValueError(f"Redirected to disallowed host: {resp.url}")
         if resp.status == 416:
-            part.unlink(missing_ok=True)
+            await asyncio.to_thread(part.unlink, True)
             raise RuntimeError("Range not satisfiable; retry from byte 0")
         if resp.status not in (200, 206):
             raise RuntimeError(f"Download failed with HTTP {resp.status}")
@@ -113,14 +118,17 @@ async def async_download_verified(
         if total > max_bytes:
             raise ValueError(f"Download size {total} exceeds limit {max_bytes}")
 
-        with part.open(mode) as fh:
+        fh = await asyncio.to_thread(part.open, mode)
+        try:
             async for chunk in resp.content.iter_chunked(65536):
                 if is_cancelled and is_cancelled():
                     raise RuntimeError("Download cancelled")
-                fh.write(chunk)
+                await asyncio.to_thread(fh.write, chunk)
                 downloaded += len(chunk)
                 if downloaded > max_bytes:
-                    part.unlink(missing_ok=True)
+                    await asyncio.to_thread(fh.close)
+                    fh = None
+                    await asyncio.to_thread(part.unlink, True)
                     raise ValueError(f"Download exceeded limit {max_bytes}")
                 now = time.monotonic()
                 if on_progress and (
@@ -138,6 +146,9 @@ async def async_download_verified(
                             bytes_per_second=downloaded / elapsed,
                         )
                     )
+        finally:
+            if fh is not None:
+                await asyncio.to_thread(fh.close)
 
     if on_progress:
         on_progress(
@@ -150,11 +161,11 @@ async def async_download_verified(
         )
 
     if expected_size > 0 and downloaded != expected_size:
-        part.unlink(missing_ok=True)
+        await asyncio.to_thread(part.unlink, True)
         raise ValueError(f"Size mismatch: expected {expected_size}, got {downloaded}")
-    if not verify_sha256(part, expected_sha256):
-        part.unlink(missing_ok=True)
+    if not await asyncio.to_thread(verify_sha256, part, expected_sha256):
+        await asyncio.to_thread(part.unlink, True)
         raise ValueError("SHA-256 verification failed")
 
-    part.replace(dest)
+    await asyncio.to_thread(part.replace, dest)
     return dest

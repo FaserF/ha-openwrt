@@ -38,7 +38,7 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
 
 permissions:
   contents: write
@@ -47,11 +47,11 @@ permissions:
 
 jobs:
   ci:
-    uses: FaserF/repo-template/.github/workflows/reusable-ci.yml@v8
+    uses: FaserF/repo-template/.github/workflows/reusable-ci.yml@v11
     with:
       project_type: "ha-integration"
       tier: ${{ github.event.inputs.tier || 'auto' }}
       run_live_e2e: ${{ github.event.inputs.run_live_e2e || 'auto' }}
       min_coverage: 65
-      template_ref: "v8"
+      template_ref: "v11"
     secrets: inherit

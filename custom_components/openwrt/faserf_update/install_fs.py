@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import shutil
@@ -10,6 +11,29 @@ import zipfile
 from pathlib import Path
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def is_owned_integration(target_dir: Path, *, owner: str = "faserf") -> bool:
+    """Return True if target_dir does not exist or belongs to the expected owner."""
+    if not target_dir.is_dir():
+        return True
+    manifest_path = target_dir / "manifest.json"
+    if not manifest_path.is_file():
+        return True
+    try:
+        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(data, dict):
+        return False
+    owner_low = owner.lower()
+    codeowners = data.get("codeowners") or []
+    if isinstance(codeowners, list) and any(
+        owner_low in str(item).lower() for item in codeowners
+    ):
+        return True
+    docs = str(data.get("documentation") or "").lower()
+    return f"github.com/{owner_low}/" in docs
 
 
 def extract_zip_safe(zip_path: Path, stage_dir: Path) -> Path:

@@ -1,38 +1,36 @@
 <!-- readme:header-start -->
 <!-- ha-marketplace:exclude-start -->
 <p align="center">
-  <img src="https://capsule-render.vercel.app/api?type=waving&color=03a9f4&height=200&section=header&text=OpenWrt&fontSize=44&fontColor=ffffff&fontAlignY=40&desc=Home%20Assistant%20integration%20for%20OpenWrt%20devices&descAlignY=68&descSize=18" alt="OpenWrt Banner" width="100%">
+  <img src="https://opengraph.githubassets.com/1/FaserF/ha-openwrt" alt="OpenWrt Banner" width="100%">
 </p>
 <!-- ha-marketplace:exclude-end -->
 
 # OpenWrt
 
 <!-- ha-marketplace:exclude-start -->
-[![CI](https://github.com/FaserF/ha-openwrt/actions/workflows/ci.yml/badge.svg)](https://github.com/FaserF/ha-openwrt/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/FaserF/ha-openwrt/ci.yml?label=CI&style=flat-square)](https://github.com/FaserF/ha-openwrt/actions/workflows/ci.yml)
 [![Downloads (Current release)](https://img.shields.io/github/downloads/FaserF/ha-openwrt/latest/openwrt.zip?label=Downloads%20(Current%20release)&style=flat-square)](https://github.com/FaserF/ha-openwrt/releases)
 [![GitHub Release](https://img.shields.io/github/v/release/FaserF/ha-openwrt?style=flat-square)](https://github.com/FaserF/ha-openwrt/releases)
 [![License](https://img.shields.io/github/license/FaserF/ha-openwrt.svg?style=flat-square)](LICENSE)
 [![Home Assistant Marketplace (fka HACS)](https://img.shields.io/badge/HA-Marketplace-blue.svg?style=flat-square)](https://my.home-assistant.io/redirect/marketplace_repository/?repository=FaserF/ha-openwrt&category=integration)
 [![Add to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=openwrt)
-[![Documentation](https://img.shields.io/badge/docs-Astro_Starlight-blue.svg?style=flat-square)](https://faserf.github.io/ha-openwrt/)
+[![Documentation](https://img.shields.io/badge/docs-Astro_7_Flagship-blue.svg?style=flat-square)](https://faserf.github.io/ha-openwrt/)
+[![Live Demo](https://img.shields.io/badge/demo-Live_Playground-10b981.svg?style=flat-square)](https://faserf.github.io/ha-openwrt/demo/)
 <!-- ha-marketplace:exclude-end -->
 
 Home Assistant integration for OpenWrt devices
 
 ## 🧭 Quick Links
 
-| | | | |
-| :--- | :--- | :--- | :--- |
-| [📖 Docs](https://faserf.github.io/ha-openwrt/) | [✨ Features](#-features) | [📦 Installation](#-installation) | [🐛 Issues](https://github.com/FaserF/ha-openwrt/issues) |
-| [🏠 All HA Projects](https://fabiseitz.de/ha) | [🤝 Contributing](#-contributing) | [❤️ Support](#-support-this-project) | [📄 License](#-license) |
+[📖 Docs](https://faserf.github.io/ha-openwrt/) · [✨ Features](#-features) · [📦 Installation](#-installation) · [🐛 Issues](https://github.com/FaserF/ha-openwrt/issues) · [🏠 All HA Projects](https://fabiseitz.de/ha) · [🤝 Contributing](#-contributing) · [❤️ Support](#-support-this-project) · [📄 License](#-license)
 <!-- readme:header-end -->
 
 <!-- readme:docs-start -->
-## 📖 Documentation & Guides
+## 📖 Website, Live Demo & Documentation
 
-> Browse the interactive documentation UI at **[https://faserf.github.io/ha-openwrt/](https://faserf.github.io/ha-openwrt/)** — featuring full-text search, dark/light mode, configuration guides, and FAQ.
+> Explore the website & interactive documentation at **[https://faserf.github.io/ha-openwrt/](https://faserf.github.io/ha-openwrt/)** — featuring full-text search, dark/light mode, configuration guides, and FAQ.
 
-[📦 Installation](https://faserf.github.io/ha-openwrt/installation/) · [⚙️ Configuration](https://faserf.github.io/ha-openwrt/configuration/) · [🛠️ Troubleshooting](https://faserf.github.io/ha-openwrt/troubleshooting/) · [🧪 Development](https://faserf.github.io/ha-openwrt/development/) · [🛡️ Security](https://faserf.github.io/ha-openwrt/security/) · [📄 Automations](https://faserf.github.io/ha-openwrt/automations/) · [📄 Community Announcement](https://faserf.github.io/ha-openwrt/community-announcement/) · [📄 Device Tracking](https://faserf.github.io/ha-openwrt/device-tracking/)
+[🚀 Live Demo](https://faserf.github.io/ha-openwrt/demo/) · [📦 Installation](https://faserf.github.io/ha-openwrt/docs/installation/) · [⚙️ Configuration](https://faserf.github.io/ha-openwrt/docs/configuration/) · [🛠️ Troubleshooting](https://faserf.github.io/ha-openwrt/docs/troubleshooting/) · [🧪 Development](https://faserf.github.io/ha-openwrt/docs/development/) · [🛡️ Security](https://faserf.github.io/ha-openwrt/docs/security/) · [📄 Automations](https://faserf.github.io/ha-openwrt/docs/automations/) · [📄 Community Announcement](https://faserf.github.io/ha-openwrt/docs/community-announcement/)
 <!-- readme:docs-end -->
 
 <!-- readme:custom-start -->

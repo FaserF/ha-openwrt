@@ -255,13 +255,16 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
 
     async def async_will_remove_from_hass(self) -> None:
         if callable(self._unsub_interval):
-            self._unsub_interval()
+            unsub_interval = self._unsub_interval
             self._unsub_interval = None
+            unsub_interval()
         if callable(self._unsub_start):
-            self._unsub_start()
+            unsub_start = self._unsub_start
             self._unsub_start = None
+            unsub_start()
 
     async def _async_refresh_callback(self, _now: Any = None) -> None:
+        self._unsub_start = None
         await self.async_update()
         self.async_write_ha_state()
 
@@ -405,7 +408,11 @@ async def async_setup_self_update(
         and hasattr(hass, "bus")
     ):
 
+        started_fired = False
+
         async def _async_deferred_setup(_event: Any = None) -> None:
+            nonlocal started_fired
+            started_fired = True
             _register_self_update_entity(
                 hass,
                 entry,
@@ -420,7 +427,12 @@ async def async_setup_self_update(
             EVENT_HOMEASSISTANT_STARTED, _async_deferred_setup
         )
         if hasattr(entry, "async_on_unload") and callable(unsub):
-            entry.async_on_unload(unsub)
+
+            def _safe_unsub_start() -> None:
+                if not started_fired:
+                    unsub()
+
+            entry.async_on_unload(_safe_unsub_start)
         return False
 
     return _register_self_update_entity(
