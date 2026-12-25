@@ -59,7 +59,7 @@ export function renderOpenWrtClients(
   ];
 
   return html`
-    <div class="ha-tab-enter" style="display:flex;flex-direction:column;gap:12px">
+    <div class="ha-tab-enter ow-stack">
       ${renderSearchFilterBar({
         query,
         placeholder: t.searchClients,
@@ -70,9 +70,7 @@ export function renderOpenWrtClients(
         countLabel: `${filtered.length} ${t.shown}`,
       })}
 
-      <div
-        style="padding:12px;border-radius:var(--faserf-radius-lg,16px);background:var(--faserf-surface,var(--surface));border:1px solid var(--faserf-border,var(--border));box-shadow:var(--faserf-shadow-1)"
-      >
+      <div class="ow-card-sm">
         ${filtered.length === 0
           ? renderEmptyState({ title: t.noClients, subtitle: t.noClientsSub })
           : renderDataTableOrCards(
@@ -85,7 +83,7 @@ export function renderOpenWrtClients(
                     <div>
                       <strong>${c.hostname || t.unknown}</strong>
                       ${c.source && c.source !== "station"
-                        ? html` <span style="margin-left:4px">${renderStatusPill(sourceLabel(c, t), "neutral")}</span>`
+                        ? html` <span class="ow-chip-gap">${renderStatusPill(sourceLabel(c, t), "neutral")}</span>`
                         : nothing}
                     </div>
                   `,
@@ -94,7 +92,7 @@ export function renderOpenWrtClients(
                 {
                   key: "mac",
                   label: "MAC",
-                  render: (c) => html`<span style="font-size:0.78rem;color:var(--faserf-text-muted,var(--muted))">${c.mac || "—"}</span>`,
+                  render: (c) => html`<span class="ow-sub-plain">${c.mac || "—"}</span>`,
                 },
                 {
                   key: "net",
@@ -116,21 +114,21 @@ export function renderOpenWrtClients(
                   label: "RX / TX",
                   render: (c) =>
                     c.rx_bytes != null || c.tx_bytes != null
-                      ? html`<span style="font-size:0.78rem">${fmtBytes(c.rx_bytes ?? 0)} / ${fmtBytes(c.tx_bytes ?? 0)}</span>`
+                      ? html`<span class="ow-sub-plain">${fmtBytes(c.rx_bytes ?? 0)} / ${fmtBytes(c.tx_bytes ?? 0)}</span>`
                       : "—",
                 },
                 { key: "router", label: "Node", render: (c) => c.router_host },
               ],
               (c) => html`
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px">
+                <div class="ow-card-head">
                   <strong>${c.hostname || c.ip || c.mac || t.unknown}</strong>
                   ${renderStatusPill(
                     c.ssid || c.band || (c.is_wireless ? t.wifi : t.wired),
                     c.ssid || c.is_wireless ? "accent" : "neutral",
                   )}
                 </div>
-                <div style="font-size:0.78rem;color:var(--faserf-text-muted,var(--muted))">${c.ip || "—"} · ${c.mac || "—"}</div>
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:0.78rem;gap:6px;flex-wrap:wrap">
+                <div class="ow-sub-plain">${c.ip || "—"} · ${c.mac || "—"}</div>
+                <div class="ow-card-foot">
                   <span>${c.router_host} · ${sourceLabel(c, t)}</span>
                   ${c.signal !== null ? renderStatusPill(`${c.signal} dBm`, signalTone(c.signal)) : nothing}
                 </div>

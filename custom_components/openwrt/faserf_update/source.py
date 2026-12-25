@@ -284,7 +284,7 @@ class UpdateChecker:
         skip_version: str | None,
     ) -> CheckResult:
         now = self._clock()
-        entry = self._cache.get(owner_repo)
+        entry = await asyncio.to_thread(self._cache.get, owner_repo)
         age = (now - entry.fetched_at) if entry.fetched_at > 0 else float("inf")
 
         blocked = False
@@ -320,7 +320,7 @@ class UpdateChecker:
             entry.backoff_step = 0
             entry.source = "api"
             entry.last_error = None
-            self._cache.set(owner_repo, entry)
+            await asyncio.to_thread(self._cache.set, owner_repo, entry)
             return self._build_result(
                 entry,
                 installed_version=installed_version,
@@ -352,7 +352,7 @@ class UpdateChecker:
                         last_error=None,
                         releases=releases,
                     )
-                    self._cache.set(owner_repo, entry)
+                    await asyncio.to_thread(self._cache.set, owner_repo, entry)
                     return self._build_result(
                         entry,
                         installed_version=installed_version,
@@ -386,7 +386,7 @@ class UpdateChecker:
             entry.releases = fb_releases
             entry.source = fb_source  # type: ignore[assignment]
             entry.fetched_at = now
-            self._cache.set(owner_repo, entry)
+            await asyncio.to_thread(self._cache.set, owner_repo, entry)
             return self._build_result(
                 entry,
                 installed_version=installed_version,
@@ -399,7 +399,7 @@ class UpdateChecker:
                 now=now,
             )
 
-        self._cache.set(owner_repo, entry)
+        await asyncio.to_thread(self._cache.set, owner_repo, entry)
         if entry.releases:
             stale_entry = RepoCacheEntry.from_dict(entry.to_dict())
             stale_entry.source = "cache"
