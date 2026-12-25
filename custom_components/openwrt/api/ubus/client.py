@@ -132,6 +132,7 @@ class UbusClient(
                     json=payload,
                     headers={"Content-Type": "application/json"},
                     ssl=self.verify_ssl if self.use_ssl else False,
+                    timeout=aiohttp.ClientTimeout(total=15),
                 ) as response:
                     response.raise_for_status()
                     data = await response.json()
@@ -275,6 +276,7 @@ class UbusClient(
                 json=payload,
                 headers={"Content-Type": "application/json"},
                 ssl=self.verify_ssl if self.use_ssl else False,
+                timeout=aiohttp.ClientTimeout(total=15),
             ) as response:
                 raise_fn: Any = getattr(response, "raise_for_status", None)
                 if raise_fn is not None:
@@ -350,6 +352,7 @@ class UbusClient(
                 json=payload,
                 headers={"Content-Type": "application/json"},
                 ssl=self.verify_ssl if self.use_ssl else False,
+                timeout=aiohttp.ClientTimeout(total=15),
             ) as response:
                 response.raise_for_status()
                 data = await response.json()
@@ -377,6 +380,7 @@ class UbusClient(
                 json=payload,
                 headers={"Content-Type": "application/json"},
                 ssl=self.verify_ssl if self.use_ssl else False,
+                timeout=aiohttp.ClientTimeout(total=15),
             ) as response:
                 if response.status != 200:
                     return False
