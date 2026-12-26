@@ -4,12 +4,19 @@
 
 from __future__ import annotations
 
+import inspect
+import json
 import logging
+import time
+from pathlib import Path
 from typing import Any
 
 _LOGGER = logging.getLogger(__name__)
 
 CONF_ENABLE_SELF_UPDATE = "enable_self_update"
+_STORAGE_CACHE_KEY = "_faserf_marketplace_storage_cache"
+_STORAGE_CACHE_TTL = 300.0
+_STORAGE_FILES = ("marketplace.repositories", "hacs.repositories")
 
 
 def _iter_marketplace_repos(repos: object) -> list[object]:
@@ -57,10 +64,117 @@ def _has_marketplace_configured(hass: Any) -> bool:
     return False
 
 
-def _self_update_opted_in(entry: Any) -> bool:
-    """Return True only if the user explicitly enabled native self-update in options."""
-    opts = getattr(entry, "options", None) or {}
-    return bool(opts.get(CONF_ENABLE_SELF_UPDATE, False))
+def _resolve_config_dir(hass: Any) -> Path | None:
+    """Resolve Home Assistant config directory safely (handling minimal test mocks)."""
+    cfg = getattr(hass, "config", None)
+    if cfg is None:
+        return None
+    raw_dir = getattr(cfg, "config_dir", None)
+    if isinstance(raw_dir, (str, Path)) and str(raw_dir).strip():
+        return Path(raw_dir)
+    path_fn = getattr(cfg, "path", None)
+    if callable(path_fn):
+        candidate = path_fn(".")
+        if isinstance(candidate, (str, Path)) and str(candidate).strip():
+            return Path(candidate)
+    return None
+
+
+def _read_marketplace_storage_sync(
+    config_dir: Path,
+) -> tuple[frozenset[str], frozenset[str], bool]:
+    """Read installed repositories/domains from HA Marketplace/HACS storage files."""
+    repos: set[str] = set()
+    domains: set[str] = set()
+    found = False
+    storage_dir = config_dir / ".storage"
+    for filename in _STORAGE_FILES:
+        file_path = storage_dir / filename
+        if not file_path.is_file():
+            continue
+        found = True
+        try:
+            payload = json.loads(file_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, TypeError) as exc:
+            _LOGGER.debug("Failed reading %s: %s", file_path, exc)
+            continue
+        raw_data = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(raw_data, dict):
+            continue
+        for entry in raw_data.values():
+            if not isinstance(entry, dict) or entry.get("installed") is not True:
+                continue
+            full_name = str(entry.get("full_name") or "").strip().lower()
+            dom = str(entry.get("domain") or "").strip().lower()
+            if full_name:
+                repos.add(full_name)
+            if dom:
+                domains.add(dom)
+    return frozenset(repos), frozenset(domains), found
+
+
+async def async_load_marketplace_storage(
+    hass: Any, *, force: bool = False
+) -> tuple[frozenset[str], frozenset[str], bool]:
+    """Load and cache installed Marketplace/HACS repos off the event loop."""
+    now = time.monotonic()
+    data = getattr(hass, "data", None)
+    if isinstance(data, dict) and not force:
+        cached = data.get(_STORAGE_CACHE_KEY)
+        if (
+            isinstance(cached, tuple)
+            and len(cached) == 4
+            and (now - cached[0]) < _STORAGE_CACHE_TTL
+        ):
+            return cached[1], cached[2], cached[3]
+
+    config_dir = _resolve_config_dir(hass)
+    if config_dir is None:
+        return frozenset(), frozenset(), False
+
+    if hasattr(hass, "async_add_executor_job"):
+        maybe = hass.async_add_executor_job(_read_marketplace_storage_sync, config_dir)
+        result = await maybe if inspect.isawaitable(maybe) else maybe
+    else:
+        result = _read_marketplace_storage_sync(config_dir)
+
+    if isinstance(result, tuple) and len(result) == 3:
+        repos, domains, found = result
+    else:
+        repos, domains, found = frozenset(), frozenset(), False
+
+    if isinstance(data, dict):
+        data[_STORAGE_CACHE_KEY] = (now, repos, domains, found)
+    return repos, domains, found
+
+
+def _marketplace_storage_known(hass: Any) -> bool:
+    """Return True if a Marketplace/HACS storage file was found during preload."""
+    data = getattr(hass, "data", None)
+    if not isinstance(data, dict):
+        return False
+    cached = data.get(_STORAGE_CACHE_KEY)
+    return bool(isinstance(cached, tuple) and len(cached) == 4 and cached[3])
+
+
+def _is_in_marketplace_storage_cache(
+    hass: Any, owner_repo: str | None, domain: str | None = None
+) -> bool:
+    """Check cached Marketplace/HACS storage sets for owner_repo or domain."""
+    data = getattr(hass, "data", None)
+    if not isinstance(data, dict):
+        return False
+    cached = data.get(_STORAGE_CACHE_KEY)
+    if not (isinstance(cached, tuple) and len(cached) == 4):
+        return False
+    _ts, repos, domains, _found = cached
+    target_repo = (owner_repo or "").strip().lower()
+    target_dom = (domain or "").strip().lower()
+    if target_repo and target_repo in repos:
+        return True
+    if target_dom and target_dom in domains:
+        return True
+    return False
 
 
 def _is_in_marketplace_registry(
@@ -107,9 +221,10 @@ def _is_in_marketplace_registry(
 def is_managed_by_marketplace(
     hass: Any, owner_repo: str | None, domain: str | None = None
 ) -> bool:
-    """Return True if owner_repo is installed/managed via HA Marketplace or HACS."""
+    """Return True if owner_repo or domain is installed/managed via Marketplace or HACS."""
     target = (owner_repo or "").strip().lower()
-    if target:
+    dom = (domain or "").strip().lower()
+    if target or dom:
         for _mgr_domain, manager in _get_marketplace_managers(hass):
             repos = _iter_marketplace_repos(getattr(manager, "repositories", None))
             for repo_obj in repos:
@@ -117,24 +232,34 @@ def is_managed_by_marketplace(
                 full_name = (
                     str(getattr(repo_data, "full_name", "") or "").strip().lower()
                 )
-                if full_name != target:
+                repo_dom = (
+                    str(
+                        getattr(repo_data, "domain", None)
+                        or getattr(repo_obj, "domain", None)
+                        or ""
+                    )
+                    .strip()
+                    .lower()
+                )
+                repo_match = bool(target and full_name == target)
+                dom_match = bool(dom and repo_dom == dom)
+                if not repo_match and not dom_match:
                     continue
                 installed = getattr(repo_data, "installed", True)
                 if isinstance(installed, bool) and not installed:
                     continue
                 return True
+    if _is_in_marketplace_storage_cache(hass, owner_repo, domain):
+        return True
     return _is_in_marketplace_registry(hass, owner_repo, domain)
 
 
 def should_suppress_self_update(
     hass: Any, entry: Any, owner_repo: str | None, domain: str | None
 ) -> bool:
-    """Suppress native self-update when Marketplace is installed (unless opted in)."""
-    if is_managed_by_marketplace(hass, owner_repo, domain):
-        return True
-    if _has_marketplace_configured(hass) and not _self_update_opted_in(entry):
-        return True
-    return False
+    """Suppress native self-update strictly when Marketplace/HACS manages this repo."""
+    del entry
+    return is_managed_by_marketplace(hass, owner_repo, domain)
 
 
 def remove_stale_self_update_entity(hass: Any, domain: str) -> None:
@@ -151,7 +276,7 @@ def remove_stale_self_update_entity(hass: Any, domain: str) -> None:
         if entity_id:
             ent_reg.async_remove(entity_id)
             _LOGGER.info(
-                "Removed redundant self-update entity %s (Marketplace installed or managing repo)",
+                "Removed redundant self-update entity %s (managed by Marketplace/HACS)",
                 entity_id,
             )
     except Exception as exc:  # noqa: BLE001

@@ -21,6 +21,8 @@ try:
     from .self_update_marketplace import (
         CONF_ENABLE_SELF_UPDATE,
         _has_marketplace_configured,
+        _marketplace_storage_known,
+        async_load_marketplace_storage,
         is_managed_by_marketplace,
     )
     from .self_update_marketplace import (
@@ -33,6 +35,8 @@ except ImportError:
     from faserf_ha_templates.self_update_marketplace import (
         CONF_ENABLE_SELF_UPDATE,
         _has_marketplace_configured,
+        _marketplace_storage_known,
+        async_load_marketplace_storage,
         is_managed_by_marketplace,
     )
     from faserf_ha_templates.self_update_marketplace import (
@@ -255,13 +259,16 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
 
     async def async_will_remove_from_hass(self) -> None:
         if callable(self._unsub_interval):
-            self._unsub_interval()
+            unsub_interval = self._unsub_interval
             self._unsub_interval = None
+            unsub_interval()
         if callable(self._unsub_start):
-            self._unsub_start()
+            unsub_start = self._unsub_start
             self._unsub_start = None
+            unsub_start()
 
     async def _async_refresh_callback(self, _now: Any = None) -> None:
+        self._unsub_start = None
         await self.async_update()
         self.async_write_ha_state()
 
@@ -269,6 +276,7 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
         """Refresh update metadata from GitHub Releases with ETag caching."""
         if not self._owner_repo or async_get_clientsession is None:
             return
+        await async_load_marketplace_storage(self.hass)
         if _should_suppress_self_update(
             self.hass, self._entry, self._owner_repo, self._domain
         ):
@@ -356,6 +364,8 @@ def _register_self_update_entity(
         )
         return False
     hass.data[flag_key] = True
+    if hasattr(entry, "async_on_unload"):
+        entry.async_on_unload(lambda: hass.data.pop(flag_key, None))
     entity = FaserFIntegrationSelfUpdateEntity(
         hass,
         entry,
@@ -388,24 +398,30 @@ async def async_setup_self_update(
     if hass.data.get(flag_key):
         return False
 
+    await async_load_marketplace_storage(hass)
     resolved_repo = owner_repo or derive_owner_repo_from_manifest(manifest) or ""
     if _should_suppress_self_update(hass, entry, resolved_repo, domain):
         _remove_stale_self_update_entity(hass, domain)
         _LOGGER.debug(
-            "Skipping self-update entity for %s (%s): Marketplace installed (opt-in via %s)",
+            "Skipping self-update entity for %s (%s): managed by HA Marketplace/HACS",
             domain,
             resolved_repo,
-            CONF_ENABLE_SELF_UPDATE,
         )
         return False
 
     if (
         _has_marketplace_configured(hass)
+        and not _marketplace_storage_known(hass)
         and not getattr(hass, "is_running", False)
         and hasattr(hass, "bus")
     ):
 
+        started_fired = False
+
         async def _async_deferred_setup(_event: Any = None) -> None:
+            nonlocal started_fired
+            started_fired = True
+            await async_load_marketplace_storage(hass, force=True)
             _register_self_update_entity(
                 hass,
                 entry,
@@ -420,7 +436,12 @@ async def async_setup_self_update(
             EVENT_HOMEASSISTANT_STARTED, _async_deferred_setup
         )
         if hasattr(entry, "async_on_unload") and callable(unsub):
-            entry.async_on_unload(unsub)
+
+            def _safe_unsub_start() -> None:
+                if not started_fired:
+                    unsub()
+
+            entry.async_on_unload(_safe_unsub_start)
         return False
 
     return _register_self_update_entity(
