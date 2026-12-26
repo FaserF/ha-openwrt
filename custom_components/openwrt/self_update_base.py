@@ -8,6 +8,8 @@ inside HA custom integrations, or imported directly when running in ``repo-templ
 
 from __future__ import annotations
 
+import asyncio
+import inspect
 import json
 import logging
 import re
@@ -16,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 _LOGGER = logging.getLogger(__name__)
+_MANIFEST_CACHE: dict[Path, dict[str, Any]] = {}
 
 try:
     from .self_update_marketplace import (
@@ -158,16 +161,37 @@ def derive_owner_repo_from_manifest(manifest: dict[str, Any]) -> str | None:
 
 def load_component_manifest(component_dir: Path | None = None) -> dict[str, Any]:
     """Read manifest.json sitting beside this module (or inside component_dir)."""
-    target_dir = component_dir or Path(__file__).resolve().parent
+    target_dir = (component_dir or Path(__file__).resolve().parent).resolve()
+    cached = _MANIFEST_CACHE.get(target_dir)
+    if cached is not None:
+        return dict(cached)
     manifest_path = target_dir / "manifest.json"
     if not manifest_path.is_file():
         return {}
     try:
         data = json.loads(manifest_path.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
+        if isinstance(data, dict):
+            _MANIFEST_CACHE[target_dir] = data
+            return dict(data)
+        return {}
     except (OSError, ValueError) as exc:
         _LOGGER.debug("Failed to read %s: %s", manifest_path, exc)
         return {}
+
+
+async def async_load_component_manifest(
+    hass: Any,
+    component_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Load manifest.json without blocking the Home Assistant event loop."""
+    target_dir = (component_dir or Path(__file__).resolve().parent).resolve()
+    cached = _MANIFEST_CACHE.get(target_dir)
+    if cached is not None:
+        return dict(cached)
+    if hasattr(hass, "async_add_executor_job"):
+        maybe = hass.async_add_executor_job(load_component_manifest, target_dir)
+        return await maybe if inspect.isawaitable(maybe) else maybe
+    return await asyncio.to_thread(load_component_manifest, target_dir)
 
 
 class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
@@ -250,7 +274,10 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
                     DEFAULT_CHECK_INTERVAL,
                 )
         if getattr(self.hass, "is_running", False):
-            await self.async_update()
+            if hasattr(self.hass, "async_create_task"):
+                self.hass.async_create_task(self._async_refresh_callback())
+            else:
+                await self.async_update()
         elif hasattr(self.hass, "bus"):
             self._unsub_start = self.hass.bus.async_listen_once(
                 EVENT_HOMEASSISTANT_STARTED,
@@ -386,13 +413,7 @@ async def async_setup_self_update(
     component_dir: Path | None = None,
 ) -> bool:
     """Add the native self-update entity unless HA Marketplace/HACS is installed."""
-    if hasattr(hass, "async_add_executor_job"):
-        import inspect
-
-        maybe = hass.async_add_executor_job(load_component_manifest, component_dir)
-        manifest = await maybe if inspect.isawaitable(maybe) else maybe
-    else:
-        manifest = load_component_manifest(component_dir)
+    manifest = await async_load_component_manifest(hass, component_dir)
     domain = str(manifest.get("domain") or getattr(entry, "domain", "integration"))
     flag_key = f"{domain}_self_update_added"
     if hass.data.get(flag_key):
