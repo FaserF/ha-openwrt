@@ -341,6 +341,7 @@
           "skip_random_mac": "Ignore devices with randomized MAC addresses",
           "enable_syslog_receiver": "Enable UDP Syslog Push Receiver",
           "syslog_port": "UDP Syslog Port",
+          "syslog_all_messages": "Fire an Event for Every Syslog Line",
           "enable_netflow_receiver": "Enable NetFlow/IPFIX Push Receiver",
           "netflow_port": "UDP NetFlow/IPFIX Port",
           "show_in_sidebar": "Show OpenWrt Network X-Ray in sidebar",
@@ -367,9 +368,10 @@
           "asu_url": "The server that builds firmware images with your installed packages. Keep the default unless you run your own.",
           "target_override": "Only needed when the router reports a target the update check finds no images for. Leave empty otherwise.",
           "skip_random_mac": "Skips devices that use a private (random) Wi-Fi address, which can change and leave old trackers behind.",
-          "enable_syslog_receiver": "Listens on a UDP port of Home Assistant for syslog messages from the router and fires an openwrt_syslog_received event for each one. Point the router's external system log server (System > System, Logging tab) at Home Assistant's address and this port.",
+          "enable_syslog_receiver": "Listens on a UDP port of Home Assistant for syslog messages from this router and fires an openwrt_syslog_event event for lines that mean something: a Wi-Fi client joining or leaving, a login or a refused one, a new DHCP lease, an interface going up or down. Point the router's external system log server (System > System, Logging tab) at Home Assistant's address and this port. Several routers can use the same port.",
           "syslog_port": "Port between 1024 and 65535 that Home Assistant listens on. Only used when the syslog receiver is on.",
-          "enable_netflow_receiver": "Listens on a UDP port of Home Assistant for NetFlow v5, v9 and IPFIX packets from the router and fires an openwrt_netflow_received event for each packet, with its version and size.",
+          "syslog_all_messages": "Also fires an openwrt_syslog_received event for each line the router sends. The recorder stores every event, so a busy router can grow the database quickly.",
+          "enable_netflow_receiver": "Listens on a UDP port of Home Assistant for NetFlow v5, v9 and IPFIX packets from this router and fires an openwrt_netflow_summary event once a minute, with flows, packets, bytes and protocols. Several routers can use the same port.",
           "netflow_port": "Port between 1024 and 65535 that Home Assistant listens on. Only used when the NetFlow receiver is on.",
           "show_in_sidebar": "Adds the OpenWrt Network X-Ray panel to the Home Assistant sidebar. Disabled by default (opt-in); you can still open it from the integration page in Settings.",
           "mqtt_presence": "The router reports Wi-Fi joins and leaves over MQTT, and these replace the built-in device trackers. Needs Device Tracking, which is in the Packages Summary step.",
@@ -1166,6 +1168,14 @@
           }
         }
       }
+    },
+    "receiver_port_syslog": {
+      "title": "Syslog port {port} is not available for {entry_title}",
+      "description": "Home Assistant cannot receive syslog messages from {entry_title} on UDP port {port}:\n\n`{error}`\n\nMost likely another integration or app uses this port. Turn that one off, or choose another port in the options of this integration and on the router. Home Assistant tries again every minute, and this message disappears once the port is open."
+    },
+    "receiver_port_netflow": {
+      "title": "NetFlow port {port} is not available for {entry_title}",
+      "description": "Home Assistant cannot receive NetFlow messages from {entry_title} on UDP port {port}:\n\n`{error}`\n\nMost likely another integration or app uses this port. Turn that one off, or choose another port in the options of this integration and on the router. Home Assistant tries again every minute, and this message disappears once the port is open."
     }
   },
   "services": {

@@ -18,7 +18,7 @@ import logging
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_HOST
+from homeassistant.const import CONF_HOST, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
@@ -37,6 +37,7 @@ from .const import (
     CONF_MQTT_USERNAME,
     CONF_NETFLOW_PORT,
     CONF_SHOW_IN_SIDEBAR,
+    CONF_SYSLOG_ALL_MESSAGES,
     CONF_SYSLOG_PORT,
     DATA_CLIENT,
     DATA_COORDINATOR,
@@ -311,23 +312,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Clear any stale unit_of_measurement overrides from previous versions
     _async_migrate_entity_units(hass, entry)
 
-    import ipaddress
-
-    raw_host = str(entry.data.get("host", "")).strip()
-    allowed_source_ip: str | None = None
-    try:
-        allowed_source_ip = str(ipaddress.ip_address(raw_host))
-    except ValueError:
-        allowed_source_ip = None
-
     push_manager = OpenWrtPushManager(
         hass=hass,
-        entry_id=entry.entry_id,
+        entry=entry,
+        host=str(entry.data.get("host", "")),
         enable_syslog=bool(entry.options.get(CONF_ENABLE_SYSLOG_RECEIVER, False)),
         syslog_port=int(entry.options.get(CONF_SYSLOG_PORT, DEFAULT_SYSLOG_PORT)),
+        syslog_all_messages=bool(entry.options.get(CONF_SYSLOG_ALL_MESSAGES, False)),
         enable_netflow=bool(entry.options.get(CONF_ENABLE_NETFLOW_RECEIVER, False)),
         netflow_port=int(entry.options.get(CONF_NETFLOW_PORT, DEFAULT_NETFLOW_PORT)),
-        allowed_source_ip=allowed_source_ip,
+    )
+    # Also closes the ports when the rest of the setup fails. Home Assistant does
+    # not unload entries when it stops, so that needs its own listener.
+    entry.async_on_unload(push_manager.async_stop)
+    entry.async_on_unload(
+        hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, push_manager.async_stop)
     )
     await push_manager.async_start()
 
@@ -411,8 +410,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> 
 
     if unload_ok:
         entry_data = hass.data[DOMAIN].pop(entry.entry_id)
-        if push_manager := entry_data.get(DATA_PUSH_MANAGER):
-            await push_manager.async_stop()
         coordinator: OpenWrtDataCoordinator = entry_data[DATA_COORDINATOR]
         await coordinator.async_shutdown()
 
