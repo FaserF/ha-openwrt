@@ -19,6 +19,9 @@
         "description": "Multiple OpenWrt devices were found. Please select the one you want to configure:",
         "data": {
           "device": "Select Device (or enter details manually)"
+        },
+        "data_description": {
+          "device": "Choose a discovered OpenWrt router from the list, or select manual entry to type its IP address or hostname."
         }
       },
       "manual_entry": {
@@ -29,7 +32,8 @@
           "connection_type": "Connection Type"
         },
         "data_description": {
-          "connection_type": "ubus is the fastest and needs uhttpd-mod-ubus. LuCI RPC needs luci-mod-rpc. SSH needs no web server but is slower and loads the router more. uapi signs in with an API token instead of a password, but tracks clients by DHCP lease only and has no reboot or backups."
+          "connection_type": "ubus is the fastest and needs uhttpd-mod-ubus. LuCI RPC needs luci-mod-rpc. SSH needs no web server but is slower and loads the router more. uapi signs in with an API token instead of a password, but tracks clients by DHCP lease only and has no reboot or backups.",
+          "host": "IPv4/IPv6 address or DNS hostname of your OpenWrt router on the local network."
         }
       },
       "credentials": {
@@ -53,7 +57,9 @@
           "verify_ssl": "Leave off for the self-signed certificate most routers use. Turn on only if the router has a certificate Home Assistant trusts.",
           "ubus_path": "Change only if your router serves ubus somewhere other than /ubus.",
           "uapi_path": "Change only if your router serves uapi somewhere other than /api/v4.",
-          "dhcp_software": "The DHCP server whose leases give devices their names and IP addresses. Auto-detect suits most routers."
+          "dhcp_software": "The DHCP server whose leases give devices their names and IP addresses. Auto-detect suits most routers.",
+          "api_token": "Bearer token configured for OpenWrt uAPI authentication.",
+          "port": "TCP port of the router's HTTP/HTTPS endpoint (typically 80 for HTTP or 443 for HTTPS)."
         }
       },
       "test_connection": {
@@ -73,7 +79,8 @@
           "username": "Usually root. When you log in as root, the setup offers to create a dedicated homeassistant user.",
           "password": "When reconfiguring, leave empty to keep the current password.",
           "ssh_key": "Paste the whole private key (RSA, Ed25519 or ECDSA) without a passphrase. When a key is set, the password is ignored. When reconfiguring, leave empty to keep the current key; a new password without a key removes it.",
-          "dhcp_software": "The DHCP server whose leases give devices their names and IP addresses. Auto-detect suits most routers."
+          "dhcp_software": "The DHCP server whose leases give devices their names and IP addresses. Auto-detect suits most routers.",
+          "port": "SSH server port on the OpenWrt router (default: 22)."
         }
       },
       "reauth_method": {
@@ -91,6 +98,11 @@
           "username": "Username",
           "password": "Password",
           "api_token": "API Bearer Token"
+        },
+        "data_description": {
+          "username": "Account username used to authenticate with the OpenWrt router.",
+          "password": "Password for the router account. Leave empty if authenticating with an SSH key or API token.",
+          "api_token": "New bearer token for uAPI authentication."
         }
       },
       "reauth_reset": {
@@ -99,6 +111,10 @@
         "data": {
           "username": "Root username",
           "password": "Root password"
+        },
+        "data_description": {
+          "username": "Administrator username (usually root) used to reset the dedicated Home Assistant account on the router.",
+          "password": "Password for the administrator account. Used only during this step and not stored."
         }
       },
       "confirm_discovery": {
@@ -106,6 +122,9 @@
         "description": "Do you want to set up {name} ({host})? Connection will be established via **{method}**.\n\nAvailable capabilities: {capabilities}",
         "data": {
           "connection_type": "Connection Type"
+        },
+        "data_description": {
+          "connection_type": "Protocol Home Assistant should use to communicate with the discovered router."
         }
       },
       "permissions": {
@@ -113,6 +132,9 @@
         "description": "Based on the credentials provided for user **{username}**, the following permissions were detected:\n\n{permissions_table}\n\nYou can proceed if this is expected.",
         "data": {
           "acknowledge": "I have reviewed this information and want to proceed"
+        },
+        "data_description": {
+          "acknowledge": "Confirm that you have reviewed the permission summary and want to continue setup."
         }
       },
       "permissions_ubus": {
@@ -120,6 +142,9 @@
         "description": "Based on the credentials provided for user **{username}**, the following permissions were detected:\n\n{permissions_table}\n\n**Note:** UBUS permissions on some routers (especially newer versions or non-root users) can be very restrictive. They often block 'DHCP Leases' or 'System Temperature' even if the user has basic access.\n\nIf features are missing or sensors show 0, it usually means your user lacks ACL permissions for specific raw ubus objects. Try switching to **LuCI RPC** in the integration settings, which is often more compatible with restricted users.\n\nYou can proceed if this is expected.",
         "data": {
           "acknowledge": "I have reviewed this information and want to proceed"
+        },
+        "data_description": {
+          "acknowledge": "Confirm that you have reviewed the ubus ACL permission summary and want to continue setup."
         }
       },
       "packages": {
@@ -144,7 +169,8 @@
           "enable_sqm": "Switches and bandwidth limits for each SQM instance. Needs sqm-scripts on the router.",
           "enable_vpn": "Status of WireGuard, OpenVPN and Tailscale on the router, with switches for the WireGuard interfaces.",
           "enable_nlbwmon_sensors": "Ranks the 5 hosts using the most bandwidth. Needs nlbwmon on the router.",
-          "enable_snort_sensors": "Counts Snort alerts. Needs Snort on the router; the sensor starts disabled."
+          "enable_snort_sensors": "Counts Snort alerts. Needs Snort on the router; the sensor starts disabled.",
+          "enable_led": "Create entities to inspect and control the router's onboard LEDs."
         }
       },
       "provision_user": {
@@ -152,6 +178,9 @@
         "description": "You are currently connecting as **root**. A dedicated account lets you manage Home Assistant credentials separately. The provisioned user can execute commands as root; it is not a restricted or read-only account.\n\n{user_exists_info}\n\n[Security Best Practices]({security_link})",
         "data": {
           "mode": "How would you like to proceed?"
+        },
+        "data_description": {
+          "mode": "Choose whether to let Home Assistant create a least-privilege account automatically or configure it manually."
         }
       },
       "do_provision": {
@@ -162,6 +191,9 @@
         "description": "Please enter the password for the existing **homeassistant** user on your router.",
         "data": {
           "password": "Password"
+        },
+        "data_description": {
+          "password": "Password for the existing Home Assistant user on the router."
         }
       },
       "display_new_user": {
@@ -199,6 +231,11 @@
           "username": "Username",
           "password": "Password (Optional if using SSH key or blank)",
           "port": "SSH Port"
+        },
+        "data_description": {
+          "username": "Administrator username (usually root) needed to repair router permissions.",
+          "password": "Password for the administrator account. Leave empty when using an SSH key or passwordless login.",
+          "port": "SSH server port on the OpenWrt router (default: 22)."
         }
       },
       "run_repair": {
@@ -221,6 +258,9 @@
         "description": "The connection to **{host}** ({model}) via **ubus** was successful, but the router is not returning information about wireless interfaces or system services.\n\nTo identify available features, the integration performed these checks:\n1. `network.wireless status` -> Access Denied or No data\n2. `rc list` (Services) -> Access Denied or No data\n\n**Potential Causes:**\n- **Manufacturer Lock:** Firmwares (like Xiaomi AX3600) often restrict the Ubus-HTTP interface.\n- **ACL Restrictions:** Your user lacks permissions for these specific objects in `/etc/config/rpcd`.\n- **Restricted User Feature:** Using LuCI's 'limited user' often only grants access to `luci` object RPCs, but not the raw Ubus objects needed here.\n\n**Recommendation:** We strongly recommend going back and selecting **LuCI RPC** or **SSH** as the connection method. Otherwise, you will only see basic system sensors and no wireless clients or service controls.",
         "data": {
           "acknowledge": "I have reviewed this information and want to proceed"
+        },
+        "data_description": {
+          "acknowledge": "Confirm that you understand some features will be unavailable with restricted ubus permissions."
         }
       },
       "selective_tracking": {
@@ -249,7 +289,8 @@
           "mqtt_presence": "The router reports Wi-Fi joins and leaves over MQTT, and these replace the built-in device trackers.",
           "mqtt_broker": "The address the router uses to reach the broker. Don't use localhost: on the router, that is the router itself.",
           "mqtt_username": "Leave empty with the Mosquitto broker app: Home Assistant then creates and manages a login for this router.",
-          "mqtt_password": "Only used together with a username. Leave the field as it is to keep the stored password."
+          "mqtt_password": "Only used together with a username. Leave the field as it is to keep the stored password.",
+          "mqtt_port": "TCP port of your MQTT broker (default: 1883, or 8883 for TLS)."
         }
       },
       "mqtt_zone": {
@@ -257,6 +298,9 @@
         "description": "Select the Home Assistant Zone entity that corresponds to the location of this router. The presence status reported by this router will be associated with this zone.",
         "data": {
           "mqtt_zone": "Target Zone Entity (e.g. Home, Office)"
+        },
+        "data_description": {
+          "mqtt_zone": "Name of the Home Assistant zone representing this router's physical location."
         }
       },
       "do_deploy_mqtt_presence": {
@@ -277,6 +321,11 @@
           "privacy_accepted": "I understand and accept this data processing",
           "sentinel_issues_opt_in": "Optional: Share redacted error & diagnostic reports via HA Sentinel",
           "sentinel_analytics_opt_in": "Optional: Share anonymous usage counters via HA Sentinel"
+        },
+        "data_description": {
+          "privacy_accepted": "Required to finish setup. Confirms local processing of router and network client data.",
+          "sentinel_issues_opt_in": "Optional opt-in to send redacted error diagnostics through HA Sentinel. Disabled by default.",
+          "sentinel_analytics_opt_in": "Optional opt-in to share anonymous feature-usage counters through HA Sentinel. Disabled by default."
         }
       }
     },
@@ -379,7 +428,11 @@
           "force_wireless_macs": "MAC addresses to treat as Wi-Fi clients, one per line. Use it for devices behind a separate access point, which the router sees as wired and would keep at home.",
           "gps_modem_port": "The modem's AT command port on the router. Needs stty and timeout on the router.",
           "reverse_dns": "Looks up a name for devices without a DHCP hostname, through the DNS resolver Home Assistant uses.",
-          "use_hostname_as_name": "Names the router device after its hostname instead of its model, which tells routers of the same model apart."
+          "use_hostname_as_name": "Names the router device after its hostname instead of its model, which tells routers of the same model apart.",
+          "check_firmware_updates": "Periodically check for newer OpenWrt or custom firmware releases.",
+          "redeploy_mqtt": "Reinstall the MQTT presence helper scripts on the router and rotate any managed MQTT password.",
+          "gps_modem_enabled": "Poll GPS coordinates from a supported cellular modem attached to the router.",
+          "gps_poll_interval": "Seconds between GPS coordinate polls when GPS modem tracking is enabled."
         },
         "description": "Configure OpenWrt integration options.",
         "sections": {
@@ -388,6 +441,9 @@
             "description": "Optional GitHub API token for higher rate limits (5,000 req/h). If HA Sentinel is installed and connected to GitHub, it is used automatically.",
             "data": {
               "github_token": "GitHub Personal Access Token (optional override)"
+            },
+            "data_description": {
+              "github_token": "Optional token to raise GitHub API rate limits when checking custom firmware releases."
             }
           }
         }
@@ -397,6 +453,9 @@
         "description": "Based on the credentials provided for user **{username}**, the following permissions were detected:\n\n{permissions_table}\n\nYou can proceed if this is expected.",
         "data": {
           "acknowledge": "I have reviewed this information and want to proceed"
+        },
+        "data_description": {
+          "acknowledge": "Confirm that you have reviewed the permission summary and want to continue."
         }
       },
       "options_permissions_ubus": {
@@ -404,6 +463,9 @@
         "description": "Based on the credentials provided for user **{username}**, the following permissions were detected:\n\n{permissions_table}\n\n**Note:** UBUS permissions on some routers (especially newer versions or non-root users) can be very restrictive. They often block 'DHCP Leases' or 'System Temperature' even if the user has basic access.\n\nIf features are missing or sensors show 0, it usually means your user lacks ACL permissions for specific raw ubus objects. Try switching to **LuCI RPC** in the integration settings, which is often more compatible with restricted users.\n\nYou can proceed if this is expected.",
         "data": {
           "acknowledge": "I have reviewed this information and want to proceed"
+        },
+        "data_description": {
+          "acknowledge": "Confirm that you have reviewed the ubus ACL permission summary and want to continue."
         }
       },
       "options_ubus_restricted": {
@@ -411,6 +473,9 @@
         "description": "The connection to **{host}** ({model}) via **ubus** was successful, but the router is not returning information about wireless interfaces or system services.\n\nTo identify available features, the integration performed these checks:\n1. `network.wireless status` -> Access Denied or No data\n2. `rc list` (Services) -> Access Denied or No data\n\n**Potential Causes:**\n- **Manufacturer Lock:** Firmwares (like Xiaomi AX3600) often restrict the Ubus-HTTP interface.\n- **ACL Restrictions:** Your user lacks permissions for these specific objects in `/etc/config/rpcd`.\n- **Restricted User Feature:** Using LuCI's 'limited user' often only grants access to `luci` object RPCs, but not the raw Ubus objects needed here.\n\n**Recommendation:** We strongly recommend going back and selecting **LuCI RPC** or **SSH** as the connection method. Otherwise, you will only see basic system sensors and no wireless clients or service controls.",
         "data": {
           "acknowledge": "I have reviewed this information and want to proceed"
+        },
+        "data_description": {
+          "acknowledge": "Confirm that you understand some features remain unavailable with restricted ubus permissions."
         }
       },
       "options_packages": {
@@ -435,7 +500,8 @@
           "enable_sqm": "Switches and bandwidth limits for each SQM instance. Needs sqm-scripts on the router.",
           "enable_vpn": "Status of WireGuard, OpenVPN and Tailscale on the router, with switches for the WireGuard interfaces.",
           "enable_nlbwmon_sensors": "Ranks the 5 hosts using the most bandwidth. Needs nlbwmon on the router.",
-          "enable_snort_sensors": "Counts Snort alerts. Needs Snort on the router; the sensor starts disabled."
+          "enable_snort_sensors": "Counts Snort alerts. Needs Snort on the router; the sensor starts disabled.",
+          "enable_led": "Create entities to inspect and control the router's onboard LEDs."
         }
       },
       "options_mqtt_presence": {
@@ -452,7 +518,8 @@
           "mqtt_presence": "The router reports Wi-Fi joins and leaves over MQTT, and these replace the built-in device trackers.",
           "mqtt_broker": "The address the router uses to reach the broker. Don't use localhost: on the router, that is the router itself.",
           "mqtt_username": "Leave empty with the Mosquitto broker app: Home Assistant then creates and manages a login for this router.",
-          "mqtt_password": "Only used together with a username. Leave the field as it is to keep the stored password."
+          "mqtt_password": "Only used together with a username. Leave the field as it is to keep the stored password.",
+          "mqtt_port": "TCP port of your MQTT broker (default: 1883, or 8883 for TLS)."
         }
       },
       "options_do_deploy_mqtt_presence": {
@@ -463,6 +530,9 @@
         "description": "Select the Home Assistant Zone entity that corresponds to the location of this router. The presence status reported by this router will be associated with this zone.",
         "data": {
           "mqtt_zone": "Target Zone Entity (e.g. Home, Office)"
+        },
+        "data_description": {
+          "mqtt_zone": "Name of the Home Assistant zone representing this router's physical location."
         }
       },
       "options_deploy_failed": {
@@ -487,6 +557,10 @@
         "data": {
           "username": "Root Username",
           "password": "Root Password"
+        },
+        "data_description": {
+          "username": "Administrator username (usually root) used to redeploy scripts on the router.",
+          "password": "Password for the administrator account. Used only for this action and not stored."
         }
       },
       "options_do_redeploy_user": {
@@ -1122,6 +1196,10 @@
             "data": {
               "username": "Root Username",
               "password": "Root Password"
+            },
+            "data_description": {
+              "username": "Administrator username (usually root) used to refresh the router's Home Assistant ACL rules.",
+              "password": "Password for the administrator account. Used only during this repair and not stored."
             }
           }
         },
@@ -1146,6 +1224,10 @@
             "data": {
               "username": "Root Username",
               "password": "Root Password"
+            },
+            "data_description": {
+              "username": "Administrator username (usually root) used to update the router's ACL rules after upgrading.",
+              "password": "Password for the administrator account. Used only during this repair and not stored."
             }
           }
         },
