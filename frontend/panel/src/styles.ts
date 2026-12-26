@@ -19,6 +19,10 @@ export const panelStyles = css`
   button.secondary { background: transparent; color: var(--faserf-text, var(--primary-text-color)); }
   button.danger { background: var(--faserf-err, var(--error-color)); color: var(--faserf-on-accent, var(--surface)); }
   :is(input, select, button):focus-visible { outline: 2px solid var(--faserf-accent, var(--primary-color)); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    button { transition: none; }
+    button:hover:not(:disabled) { transform: none; }
+  }
   table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
   th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--faserf-border, var(--divider-color)); }
   td.actions { white-space: nowrap; text-align: right; }

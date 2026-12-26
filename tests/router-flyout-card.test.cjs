@@ -97,3 +97,23 @@ test('failed refresh is visible, reenables button and never claims success', asy
     dom.window.close();
   }
 });
+
+test('blocks unsafe URL schemes and respects reduced motion', () => {
+  const { dom, card } = setup({
+    image: 'javascript:alert(1)',
+    router_image: 'data:text/html,<script>alert(1)</script>',
+    status_url: 'javascript:alert(1)',
+  });
+  try {
+    const root = card.shadowRoot;
+    assert.equal(root.querySelector('.property').getAttribute('src'), '');
+    assert.equal(root.querySelector('.router').getAttribute('src'), '');
+    assert.equal(
+      root.querySelector('.link').getAttribute('href'),
+      'http://openwrt.lan/cgi-bin/luci/'
+    );
+    assert.match(root.querySelector('style').textContent, /prefers-reduced-motion:\s*reduce/);
+  } finally {
+    dom.window.close();
+  }
+});

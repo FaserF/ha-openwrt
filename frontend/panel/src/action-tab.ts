@@ -36,16 +36,21 @@ export abstract class ActionTab<TData, TItem, TDraft> extends LitElement {
       // which also supersedes an answer still in flight for the old one.
       this._data = undefined;
       this._error = "";
+      if (this.entryId && this.hass) {
+        this._loading = true;
+      }
     }
   }
 
   protected updated(changed: Map<string, unknown>): void {
-    if (changed.has("entryId") && this.entryId && this.hass) void this._load();
+    if (changed.has("entryId") && this.entryId && this.hass) void this._startLoad(false);
   }
 
-  protected async _load(): Promise<void> {
+  protected _load = (): Promise<void> => this._startLoad(true);
+
+  private async _startLoad(setLoading: boolean): Promise<void> {
     const seq = ++this._seq;
-    this._loading = true;
+    if (setLoading) this._loading = true;
     let data: TData | undefined;
     let error = "";
     try {

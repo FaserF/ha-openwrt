@@ -19,6 +19,7 @@ const state = {
 };
 
 const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const notify = (msg) => {
   const el = document.createElement("div");
   el.className = "toast";
@@ -38,7 +39,6 @@ function resolveTheme() {
 
 function setTheme(next, persist = true) {
   const theme = next === "dark" ? "dark" : "light";
-  document.documentElement.setAttribute("data-faserf-theme", theme);
   document.documentElement.setAttribute("data-faserf-theme", theme);
   $("#theme-toggle").textContent = `Theme: ${theme === "dark" ? "Dark" : "Light"}`;
   if (persist) {
@@ -173,7 +173,7 @@ function renderClients() {
   const rows = all.filter((c) => (state.band === "all" || c.band === state.band) && (!q || `${c.hostname} ${c.ip} ${c.mac} ${c.ssid}`.toLowerCase().includes(q)));
   $("#tab-clients").innerHTML = `<div class="card">
     <div class="row" style="margin-bottom:12px">
-      <input id="client-search" type="search" placeholder="Search hostname, IP, MAC..." value="${state.clientQ}" aria-label="Search clients" />
+      <input id="client-search" type="search" placeholder="Search hostname, IP, MAC..." value="${esc(state.clientQ)}" aria-label="Search clients" />
       <select id="band-filter" aria-label="Filter by band">
         ${["all", "6GHz", "5GHz", "2.4GHz", "wired"].map((b) => `<option value="${b}" ${state.band === b ? "selected" : ""}>${b === "all" ? "All Bands" : b}</option>`).join("")}
       </select>
@@ -194,7 +194,7 @@ function renderDhcp() {
     <article class="card">
       <div class="card-hdr"><h3>Static DHCP Reservations</h3><span class="pill accent">192.0.2.0/24</span></div>
       <div class="tbl-wrap"><table><thead><tr><th>Name</th><th>MAC</th><th>IP</th><th></th></tr></thead>
-      <tbody>${state.leases.map((l, i) => `<tr><td>${l.name}</td><td><code>${l.mac}</code></td><td><code>${l.ip}</code></td><td><button class="btn sm danger rm-lease" data-i="${i}" type="button">Remove</button></td></tr>`).join("")}</tbody></table></div>
+      <tbody>${state.leases.map((l, i) => `<tr><td>${esc(l.name)}</td><td><code>${esc(l.mac)}</code></td><td><code>${esc(l.ip)}</code></td><td><button class="btn sm danger rm-lease" data-i="${i}" type="button">Remove</button></td></tr>`).join("")}</tbody></table></div>
       <form id="lease-form" class="row" style="margin-top:10px">
         <input name="name" type="text" placeholder="hostname" required style="width:120px" />
         <input name="mac" type="text" placeholder="02:42:ac:11:00:55" required style="width:155px" />
@@ -205,7 +205,7 @@ function renderDhcp() {
     <article class="card">
       <div class="card-hdr"><h3>Local DNS Records</h3><span class="pill accent">dnsmasq</span></div>
       <div class="tbl-wrap"><table><thead><tr><th>Type</th><th>Name</th><th>Target</th><th></th></tr></thead>
-      <tbody>${state.dns.map((r, i) => `<tr><td><span class="pill accent">${r.type}</span></td><td><code>${r.name}</code></td><td><code>${r.value}</code></td><td><button class="btn sm danger rm-dns" data-i="${i}" type="button">Remove</button></td></tr>`).join("")}</tbody></table></div>
+      <tbody>${state.dns.map((r, i) => `<tr><td><span class="pill accent">${esc(r.type)}</span></td><td><code>${esc(r.name)}</code></td><td><code>${esc(r.value)}</code></td><td><button class="btn sm danger rm-dns" data-i="${i}" type="button">Remove</button></td></tr>`).join("")}</tbody></table></div>
       <form id="dns-form" class="row" style="margin-top:10px">
         <select name="type"><option>A</option><option>CNAME</option></select>
         <input name="name" type="text" placeholder="app.home.arpa" required style="width:140px" />

@@ -195,6 +195,18 @@ class RouterFlyoutCard extends HTMLElement {
       '"': '&quot;',
       "'": '&#39;',
     }[char]));
+    const safeUrl = (raw, fallback = '#') => {
+      const text = String(raw ?? '').trim();
+      if (!text) return fallback;
+      if (text.startsWith('/') && !text.startsWith('//')) return safe(text);
+      try {
+        const parsed = new URL(text);
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return safe(text);
+      } catch (_err) {
+        return fallback;
+      }
+      return fallback;
+    };
     const sections = [
       ['Device', [
         ['Model', 'model', '', ''],
@@ -244,18 +256,19 @@ class RouterFlyoutCard extends HTMLElement {
         .panel{box-sizing:border-box;width:min(440px,92vw);height:100%;max-height:100vh;overflow:auto;border-radius:16px 0 0 16px;padding:20px;background:var(--card-background-color,#1c1c1c);box-shadow:0 12px 40px #0008}
         .dialog.opening .panel{animation:flyout-in .2s ease-out}
         @keyframes flyout-in{from{transform:translateX(100%)}to{transform:translateX(0)}}
+        @media(prefers-reduced-motion:reduce){.dialog.opening .panel{animation:none}}
         header{display:flex;align-items:center;justify-content:space-between;gap:12px}h2{font-size:20px;margin:0}button{font:inherit;color:inherit;background:transparent;border:0;cursor:pointer}.close{font-size:24px;padding:4px 10px}
         section{margin-top:16px}section[hidden],.value-row[hidden]{display:none}h3{margin:0 0 8px;color:var(--primary-color);font-size:16px}dl{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 16px}dl>div{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--divider-color,#444)}dt{opacity:.8}dd{margin:0;text-align:right;font-weight:500;overflow-wrap:anywhere}.meta{margin:16px 0 8px;color:var(--secondary-text-color);font-size:12px}.feedback,.error{font-size:13px}.feedback{color:var(--secondary-text-color)}.error{color:var(--error-color,#f44336)}.link{display:inline-block;padding:10px 14px;border-radius:6px;background:var(--primary-color);color:var(--text-primary-color,#fff);text-decoration:none;font-weight:600}.refresh{display:block;margin-top:12px;padding:10px 14px;border-radius:6px;background:var(--primary-color);color:var(--text-primary-color,#fff);font-weight:600}.refresh:disabled{opacity:.6;cursor:wait}
         @media(max-width:480px){.panel{width:100vw;padding:16px;border-radius:0}dl{grid-template-columns:1fr}.label{font-size:10px;padding:3px 5px}}
       </style>
       <div class="scene">
-        <img class="property" src="${safe(this.config.image)}" alt="Floorplan">
-        <img class="router" src="${safe(this.config.router_image)}" alt="OpenWrt Router" role="button" tabindex="0" aria-label="Show router details">
+        <img class="property" src="${safeUrl(this.config.image, '')}" alt="Floorplan">
+        <img class="router" src="${safeUrl(this.config.router_image, '')}" alt="OpenWrt Router" role="button" tabindex="0" aria-label="Show router details">
         <button class="label" type="button" aria-label="OpenWrt, Status unknown"><span>OpenWrt</span><span class="status-dot unknown" role="img"></span></button>
       </div>
       <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="router-title" hidden>
         <div class="panel"><header><h2 id="router-title">OpenWrt</h2><button class="close" type="button" aria-label="Close">×</button></header>
-        ${rows}<p class="meta">Last updated Unavailable</p><button class="refresh" type="button">Refresh Details</button><p class="feedback" role="status"></p><p class="error" role="alert" hidden></p><a class="link" href="${safe(this.config.status_url || 'http://openwrt.lan/cgi-bin/luci/')}" target="_blank" rel="noopener noreferrer">Open LuCI in new tab ↗</a></div>
+        ${rows}<p class="meta">Last updated Unavailable</p><button class="refresh" type="button">Refresh Details</button><p class="feedback" role="status"></p><p class="error" role="alert" hidden></p><a class="link" href="${safeUrl(this.config.status_url || 'http://openwrt.lan/cgi-bin/luci/', 'http://openwrt.lan/cgi-bin/luci/')}" target="_blank" rel="noopener noreferrer">Open LuCI in new tab ↗</a></div>
       </div>`;
 
     const dialog = this.shadowRoot.querySelector('.dialog');
