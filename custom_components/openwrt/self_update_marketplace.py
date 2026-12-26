@@ -18,19 +18,91 @@ _STORAGE_CACHE_KEY = "_faserf_marketplace_storage_cache"
 _STORAGE_CACHE_TTL = 300.0
 _STORAGE_FILES = ("marketplace.repositories", "hacs.repositories")
 
+_IRREGULAR_REPO_DOMAINS: dict[str, str] = {
+    "ha-chefkoch": "chefkoch_ha",
+    "ha-grocery-deals": "grocery_hub",
+    "ha-phoenixbad": "phoenix_bad",
+    "ha-googlehome": "google_home",
+    "ha-sentinel": "ha_sentinel",
+    "ha-tasmota-update": "tasmota_fwupdate",
+    "ha-webserver": "webserver_app",
+}
+
+RESTART_REQUIRED_TRANSLATIONS: dict[str, dict[str, Any]] = {
+    "en": {
+        "issues": {
+            "restart_required": {
+                "title": "Restart required to finish updating {domain}",
+                "fix_flow": {
+                    "step": {
+                        "confirm": {
+                            "title": "Restart Home Assistant",
+                            "description": (
+                                "{domain} was updated to {version}. "
+                                "Confirm to restart Home Assistant now and load the new version."
+                            ),
+                        }
+                    }
+                },
+            }
+        }
+    },
+    "de": {
+        "issues": {
+            "restart_required": {
+                "title": "Neustart erforderlich für Update von {domain}",
+                "fix_flow": {
+                    "step": {
+                        "confirm": {
+                            "title": "Home Assistant neu starten",
+                            "description": (
+                                "{domain} wurde auf {version} aktualisiert. "
+                                "Bestätige, um Home Assistant jetzt neu zu starten."
+                            ),
+                        }
+                    }
+                },
+            }
+        }
+    },
+}
+
+
+def _repo_domain_candidates(owner_repo: str | None) -> set[str]:
+    """Derive normalized domain candidates from an owner/repo or repo name."""
+    raw = (owner_repo or "").strip().lower().split("/")[-1]
+    if not raw:
+        return set()
+    cands = {raw, raw.replace("-", "_"), raw.removeprefix("ha-").replace("-", "_")}
+    mapped = _IRREGULAR_REPO_DOMAINS.get(raw)
+    if mapped:
+        cands.add(mapped)
+    return {c for c in cands if c}
+
+
+def _normalize_repo_slug(owner_repo: str | None) -> str:
+    raw = (owner_repo or "").strip().lower()
+    if not raw:
+        return ""
+    return raw.replace("_", "-")
+
 
 def _iter_marketplace_repos(repos: object) -> list[object]:
-    """Return repository objects from dict or MarketplaceRepositories manager."""
+    """Return repository objects from dict or Marketplace/HACS v2 manager."""
     if isinstance(repos, dict):
         return list(repos.values())
-    list_all = getattr(repos, "list_all", None)
-    if callable(list_all):
-        items = list_all()
+    found: list[object] = []
+    seen: set[int] = set()
+    for attr_name in ("list_all", "list_downloaded"):
+        attr = getattr(repos, attr_name, None)
+        items = attr() if callable(attr) else attr
         if isinstance(items, (list, tuple, set)):
-            return list(items)
-    if isinstance(list_all, (list, tuple, set)):
-        return list(list_all)
-    return []
+            for item in items:
+                ident = id(item)
+                if ident not in seen:
+                    seen.add(ident)
+                    found.append(item)
+    return found
 
 
 def _get_marketplace_managers(hass: Any) -> list[tuple[str, object]]:
@@ -102,14 +174,25 @@ def _read_marketplace_storage_sync(
         if not isinstance(raw_data, dict):
             continue
         for entry in raw_data.values():
-            if not isinstance(entry, dict) or entry.get("installed") is not True:
+            if not isinstance(entry, dict):
+                continue
+            is_installed = (
+                entry.get("installed") is True
+                or bool(str(entry.get("version_installed") or "").strip())
+                or bool(str(entry.get("installed_commit") or "").strip())
+            )
+            if not is_installed:
                 continue
             full_name = str(entry.get("full_name") or "").strip().lower()
             dom = str(entry.get("domain") or "").strip().lower()
             if full_name:
                 repos.add(full_name)
+                repos.add(_normalize_repo_slug(full_name))
+                if not dom:
+                    domains.update(_repo_domain_candidates(full_name))
             if dom:
                 domains.add(dom)
+                domains.add(dom.replace("-", "_"))
     return frozenset(repos), frozenset(domains), found
 
 
@@ -170,9 +253,13 @@ def _is_in_marketplace_storage_cache(
     _ts, repos, domains, _found = cached
     target_repo = (owner_repo or "").strip().lower()
     target_dom = (domain or "").strip().lower()
-    if target_repo and target_repo in repos:
+    if target_repo and (
+        target_repo in repos or _normalize_repo_slug(target_repo) in repos
+    ):
         return True
-    if target_dom and target_dom in domains:
+    if target_dom and (target_dom in domains or target_dom.replace("-", "_") in domains):
+        return True
+    if target_repo and (_repo_domain_candidates(target_repo) & domains):
         return True
     return False
 
@@ -210,7 +297,9 @@ def _is_in_marketplace_registry(
                 return True
             stripped = eid.removeprefix("update.").removesuffix("_update")
             if repo_name and (
-                orig == repo_name or repo_name.removeprefix("ha-") == stripped
+                orig == repo_name
+                or orig.replace("-", "_") == repo_name.replace("-", "_")
+                or stripped in _repo_domain_candidates(repo_name)
             ):
                 return True
     except Exception as exc:  # noqa: BLE001
@@ -222,32 +311,40 @@ def is_managed_by_marketplace(
     hass: Any, owner_repo: str | None, domain: str | None = None
 ) -> bool:
     """Return True if owner_repo or domain is installed/managed via Marketplace or HACS."""
-    target = (owner_repo or "").strip().lower()
+    target = _normalize_repo_slug(owner_repo)
     dom = (domain or "").strip().lower()
+    dom_norm = dom.replace("-", "_")
+    target_cands = _repo_domain_candidates(owner_repo)
     if target or dom:
         for _mgr_domain, manager in _get_marketplace_managers(hass):
             repos = _iter_marketplace_repos(getattr(manager, "repositories", None))
             for repo_obj in repos:
                 repo_data = getattr(repo_obj, "data", None)
-                full_name = (
-                    str(getattr(repo_data, "full_name", "") or "").strip().lower()
-                )
-                repo_dom = (
-                    str(
-                        getattr(repo_data, "domain", None)
-                        or getattr(repo_obj, "domain", None)
-                        or ""
+                full_name = str(getattr(repo_data, "full_name", "") or "").strip().lower()
+                raw_dom = getattr(repo_data, "domain", None)
+                if not isinstance(raw_dom, str):
+                    raw_dom = getattr(repo_obj, "domain", None)
+                repo_dom = raw_dom.strip().lower() if isinstance(raw_dom, str) else ""
+                repo_match = bool(target and _normalize_repo_slug(full_name) == target)
+                full_cands = _repo_domain_candidates(full_name)
+                dom_match = bool(
+                    dom
+                    and (
+                        repo_dom in (dom, dom_norm)
+                        or (not repo_dom and dom_norm in full_cands)
                     )
-                    .strip()
-                    .lower()
                 )
-                repo_match = bool(target and full_name == target)
-                dom_match = bool(dom and repo_dom == dom)
                 if not repo_match and not dom_match:
-                    continue
+                    if not (repo_dom and repo_dom.replace("-", "_") in target_cands):
+                        continue
                 installed = getattr(repo_data, "installed", True)
                 if isinstance(installed, bool) and not installed:
-                    continue
+                    has_ver = bool(
+                        str(getattr(repo_data, "version_installed", "") or "").strip()
+                        or str(getattr(repo_data, "installed_commit", "") or "").strip()
+                    )
+                    if not has_ver:
+                        continue
                 return True
     if _is_in_marketplace_storage_cache(hass, owner_repo, domain):
         return True

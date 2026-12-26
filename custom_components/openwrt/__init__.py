@@ -58,6 +58,7 @@ from .helpers.mqtt_broker import (
     broker_user_display_name,
 )
 from .llm_api import async_setup_llm_api
+from .pii_migration import async_sanitize_entry_and_registry
 from .push_receiver import OpenWrtPushManager
 from .services import register_services
 from .ws_api import async_setup_ws_api
@@ -303,6 +304,12 @@ async def _async_repair_broker_user(hass: HomeAssistant, entry: ConfigEntry) -> 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up from a config entry."""
+    await async_sanitize_entry_and_registry(
+        hass,
+        entry,
+        "OpenWrt Router",
+        pii_pattern=r"(?i)\.tailnet\.|\.ts\.net\b|\b\d{1,3}(?:\.\d{1,3}){3}\b",
+    )
     await _async_repair_broker_user(hass, entry)
     client = create_client(hass, {**entry.data, **entry.options})
     coordinator = OpenWrtDataCoordinator(hass, entry, client)

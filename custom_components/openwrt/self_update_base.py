@@ -23,6 +23,7 @@ _MANIFEST_CACHE: dict[Path, dict[str, Any]] = {}
 try:
     from .self_update_marketplace import (
         CONF_ENABLE_SELF_UPDATE,
+        RESTART_REQUIRED_TRANSLATIONS,
         _has_marketplace_configured,
         _marketplace_storage_known,
         async_load_marketplace_storage,
@@ -37,6 +38,7 @@ try:
 except ImportError:
     from faserf_ha_templates.self_update_marketplace import (
         CONF_ENABLE_SELF_UPDATE,
+        RESTART_REQUIRED_TRANSLATIONS,
         _has_marketplace_configured,
         _marketplace_storage_known,
         async_load_marketplace_storage,
@@ -52,45 +54,6 @@ except ImportError:
 DEFAULT_CHECK_INTERVAL = timedelta(hours=24)
 _GITHUB_REPO_RE = re.compile(r"github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)")
 
-RESTART_REQUIRED_TRANSLATIONS: dict[str, dict[str, Any]] = {
-    "en": {
-        "issues": {
-            "restart_required": {
-                "title": "Restart required to finish updating {domain}",
-                "fix_flow": {
-                    "step": {
-                        "confirm": {
-                            "title": "Restart Home Assistant",
-                            "description": (
-                                "{domain} was updated to {version}. "
-                                "Confirm to restart Home Assistant now and load the new version."
-                            ),
-                        }
-                    }
-                },
-            }
-        }
-    },
-    "de": {
-        "issues": {
-            "restart_required": {
-                "title": "Neustart erforderlich für Update von {domain}",
-                "fix_flow": {
-                    "step": {
-                        "confirm": {
-                            "title": "Home Assistant neu starten",
-                            "description": (
-                                "{domain} wurde auf {version} aktualisiert. "
-                                "Bestätige, um Home Assistant jetzt neu zu starten."
-                            ),
-                        }
-                    }
-                },
-            }
-        }
-    },
-}
-
 try:
     from .faserf_update import ProgressEvent  # type: ignore[import-not-found]
     from .update_base import (  # type: ignore[import-not-found]
@@ -99,6 +62,7 @@ try:
         async_fetch_github_release,
         async_install_integration_release,
         format_aggregated_release_notes,
+        normalize_version,
         version_is_newer,
     )
 except ImportError:
@@ -108,6 +72,7 @@ except ImportError:
         async_fetch_github_release,
         async_install_integration_release,
         format_aggregated_release_notes,
+        normalize_version,
         version_is_newer,
     )
 
@@ -117,12 +82,16 @@ except ImportError:
 try:
     from homeassistant.components.update import UpdateEntity, UpdateEntityFeature
     from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+    from homeassistant.exceptions import HomeAssistantError
     from homeassistant.helpers.aiohttp_client import async_get_clientsession
     from homeassistant.helpers.event import async_track_time_interval
 except ImportError:  # pragma: no cover - minimal non-HA test envs
     EVENT_HOMEASSISTANT_STARTED = "homeassistant_started"
     async_get_clientsession = None  # type: ignore[assignment]
     async_track_time_interval = None  # type: ignore[assignment]
+
+    class HomeAssistantError(Exception):  # type: ignore[no-redef]
+        """Fallback error class when Home Assistant is not installed."""
 
     class UpdateEntityFeature:  # type: ignore[no-redef]
         INSTALL = 1
@@ -215,8 +184,9 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
     ) -> None:
         self.hass = hass
         self._entry = entry
+        self._component_dir = (component_dir or Path(__file__).resolve().parent).resolve()
         self._manifest = (
-            manifest if manifest is not None else load_component_manifest(component_dir)
+            manifest if manifest is not None else load_component_manifest(self._component_dir)
         )
         self._domain = str(
             self._manifest.get("domain") or getattr(entry, "domain", "integration")
@@ -234,6 +204,7 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
         self._cache = GitHubReleaseCache(cache_path, lazy=True)
         self._unsub_interval: Any = None
         self._unsub_start: Any = None
+        self._refresh_task: Any = None
 
     @property
     def _channel(self) -> str:
@@ -275,7 +246,7 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
                 )
         if getattr(self.hass, "is_running", False):
             if hasattr(self.hass, "async_create_task"):
-                self.hass.async_create_task(self._async_refresh_callback())
+                self._refresh_task = self.hass.async_create_task(self._async_refresh_callback())
             else:
                 await self.async_update()
         elif hasattr(self.hass, "bus"):
@@ -293,6 +264,10 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
             unsub_start = self._unsub_start
             self._unsub_start = None
             unsub_start()
+        task = self._refresh_task
+        self._refresh_task = None
+        if task is not None and hasattr(task, "done") and hasattr(task, "cancel") and not task.done():
+            task.cancel()
 
     async def _async_refresh_callback(self, _now: Any = None) -> None:
         self._unsub_start = None
@@ -308,6 +283,8 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
             self.hass, self._entry, self._owner_repo, self._domain
         ):
             _remove_stale_self_update_entity(self.hass, self._domain)
+            if callable(getattr(self, "async_remove", None)):
+                await self.async_remove()
             return
         session = async_get_clientsession(self.hass)
         await async_fetch_github_release(
@@ -324,7 +301,9 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
         )
         res = self._cache.last_result
         if res is not None and res.target is not None:
-            self._attr_latest_version = res.target.tag_name
+            self._attr_latest_version = (
+                normalize_version(res.target.tag_name) or res.target.tag_name
+            )
             self._attr_release_url = res.target.html_url
             self._attr_release_summary = self._cache.release_summary
         else:
@@ -337,10 +316,20 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
         **kwargs: Any,
     ) -> None:
         """Download, verify SHA-256, atomically swap integration, and request restart."""
-        del version, backup, kwargs
+        del backup, kwargs
         res = self._cache.last_result
+        needs_refresh = res is None or (
+            bool(version)
+            and (
+                res.target is None
+                or normalize_version(version) != normalize_version(res.target.tag_name)
+            )
+        )
+        if needs_refresh:
+            await self.async_update()
+            res = self._cache.last_result
         if not res or not self._owner_repo or async_get_clientsession is None:
-            raise ValueError(f"No installable update available for {self._domain}")
+            raise HomeAssistantError(f"No installable update available for {self._domain}")
 
         def _on_progress(event: ProgressEvent) -> None:
             if event.phase in ("downloading", "verifying", "installing"):
@@ -359,12 +348,24 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
                 result=res,
                 on_progress=_on_progress,
             )
+            _MANIFEST_CACHE.pop(self._component_dir, None)
+            if res.target is not None:
+                new_ver = normalize_version(res.target.tag_name) or res.target.tag_name
+                self._installed = new_ver
+                self._attr_installed_version = new_ver
+                self._attr_latest_version = new_ver
             self._attr_in_progress = False
             self.async_write_ha_state()
-        except Exception:
+        except HomeAssistantError:
             self._attr_in_progress = False
             self.async_write_ha_state()
             raise
+        except Exception as exc:
+            self._attr_in_progress = False
+            self.async_write_ha_state()
+            raise HomeAssistantError(
+                f"Failed to install update for {self._domain}: {exc}"
+            ) from exc
 
 
 def _register_self_update_entity(
@@ -392,7 +393,11 @@ def _register_self_update_entity(
         return False
     hass.data[flag_key] = True
     if hasattr(entry, "async_on_unload"):
-        entry.async_on_unload(lambda: hass.data.pop(flag_key, None))
+
+        def _clear_self_update_flag() -> None:
+            hass.data.pop(flag_key, None)
+
+        entry.async_on_unload(_clear_self_update_flag)
     entity = FaserFIntegrationSelfUpdateEntity(
         hass,
         entry,

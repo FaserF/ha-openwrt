@@ -10,6 +10,7 @@ import random
 import threading
 import time
 from collections.abc import Mapping
+from contextlib import suppress
 from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
 
@@ -43,10 +44,8 @@ def parse_retry_after(raw: str | None, *, now: float | None = None) -> float | N
     text = raw.strip()
     if not text:
         return None
-    try:
+    with suppress(ValueError):
         return max(0.0, float(text))
-    except ValueError:
-        pass
     try:
         dt = parsedate_to_datetime(text)
         ref = time.time() if now is None else now

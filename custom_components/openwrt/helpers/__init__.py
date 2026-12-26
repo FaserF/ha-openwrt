@@ -40,9 +40,10 @@ def resolve_router_name(
     use_hostname = _use_hostname_as_name(entry)
     hostname = getattr(device_info, "hostname", None) if device_info else None
     model = getattr(device_info, "model", None) if device_info else None
+    fallback = str(entry.title or "").strip() or "OpenWrt Router"
     if use_hostname:
-        return str(hostname or model or entry.title)
-    new_name = model or hostname or entry.title
+        return str(hostname or model or fallback)
+    new_name = model or hostname or fallback
     if (
         current_name
         and new_name

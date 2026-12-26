@@ -253,7 +253,9 @@ async def async_fetch_github_release(
     entry = cache.store.get(owner_repo)
     cache.etag = entry.etag or None
     if result.target is not None:
-        cache.latest_version = result.target.tag_name
+        cache.latest_version = (
+            normalize_version(result.target.tag_name) or result.target.tag_name
+        )
         cache.release_url = result.target.html_url
         cache.release_notes = format_aggregated_release_notes(
             result.between,

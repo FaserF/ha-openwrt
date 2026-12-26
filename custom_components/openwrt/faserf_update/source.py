@@ -226,6 +226,35 @@ class UpdateChecker:
             sha256=sel.sha256 if sel else None,
         )
 
+    async def _resolve_asset_sha256(
+        self,
+        result: CheckResult,
+        *,
+        exact_asset: str | None,
+        asset_patterns: list[str] | None,
+    ) -> CheckResult:
+        if result.target is None or not (exact_asset or asset_patterns):
+            return result
+        sel = select_asset(
+            result.target,
+            exact_name=exact_asset,
+            patterns=asset_patterns,
+        )
+        if sel.asset is not None and sel.sha256 is None and sel.checksum_url:
+            resp = await self._fetch_with_single_retry(
+                sel.checksum_url, self._headers()
+            )
+            if resp is not None and resp.status == 200 and resp.text:
+                sel = select_asset(
+                    result.target,
+                    exact_name=exact_asset,
+                    patterns=asset_patterns,
+                    sha256sums_text=resp.text,
+                )
+        result.asset = sel.asset
+        result.sha256 = sel.sha256
+        return result
+
     async def _fetch_with_single_retry(
         self, url: str, headers: dict[str, str]
     ) -> HttpResponse | None:
@@ -245,8 +274,13 @@ class UpdateChecker:
         return None
 
     async def _try_fallbacks(
-        self, owner_repo: str
+        self,
+        owner_repo: str,
+        *,
+        existing_releases: list[ReleaseInfo] | None = None,
     ) -> tuple[list[ReleaseInfo], str] | None:
+        if existing_releases and any(r.assets for r in existing_releases):
+            return None
         atom_url = f"https://github.com/{owner_repo}/releases.atom"
         raw_url = f"https://raw.githubusercontent.com/{owner_repo}/{self._default_branch}/CHANGELOG.md"
 
@@ -298,16 +332,20 @@ class UpdateChecker:
 
         if blocked:
             stale = age >= self._ttl
-            return self._build_result(
-                entry,
-                installed_version=installed_version,
-                channel=channel,
-                require_asset=require_asset,
+            return await self._resolve_asset_sha256(
+                self._build_result(
+                    entry,
+                    installed_version=installed_version,
+                    channel=channel,
+                    require_asset=require_asset,
+                    exact_asset=exact_asset,
+                    asset_patterns=asset_patterns,
+                    skip_version=skip_version,
+                    stale=stale,
+                    now=now,
+                ),
                 exact_asset=exact_asset,
                 asset_patterns=asset_patterns,
-                skip_version=skip_version,
-                stale=stale,
-                now=now,
             )
 
         api_path = f"/repos/{owner_repo}/releases?per_page=30"
@@ -322,16 +360,20 @@ class UpdateChecker:
             entry.source = "api"
             entry.last_error = None
             await asyncio.to_thread(self._cache.set, owner_repo, entry)
-            return self._build_result(
-                entry,
-                installed_version=installed_version,
-                channel=channel,
-                require_asset=require_asset,
+            return await self._resolve_asset_sha256(
+                self._build_result(
+                    entry,
+                    installed_version=installed_version,
+                    channel=channel,
+                    require_asset=require_asset,
+                    exact_asset=exact_asset,
+                    asset_patterns=asset_patterns,
+                    skip_version=skip_version,
+                    stale=False,
+                    now=now,
+                ),
                 exact_asset=exact_asset,
                 asset_patterns=asset_patterns,
-                skip_version=skip_version,
-                stale=False,
-                now=now,
             )
 
         if resp is not None and resp.status == 200:
@@ -354,16 +396,20 @@ class UpdateChecker:
                         releases=releases,
                     )
                     await asyncio.to_thread(self._cache.set, owner_repo, entry)
-                    return self._build_result(
-                        entry,
-                        installed_version=installed_version,
-                        channel=channel,
-                        require_asset=require_asset,
+                    return await self._resolve_asset_sha256(
+                        self._build_result(
+                            entry,
+                            installed_version=installed_version,
+                            channel=channel,
+                            require_asset=require_asset,
+                            exact_asset=exact_asset,
+                            asset_patterns=asset_patterns,
+                            skip_version=skip_version,
+                            stale=False,
+                            now=now,
+                        ),
                         exact_asset=exact_asset,
                         asset_patterns=asset_patterns,
-                        skip_version=skip_version,
-                        stale=False,
-                        now=now,
                     )
             except ValueError as exc:
                 _LOGGER.debug(
@@ -381,39 +427,52 @@ class UpdateChecker:
             reason = f"http_{resp.status}" if resp is not None else "network_error"
         entry.last_error = reason
 
-        fb = await self._try_fallbacks(owner_repo)
+        fb = await self._try_fallbacks(owner_repo, existing_releases=entry.releases)
         if fb is not None:
             fb_releases, fb_source = fb
-            entry.releases = fb_releases
-            entry.source = fb_source  # type: ignore[assignment]
-            entry.fetched_at = now
-            await asyncio.to_thread(self._cache.set, owner_repo, entry)
-            return self._build_result(
-                entry,
-                installed_version=installed_version,
-                channel=channel,
-                require_asset=require_asset,
-                exact_asset=exact_asset,
-                asset_patterns=asset_patterns,
-                skip_version=skip_version,
-                stale=False,
-                now=now,
-            )
+            if not (
+                entry.releases
+                and any(r.assets for r in entry.releases)
+                and not any(r.assets for r in fb_releases)
+            ):
+                entry.releases = fb_releases
+                entry.source = fb_source  # type: ignore[assignment]
+                entry.fetched_at = now
+                await asyncio.to_thread(self._cache.set, owner_repo, entry)
+                return await self._resolve_asset_sha256(
+                    self._build_result(
+                        entry,
+                        installed_version=installed_version,
+                        channel=channel,
+                        require_asset=require_asset,
+                        exact_asset=exact_asset,
+                        asset_patterns=asset_patterns,
+                        skip_version=skip_version,
+                        stale=False,
+                        now=now,
+                    ),
+                    exact_asset=exact_asset,
+                    asset_patterns=asset_patterns,
+                )
 
         await asyncio.to_thread(self._cache.set, owner_repo, entry)
         if entry.releases:
             stale_entry = RepoCacheEntry.from_dict(entry.to_dict())
             stale_entry.source = "cache"
-            return self._build_result(
-                stale_entry,
-                installed_version=installed_version,
-                channel=channel,
-                require_asset=require_asset,
+            return await self._resolve_asset_sha256(
+                self._build_result(
+                    stale_entry,
+                    installed_version=installed_version,
+                    channel=channel,
+                    require_asset=require_asset,
+                    exact_asset=exact_asset,
+                    asset_patterns=asset_patterns,
+                    skip_version=skip_version,
+                    stale=True,
+                    now=now,
+                ),
                 exact_asset=exact_asset,
                 asset_patterns=asset_patterns,
-                skip_version=skip_version,
-                stale=True,
-                now=now,
             )
 
         return CheckResult(
