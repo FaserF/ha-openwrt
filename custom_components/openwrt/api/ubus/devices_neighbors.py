@@ -46,12 +46,10 @@ class UbusDevicesNeighborsMixin:
                         ip = neigh.get("address")
                         if mac and ip:
                             # Filter out IPv6 link-local addresses (fe80::/10)
-                            try:
+                            with contextlib.suppress(ValueError):
                                 ip_obj = ipaddress.ip_address(ip)
                                 if ip_obj.version == 6 and ip_obj.is_link_local:
                                     continue
-                            except ValueError:
-                                pass
 
                             neighbors.append(
                                 IpNeighbor(
@@ -84,12 +82,10 @@ class UbusDevicesNeighborsMixin:
 
         # Filter out IPv6 link-local addresses (fe80::/10) as they can cause devices
         # to be falsely reported as home due to stale link-local neighbor entries.
-        try:
+        with contextlib.suppress(ValueError):
             ip_obj = ipaddress.ip_address(ip)
             if ip_obj.version == 6 and ip_obj.is_link_local:
                 return None
-        except ValueError:
-            pass
 
         mac = ""
         interface = ""
@@ -142,8 +138,8 @@ class UbusDevicesNeighborsMixin:
                         leasefile = values.get("leasefile") or "/tmp/dhcp.leases"
                         domain = values.get("domain")
                         configs.append((leasefile, domain))
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("get_dnsmasq_lease_configs failed: %s", err or type(err).__name__)
         if not configs:
             configs.append(("/tmp/dhcp.leases", None))
         return configs

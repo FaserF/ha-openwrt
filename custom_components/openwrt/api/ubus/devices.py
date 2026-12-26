@@ -39,8 +39,8 @@ class UbusDevicesMixin(UbusDevicesNeighborsMixin, UbusDevicesDiscoveryMixin):
         if self.packages.wireless is not False:
             try:
                 wireless_ifaces = await self.get_wireless_interfaces()
-            except Exception:
-                pass
+            except Exception as err:
+                _LOGGER.debug("get_connected_devices failed: %s", err or type(err).__name__)
 
         # Also call network.wireless status as fallback/legacy
         wireless_data: dict[str, Any] = {}
@@ -55,8 +55,8 @@ class UbusDevicesMixin(UbusDevicesNeighborsMixin, UbusDevicesDiscoveryMixin):
                 UbusAuthError,
             ):
                 raise
-            except UbusError:
-                pass
+            except UbusError as err:
+                _LOGGER.debug("get_connected_devices failed: %s", err or type(err).__name__)
 
         # 3. Process wireless associations (iwinfo)
         scanned_wireless_candidates: set[str] = set()
@@ -102,8 +102,8 @@ class UbusDevicesMixin(UbusDevicesNeighborsMixin, UbusDevicesDiscoveryMixin):
                         UbusAuthError,
                     ):
                         raise
-                    except UbusError:
-                        pass
+                    except UbusError as err:
+                        _LOGGER.debug("get_connected_devices failed: %s", err or type(err).__name__)
 
                 if found_assoc:
                     scanned_wireless_candidates.update(c for c in candidate_names if c)
@@ -150,8 +150,8 @@ class UbusDevicesMixin(UbusDevicesNeighborsMixin, UbusDevicesDiscoveryMixin):
                         UbusAuthError,
                     ):
                         raise
-                    except UbusError:
-                        pass
+                    except UbusError as err:
+                        _LOGGER.debug("get_connected_devices failed: %s", err or type(err).__name__)
 
                 if found_hostapd:
                     scanned_wireless_candidates.update(c for c in candidate_names if c)
@@ -291,8 +291,8 @@ class UbusDevicesMixin(UbusDevicesNeighborsMixin, UbusDevicesDiscoveryMixin):
             UbusAuthError,
         ):
             raise
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("_get_devices_from_dhcp failed: %s", err or type(err).__name__)
 
     async def get_local_macs(self) -> set[str]:
         """Get all MAC addresses belonging to the router's physical and virtual interfaces."""

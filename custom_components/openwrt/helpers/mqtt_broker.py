@@ -10,6 +10,7 @@ administered from here; for those the flow only pre-fills the address.
 
 from __future__ import annotations
 
+import contextlib
 import ipaddress
 import logging
 import secrets
@@ -136,10 +137,8 @@ async def async_remove_broker_user(hass: HomeAssistant, username: str) -> None:
         await hass.auth.async_remove_user(user)
         _LOGGER.info("Removed Home Assistant user %s for MQTT presence", username)
         return
-    try:
+    with contextlib.suppress(auth_ha.InvalidUser):
         await provider.async_remove_auth(username)
-    except auth_ha.InvalidUser:
-        pass
 
 
 async def async_release_broker_user(hass: HomeAssistant, username: str) -> None:

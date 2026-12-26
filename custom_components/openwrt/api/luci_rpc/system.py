@@ -33,8 +33,8 @@ class LuciRpcSystemMixin(LuciRpcSystemDiagnosticsMixin):
             try:
                 hostname = await self._rpc_call("sys", "hostname")
                 info.hostname = hostname or ""
-            except LuciRpcError:
-                pass
+            except LuciRpcError as err:
+                _LOGGER.debug("get_device_info failed: %s", err or type(err).__name__)
 
         try:
             version_str = await self._rpc_call(
@@ -55,8 +55,8 @@ class LuciRpcSystemMixin(LuciRpcSystemDiagnosticsMixin):
                 info.firmware_version = (
                     f"{info.release_version} ({info.release_revision})"
                 )
-        except LuciRpcError:
-            pass
+        except LuciRpcError as err:
+            _LOGGER.debug("get_device_info failed: %s", err or type(err).__name__)
 
         # Populate model and hardware info from system.board if available
         try:
@@ -70,8 +70,8 @@ class LuciRpcSystemMixin(LuciRpcSystemDiagnosticsMixin):
                     info.model = str(model)
                 info.board_name = board_data.get("board_name", info.board_name)
                 info.kernel_version = board_data.get("kernel", info.kernel_version)
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("get_device_info failed: %s", err or type(err).__name__)
 
         if not info.model:
             # Fallback for model
@@ -89,8 +89,8 @@ class LuciRpcSystemMixin(LuciRpcSystemDiagnosticsMixin):
                     )
                     if model_out:
                         info.model = model_out.strip()
-            except Exception:
-                pass
+            except Exception as err:
+                _LOGGER.debug("get_device_info failed: %s", err or type(err).__name__)
 
         # Get MAC address from primary interface more robustly
         try:
@@ -103,8 +103,8 @@ class LuciRpcSystemMixin(LuciRpcSystemDiagnosticsMixin):
             )
             if mac_out and isinstance(mac_out, str) and ":" in mac_out:
                 info.mac_address = mac_out.strip().lower()
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("get_device_info failed: %s", err or type(err).__name__)
 
         # If MAC is still missing, try a different approach (ifconfig/ip)
         if not info.mac_address:
@@ -115,8 +115,8 @@ class LuciRpcSystemMixin(LuciRpcSystemDiagnosticsMixin):
                 if "link/ether" in ip_addr_out:
                     mac = ip_addr_out.split("link/ether")[1].strip().split()[0]
                     info.mac_address = mac.lower()
-            except Exception:
-                pass
+            except Exception as err:
+                _LOGGER.debug("get_device_info failed: %s", err or type(err).__name__)
 
         return info
 
@@ -183,12 +183,10 @@ class LuciRpcSystemMixin(LuciRpcSystemDiagnosticsMixin):
         if isinstance(loadavg, str) and loadavg:
             parts = loadavg.strip().split()
             if len(parts) >= 3:
-                try:
+                with contextlib.suppress(ValueError):
                     resources.load_1min = float(parts[0])
                     resources.load_5min = float(parts[1])
                     resources.load_15min = float(parts[2])
-                except ValueError:
-                    pass
 
         # 3. Uptime (from /proc/uptime)
         uptime_str = results[2]
@@ -248,8 +246,8 @@ class LuciRpcSystemMixin(LuciRpcSystemDiagnosticsMixin):
                             "used",
                             0,
                         )
-            except Exception:
-                pass
+            except Exception as err:
+                _LOGGER.debug("get_system_resources failed: %s", err or type(err).__name__)
 
         # 5. Storage fallback via luci.getMountPoints
         if resources.filesystem_total == 0:
@@ -270,8 +268,8 @@ class LuciRpcSystemMixin(LuciRpcSystemDiagnosticsMixin):
                                     - resources.filesystem_free
                                 )
                                 break
-                except Exception:
-                    pass
+                except Exception as err:
+                    _LOGGER.debug("get_system_resources failed: %s", err or type(err).__name__)
 
         # 6. Detailed Storage monitoring via df
         df_output = results[4]
@@ -307,8 +305,8 @@ class LuciRpcSystemMixin(LuciRpcSystemDiagnosticsMixin):
                                 IndexError,
                             ):
                                 continue
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as err:
+                _LOGGER.debug("get_system_resources failed: %s", err or type(err).__name__)
 
         # 7. CPU usage fallback from /proc/stat
         if resources.cpu_usage == 0.0:
@@ -331,8 +329,8 @@ class LuciRpcSystemMixin(LuciRpcSystemDiagnosticsMixin):
                         if 0 < temp < 150:
                             resources.temperature = temp
                             break
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("get_system_resources failed: %s", err or type(err).__name__)
 
         return resources
 

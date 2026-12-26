@@ -319,8 +319,8 @@ class UbusServicesMixin(UbusServicesPackagesMixin):
                         details="\n".join(logs),
                     )
                 )
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("perform_diagnostics failed: %s", err or type(err).__name__)
 
         return results
 

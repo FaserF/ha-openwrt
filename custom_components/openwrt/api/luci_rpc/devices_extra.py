@@ -195,8 +195,8 @@ class LuciRpcDevicesExtraMixin:
                             mac := dev_info.get("macaddr")
                         ):
                             macs.add(mac.lower())
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as err:
+            _LOGGER.debug("get_local_macs failed: %s", err or type(err).__name__)
         return macs
 
     async def get_local_ips(self) -> set[str]:
@@ -234,6 +234,6 @@ class LuciRpcDevicesExtraMixin:
                                 and address not in ips
                             ):
                                 ips.add(address)
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as err:
+            _LOGGER.debug("get_local_ips failed: %s", err or type(err).__name__)
         return ips

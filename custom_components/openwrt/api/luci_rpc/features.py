@@ -1,6 +1,7 @@
 # mypy: disable-error-code="attr-defined"
 from __future__ import annotations
 
+import contextlib
 import logging
 import shlex
 
@@ -134,11 +135,9 @@ class LuciRpcFeaturesMixin(LuciRpcFeaturesServicesMixin):
                         for k, v in data.items()
                         if isinstance(v, dict) and v.get(".type") == "rule"
                     ]
-                    try:
+                    with contextlib.suppress(ValueError):
                         idx = rule_sects.index(section_id)
                         display_id = f"@rule[{idx}]"
-                    except ValueError:
-                        pass
 
                 try:
                     enabled = bool(int(val.get("enabled", "1")))
@@ -184,11 +183,9 @@ class LuciRpcFeaturesMixin(LuciRpcFeaturesServicesMixin):
                         for k, v in data.items()
                         if isinstance(v, dict) and v.get(".type") == "redirect"
                     ]
-                    try:
+                    with contextlib.suppress(ValueError):
                         idx = redirect_sects.index(section_id)
                         display_id = f"@redirect[{idx}]"
-                    except ValueError:
-                        pass
 
                 redirects.append(
                     FirewallRedirect(

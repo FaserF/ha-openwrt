@@ -1,9 +1,14 @@
+
 # mypy: disable-error-code="attr-defined"
 """Ubus USB device and top process parsing helpers."""
 
 from __future__ import annotations
 
+import logging
+
 from ..base import ProcessInfo, SystemResources, UsbDevice
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class UbusSystemExtraMixin:
@@ -36,8 +41,8 @@ class UbusSystemExtraMixin:
                                 product=parts[6] if len(parts) > 6 else "",
                             )
                         )
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("_fetch_usb_devices failed: %s", err or type(err).__name__)
 
     def _parse_lsusb_output(self, resources: SystemResources, stdout: str) -> None:
         """Parse verbose lsusb output."""
@@ -73,8 +78,8 @@ class UbusSystemExtraMixin:
                 return
 
             self._parse_top_output(resources, stdout)
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("_fetch_top_processes failed: %s", err or type(err).__name__)
 
     def _parse_top_output(self, resources: SystemResources, stdout: str) -> None:
         """Parse busybox top output."""

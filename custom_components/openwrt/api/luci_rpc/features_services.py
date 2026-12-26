@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import shlex
@@ -92,7 +93,7 @@ class LuciRpcFeaturesServicesMixin:
             if out:
                 import json
 
-                try:
+                with contextlib.suppress(json.JSONDecodeError):
                     res = json.loads(out)
                     if res and isinstance(res, dict) and res.get("adblock_status"):
                         status.enabled = res.get("adblock_status") == "enabled"
@@ -105,8 +106,6 @@ class LuciRpcFeaturesServicesMixin:
                         )
                         status.last_update = res.get("last_run")
                         return status
-                except json.JSONDecodeError:
-                    pass
         except Exception as err:
             _LOGGER.debug("AdBlock ubus status failed (LuCI RPC): %s", err)
 
@@ -183,8 +182,8 @@ class LuciRpcFeaturesServicesMixin:
             )
             if count and count.strip().isdigit():
                 status.blocked_domains = int(count.strip())
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("get_simple_adblock_status failed: %s", err or type(err).__name__)
         return status
 
     async def set_simple_adblock_enabled(self, enabled: bool) -> bool:
@@ -301,8 +300,8 @@ class LuciRpcFeaturesServicesMixin:
                         tx_packets=data.get("tx_packets", 0),
                     )
                 return traffic
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("get_nlbwmon_data failed: %s", err or type(err).__name__)
 
         # Fallback to sys.exec
         try:

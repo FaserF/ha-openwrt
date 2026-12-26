@@ -1,9 +1,14 @@
+
 # mypy: disable-error-code="attr-defined"
 """LuCI RPC diagnostics and reboot-check mixin."""
 
 from __future__ import annotations
 
+import logging
+
 from ..base import DiagnosticResult
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class LuciRpcSystemDiagnosticsMixin:
@@ -128,8 +133,8 @@ class LuciRpcSystemDiagnosticsMixin:
                         details="\n".join(logs),
                     )
                 )
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("perform_diagnostics failed: %s", err or type(err).__name__)
 
         return results
 

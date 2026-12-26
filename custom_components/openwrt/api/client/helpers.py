@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
 import logging
 import re
 import shlex
@@ -321,12 +322,10 @@ class OpenWrtClientHelpersMixin:
         # to be falsely reported as home due to stale link-local neighbor entries.
         import ipaddress
 
-        try:
+        with contextlib.suppress(ValueError):
             ip_obj = ipaddress.ip_address(ip)
             if ip_obj.version == 6 and ip_obj.is_link_local:
                 return None
-        except ValueError:
-            pass
 
         # Filter out invalid or inactive states
         # LuCI typically only considers REACHABLE, DELAY, PROBE, and PERMANENT as active.
@@ -357,8 +356,8 @@ class OpenWrtClientHelpersMixin:
                 try:
                     result = await self._call("file", "read", {"path": "/proc/net/arp"})
                     content = result.get("data", "")
-                except Exception:
-                    pass
+                except Exception as err:
+                    _LOGGER.debug("_get_neighbors_proc_arp failed: %s", err or type(err).__name__)
             if not content:
                 content = await self.execute_command("cat /proc/net/arp 2>/dev/null")
             if content:
@@ -375,5 +374,5 @@ class OpenWrtClientHelpersMixin:
                                     state="REACHABLE",
                                 ),
                             )
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("_get_neighbors_proc_arp failed: %s", err or type(err).__name__)

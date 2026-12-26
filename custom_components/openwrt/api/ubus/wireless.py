@@ -44,8 +44,8 @@ class UbusWirelessMixin:
                             )
                         except UbusError:
                             continue
-        except UbusError:
-            pass
+        except UbusError as err:
+            _LOGGER.debug("get_wps_status failed: %s", err or type(err).__name__)
 
         # 2. Fallback: discover directly from hostapd.* ubus objects
         try:
@@ -60,8 +60,8 @@ class UbusWirelessMixin:
                         )
                     except UbusError:
                         continue
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("get_wps_status failed: %s", err or type(err).__name__)
 
         return WpsStatus()
 

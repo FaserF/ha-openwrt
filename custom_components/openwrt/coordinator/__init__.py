@@ -29,6 +29,11 @@ from homeassistant.helpers.update_coordinator import (
     UpdateFailed,
 )
 
+try:
+    from homeassistant.helpers.update_coordinator import UpdateFailedUnreachable
+except ImportError:
+    UpdateFailedUnreachable = UpdateFailed  # type: ignore[misc,assignment]
+
 from ..api.base import OpenWrtClient, OpenWrtData
 from ..const import (
     CONF_CHECK_FIRMWARE_UPDATES,
@@ -349,14 +354,20 @@ class OpenWrtDataCoordinator(
             # Home Assistant starts the reauthentication flow
             raise
         except Exception as err:
+            err_detail = str(err) or type(err).__name__
+            exc_cls = (
+                UpdateFailedUnreachable
+                if isinstance(err, UpdateFailedUnreachable)
+                else UpdateFailed
+            )
             if self._reboot_started:
                 _LOGGER.debug(
                     "%s is rebooting (%s). Polling again in %s seconds.",
                     self.client.host,
-                    err,
+                    err_detail,
                     REBOOT_POLL_INTERVAL.total_seconds(),
                 )
-                raise UpdateFailed(f"Error fetching data: {err}") from err
+                raise exc_cls(f"Error fetching data: {err_detail}") from err
             # Double backoff up to 10 minutes (600 seconds)
             self._current_backoff_interval = min(
                 self._current_backoff_interval * 2, 600
@@ -364,10 +375,10 @@ class OpenWrtDataCoordinator(
             self.update_interval = timedelta(seconds=self._current_backoff_interval)
             _LOGGER.warning(
                 "Update failed: %s. Backing off next poll to %s seconds",
-                err,
+                err_detail,
                 self._current_backoff_interval,
             )
-            raise UpdateFailed(f"Error fetching data: {err}") from err
+            raise exc_cls(f"Error fetching data: {err_detail}") from err
 
         async_delete_connection_lost_repair(self.hass, self.config_entry)
 

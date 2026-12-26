@@ -61,8 +61,8 @@ class UbusDevicesDiscoveryMixin(UbusDevicesHostapdMixin):
                     UbusAuthError,
                 ):
                     raise
-                except UbusError:
-                    pass
+                except UbusError as err:
+                    _LOGGER.debug("_process_iwinfo_assoc failed: %s", err or type(err).__name__)
 
     async def _merge_neighbor_data(self, devices: dict[str, ConnectedDevice]) -> None:
         """Update devices with ARP/neighbor information."""
@@ -109,8 +109,8 @@ class UbusDevicesDiscoveryMixin(UbusDevicesHostapdMixin):
             UbusAuthError,
         ):
             raise
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("_merge_neighbor_data failed: %s", err or type(err).__name__)
 
     async def _process_hostapd_clients(
         self, devices: dict[str, ConnectedDevice], wireless_data: dict[str, Any]
@@ -137,8 +137,8 @@ class UbusDevicesDiscoveryMixin(UbusDevicesHostapdMixin):
                     UbusAuthError,
                 ):
                     raise
-                except UbusError:
-                    pass
+                except UbusError as err:
+                    _LOGGER.debug("_process_hostapd_clients failed: %s", err or type(err).__name__)
 
     async def _get_devices_from_static_leases(
         self, devices: dict[str, ConnectedDevice]
@@ -197,8 +197,8 @@ class UbusDevicesDiscoveryMixin(UbusDevicesHostapdMixin):
             UbusAuthError,
         ):
             raise
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("_get_devices_from_static_leases failed: %s", err or type(err).__name__)
 
     async def _process_bridge_fdb(self, devices: dict[str, ConnectedDevice]) -> None:
         """Fetch and merge bridge FDB (forwarding database) information."""
@@ -314,8 +314,8 @@ class UbusDevicesDiscoveryMixin(UbusDevicesHostapdMixin):
                 UbusAuthError,
             ):
                 raise
-            except UbusError:
-                pass
+            except UbusError as err:
+                _LOGGER.debug("_process_iwinfo_fallback failed: %s", err or type(err).__name__)
 
             # Additional common names if nothing found
             if not candidates:
@@ -402,5 +402,5 @@ class UbusDevicesDiscoveryMixin(UbusDevicesHostapdMixin):
             UbusAuthError,
         ):
             raise
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("_process_iwinfo_fallback failed: %s", err or type(err).__name__)

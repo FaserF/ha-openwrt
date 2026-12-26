@@ -35,8 +35,8 @@ class LuciRpcWirelessControlMixin:
                         for iface in radio_data.get("interfaces", []):
                             if "section" in iface and "ifname" in iface:
                                 uci_to_sys[iface["section"]] = iface["ifname"]
-                except Exception:
-                    pass
+                except Exception as err:
+                    _LOGGER.debug("_get_wireless_mapping failed: %s", err or type(err).__name__)
 
             # Fallback: Discovery of all hostapd objects via ubus
             if not uci_to_sys:
@@ -52,10 +52,10 @@ class LuciRpcWirelessControlMixin:
                                 iface = obj.split(".", 1)[1]
                                 # Check if we can find this iface in wireless config via SSID
                                 # We'll do this mapping in get_wireless_interfaces
-                except Exception:
-                    pass
-        except LuciRpcError:
-            pass
+                except Exception as err:
+                    _LOGGER.debug("_get_wireless_mapping failed: %s", err or type(err).__name__)
+        except LuciRpcError as err:
+            _LOGGER.debug("_get_wireless_mapping failed: %s", err or type(err).__name__)
 
         sys_to_uci = {v: k for k, v in uci_to_sys.items()}
         self._uci_to_sys = uci_to_sys

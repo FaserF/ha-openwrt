@@ -110,8 +110,8 @@ class LuciRpcPackagesMixin:
                 packages.batman_adv = True
             if "batctl" in objects:
                 packages.batctl = True
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("check_packages failed: %s", err or type(err).__name__)
 
         # Step 2: Check via file existence (sys.exec)
         # Index map (0-based):
@@ -234,24 +234,24 @@ class LuciRpcPackagesMixin:
                 res = await self._rpc_call("uci", "get_all", ["sqm"])
                 if res and isinstance(res, dict):
                     packages.sqm_scripts = True
-            except Exception:
-                pass
+            except Exception as err:
+                _LOGGER.debug("check_packages failed: %s", err or type(err).__name__)
 
         if packages.mwan3 is not True:
             try:
                 res = await self._rpc_call("uci", "get_all", ["mwan3"])
                 if res and isinstance(res, dict):
                     packages.mwan3 = True
-            except Exception:
-                pass
+            except Exception as err:
+                _LOGGER.debug("check_packages failed: %s", err or type(err).__name__)
 
         if packages.openvpn is not True:
             try:
                 res = await self._rpc_call("uci", "get_all", ["openvpn"])
                 if res and isinstance(res, dict):
                     packages.openvpn = True
-            except Exception:
-                pass
+            except Exception as err:
+                _LOGGER.debug("check_packages failed: %s", err or type(err).__name__)
 
         if packages.wireguard is not True:
             try:
@@ -266,8 +266,8 @@ class LuciRpcPackagesMixin:
                     )
                 ):
                     packages.wireguard = True
-            except Exception:
-                pass
+            except Exception as err:
+                _LOGGER.debug("check_packages failed: %s", err or type(err).__name__)
 
         # Step 4: Fallback to get_installed_packages (full list check)
         installed = await self.get_installed_packages()

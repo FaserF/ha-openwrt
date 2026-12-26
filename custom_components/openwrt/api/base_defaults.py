@@ -140,8 +140,8 @@ class OpenWrtClientDefaultsMixin:
                 and "Not found" not in output
             ):
                 return True
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("kick_device failed: %s", err or type(err).__name__)
 
         cmd_cli = shlex.join(
             ["hostapd_cli", "-i", interface, "deauthenticate", mac_address]
@@ -150,8 +150,8 @@ class OpenWrtClientDefaultsMixin:
             output = await self.execute_command(cmd_cli)
             if output and "OK" in output:
                 return True
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("kick_device failed: %s", err or type(err).__name__)
 
         return False
 

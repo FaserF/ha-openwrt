@@ -170,8 +170,8 @@ class SshDevicesMixin:
                     for line in hostapd_list.splitlines():
                         if "." in line:
                             ifaces.add(line.split(".", 1)[1])
-            except Exception:
-                pass
+            except Exception as err:
+                _LOGGER.debug("_add_wireless_devices_iwinfo_ssh failed: %s", err or type(err).__name__)
 
             # Fallback candidates if nothing found
             if not ifaces:
@@ -413,8 +413,8 @@ class SshDevicesMixin:
                     leasefile = val.get("leasefile") or "/tmp/dhcp.leases"
                     domain = val.get("domain")
                     configs.append((leasefile, domain))
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("get_dnsmasq_lease_configs failed: %s", err or type(err).__name__)
         if not configs:
             configs.append(("/tmp/dhcp.leases", None))
         return configs
@@ -457,8 +457,8 @@ class SshDevicesMixin:
                 matches = re.finditer(r"link/ether\s+([0-9a-fA-F:]{17})", stdout)
                 for match in matches:
                     macs.add(match.group(1).lower())
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as err:
+            _LOGGER.debug("get_local_macs failed: %s", err or type(err).__name__)
         return macs
 
     async def get_local_ips(self) -> set[str]:
@@ -475,6 +475,6 @@ class SshDevicesMixin:
                 ipv6_matches = re.finditer(r"inet6\s+([0-9a-fA-F:]+)/", stdout)
                 for match in ipv6_matches:
                     ips.add(match.group(1))
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as err:
+            _LOGGER.debug("get_local_ips failed: %s", err or type(err).__name__)
         return ips

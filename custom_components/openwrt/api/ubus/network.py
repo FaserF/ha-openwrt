@@ -1,6 +1,7 @@
 # mypy: disable-error-code="attr-defined"
 from __future__ import annotations
 
+import contextlib
 import logging
 import shlex
 from typing import Any
@@ -70,8 +71,8 @@ class UbusNetworkMixin(UbusNetworkWirelessMixin):
                         enabled=bool(m.get("enabled", True)),
                     )
                 )
-        except UbusError:
-            pass  # upnp object might not exist
+        except UbusError as err:
+            _LOGGER.debug("get_upnp_mappings failed: %s", err or type(err).__name__)
         except Exception as err:
             _LOGGER.debug("Failed to fetch UPnP mappings: %s", err)
 
@@ -392,10 +393,8 @@ class UbusNetworkMixin(UbusNetworkWirelessMixin):
         )
         if "lladdr" in neigh_out:
             parts = neigh_out.split()
-            try:
+            with contextlib.suppress((ValueError, IndexError)):
                 idx = parts.index("lladdr")
                 if len(parts) > idx + 1:
                     return parts[idx + 1].upper()
-            except (ValueError, IndexError):
-                pass
         return None

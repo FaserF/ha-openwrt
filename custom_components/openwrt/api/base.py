@@ -226,8 +226,8 @@ class OpenWrtClient(
             passwd = await self.execute_command("cat /etc/passwd 2>/dev/null")
             if passwd and f"{username}:" in passwd:
                 return True
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("user_exists failed: %s", err or type(err).__name__)
 
         # Fallback to id -u
         try:
@@ -333,8 +333,8 @@ class OpenWrtClient(
                     neigh = self._parse_ip_neigh_line(line)
                     if neigh:
                         neighbors.append(neigh)
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("_get_neighbors_ip_neigh failed: %s", err or type(err).__name__)
 
     @abc.abstractmethod
     async def reboot(self) -> bool:

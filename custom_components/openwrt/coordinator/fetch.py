@@ -11,6 +11,11 @@ from typing import Any
 import aiohttp
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import UpdateFailed
+
+try:
+    from homeassistant.helpers.update_coordinator import UpdateFailedUnreachable
+except ImportError:
+    UpdateFailedUnreachable = UpdateFailed  # type: ignore[misc,assignment]
 from homeassistant.util import dt as dt_util
 
 from ..api import AUTH_ERRORS
@@ -247,7 +252,8 @@ class FetchMixin:
                 raise ConfigEntryAuthFailed(f"Authentication failed: {err}") from err
             except Exception as err:
                 self.client._connected = False
-                raise UpdateFailed(f"Cannot connect: {err}") from err
+                err_detail = str(err) or type(err).__name__
+                raise UpdateFailedUnreachable(f"Cannot connect: {err_detail}") from err
 
         try:
             _LOGGER.debug("Fetching all data from OpenWrt device")
@@ -294,10 +300,30 @@ class FetchMixin:
             except Exception as retry_err:
                 self.client._connected = False
                 if not self._reboot_started:
-                    _LOGGER.warning("Updating data failed: %s", retry_err)
+                    _LOGGER.warning(
+                        "Updating data failed: %s",
+                        retry_err or type(retry_err).__name__,
+                    )
                     async_create_connection_lost_repair(self.hass, self.config_entry)
-                raise UpdateFailed(f"Error fetching data: {retry_err}") from retry_err
+                err_detail = str(retry_err) or type(retry_err).__name__
+                exc_cls = (
+                    UpdateFailedUnreachable
+                    if isinstance(
+                        retry_err,
+                        (
+                            TimeoutError,
+                            OSError,
+                            UbusTimeoutError,
+                            UbusConnectionError,
+                            SshError,
+                            aiohttp.ClientError,
+                        ),
+                    )
+                    else UpdateFailed
+                )
+                raise exc_cls(f"Error fetching data: {err_detail}") from retry_err
         except Exception as err:
             _LOGGER.exception("Unexpected error updating OpenWrt data: %s", err)
             self.client._connected = False
-            raise UpdateFailed(f"Unexpected error: {err}") from err
+            err_detail = str(err) or type(err).__name__
+            raise UpdateFailed(f"Unexpected error: {err_detail}") from err

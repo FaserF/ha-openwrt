@@ -299,8 +299,8 @@ class LuciRpcClient(
             )
             if res and isinstance(res, str) and "exists" in res:
                 return True
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("user_exists failed: %s", err or type(err).__name__)
 
         # 2. Fallback to base method
         return await super().user_exists(username)

@@ -184,8 +184,8 @@ class FeaturesMixin(_Base):
             for lease in raw_leases:
                 if lease.mac and lease.hostname and lease.hostname != "*":
                     hostname_map[lease.mac.upper()] = lease.hostname
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("_async_fetch_nlbwmon_top_hosts_data failed: %s", err or type(err).__name__)
 
         device_reg = dr.async_get(self.hass)
         # Iterate the registry directly: since HA 2026.9 that yields DeviceEntry

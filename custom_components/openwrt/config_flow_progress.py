@@ -58,8 +58,8 @@ class ProgressFlowMixin:
                     next_step = await asyncio.wait_for(
                         asyncio.shield(self._progress_task), timeout=fast_timeout
                     )
-                except TimeoutError:
-                    pass
+                except TimeoutError as err:
+                    _LOGGER.debug("async_run_progress ignored %s: %s", type(err).__name__, err)
                 except Exception as exc:  # noqa: BLE001
                     self._progress_task = None
                     handler, self._progress_on_error = self._progress_on_error, None

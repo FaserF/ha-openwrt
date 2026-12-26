@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import re
@@ -143,7 +144,7 @@ class OpenWrtStatusMixin:
                             tx_out = await self.execute_command(
                                 f"cat {shlex.quote(f'/sys/class/net/{iface_name}/statistics/tx_bytes')} 2>/dev/null",
                             )
-                            try:
+                            with contextlib.suppress((ValueError, AttributeError)):
                                 vpn.rx_bytes = (
                                     int(rx_out.strip())
                                     if rx_out and rx_out.strip().isdigit()
@@ -154,11 +155,6 @@ class OpenWrtStatusMixin:
                                     if tx_out and tx_out.strip().isdigit()
                                     else 0
                                 )
-                            except (
-                                ValueError,
-                                AttributeError,
-                            ):
-                                pass
 
                             vpn_interfaces.append(vpn)
                         else:
@@ -205,7 +201,7 @@ class OpenWrtStatusMixin:
                             tx_out = await self.execute_command(
                                 f"cat {shlex.quote(f'/sys/class/net/{iface_name}/statistics/tx_bytes')} 2>/dev/null",
                             )
-                            try:
+                            with contextlib.suppress((ValueError, AttributeError)):
                                 vpn.rx_bytes = (
                                     int(rx_out.strip())
                                     if rx_out and rx_out.strip().isdigit()
@@ -216,11 +212,6 @@ class OpenWrtStatusMixin:
                                     if tx_out and tx_out.strip().isdigit()
                                     else 0
                                 )
-                            except (
-                                ValueError,
-                                AttributeError,
-                            ):
-                                pass
                             vpn_interfaces.append(vpn)
         except Exception as err:
             _LOGGER.debug("OpenVPN status check failed: %s", err)

@@ -107,8 +107,8 @@ class UbusSystemOpsMixin:
                 and f"{username}:" in res["data"]
             ):
                 return True
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("user_exists failed: %s", err or type(err).__name__)
 
         # 2. Fallback to base method (which uses execute_command)
         return await super().user_exists(username)

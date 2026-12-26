@@ -109,8 +109,8 @@ class SshClientProbesMixin:
                     )
                     if mqtt_check.strip() == "1":
                         perms.write_mqtt = True
-            except Exception:
-                pass
+            except Exception as err:
+                _LOGGER.debug("check_permissions failed: %s", err or type(err).__name__)
         except Exception:
             if is_root:
                 # Fallback for root if probes fail

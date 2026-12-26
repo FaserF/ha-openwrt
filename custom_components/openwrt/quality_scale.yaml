@@ -40,9 +40,7 @@ rules:
   integration-owner: done
   log-when-unavailable: done
   parallel-updates: done
-  reauthentication-flow:
-    status: exempt
-    comment: The integration does not require reauthentication.
+  reauthentication-flow: done
   test-coverage: done
 
   # Gold
@@ -64,9 +62,7 @@ rules:
   entity-translations: done
   exception-translations: done
   icon-translations: done
-  reconfiguration-flow:
-    status: exempt
-    comment: Reconfiguration is handled via standard options flow or re-authentication.
+  reconfiguration-flow: done
   repair-issues: done
   stale-devices: done
 

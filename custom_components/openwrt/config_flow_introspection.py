@@ -9,6 +9,7 @@ and privacy confirmation step.
 from __future__ import annotations
 
 import ast
+import contextlib
 import functools
 import json
 import re
@@ -133,12 +134,10 @@ def _package_fingerprint(pkg: Path) -> str:
     parts: list[str] = []
     manifest_p = pkg / "manifest.json"
     if manifest_p.is_file():
-        try:
+        with contextlib.suppress(OSError):
             st = manifest_p.stat()
             parts.append(f"m:{st.st_mtime_ns}:{st.st_size}")
-        except OSError:
-            pass
-    try:
+    with contextlib.suppress(OSError):
         for pyf in sorted(pkg.rglob("*.py")):
             if "__pycache__" in pyf.parts or pyf.name in _SKIP_PY_FILES:
                 continue
@@ -149,8 +148,6 @@ def _package_fingerprint(pkg: Path) -> str:
                 )
             except OSError:
                 continue
-    except OSError:
-        pass
     return "|".join(parts)
 
 

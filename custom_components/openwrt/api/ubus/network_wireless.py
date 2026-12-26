@@ -223,8 +223,8 @@ class UbusNetworkWirelessMixin:
                             h_name = obj.split(".", 1)[1]
                             if h_name and h_name not in candidates:
                                 candidates.append(h_name)
-                except Exception:
-                    pass
+                except Exception as err:
+                    _LOGGER.debug("get_wireless_interfaces failed: %s", err or type(err).__name__)
 
             for name in candidates:
                 if skip_iwinfo_info or name in iface_names or name in radio_names:
@@ -253,8 +253,8 @@ class UbusNetworkWirelessMixin:
                                     iface_names.add(name)
                                     found_match = True
                                     break
-                except Exception:
-                    pass
+                except Exception as err:
+                    _LOGGER.debug("get_wireless_interfaces failed: %s", err or type(err).__name__)
 
                 if not found_match:
                     try:
@@ -276,8 +276,8 @@ class UbusNetworkWirelessMixin:
                                     iface_names.add(name)
                                     found_match = True
                                     break
-                    except Exception:
-                        pass
+                    except Exception as err:
+                        _LOGGER.debug("get_wireless_interfaces failed: %s", err or type(err).__name__)
 
                 if not found_match:
                     # Found a new interface not in UCI status

@@ -1,6 +1,7 @@
 # mypy: disable-error-code="attr-defined"
 from __future__ import annotations
 
+import contextlib
 import logging
 from typing import Any
 
@@ -75,11 +76,9 @@ class UbusFeaturesMixin:
             display_id = section_id
             if section_id.startswith("cfg"):
                 rule_sects = [k for k, v in values.items() if v.get(".type") == "rule"]
-                try:
+                with contextlib.suppress(ValueError):
                     idx = rule_sects.index(section_id)
                     display_id = f"@rule[{idx}]"
-                except ValueError:
-                    pass
 
             rules.append(
                 FirewallRule(
@@ -111,11 +110,9 @@ class UbusFeaturesMixin:
                 redirect_sects = [
                     k for k, v in vals.items() if v.get(".type") == "redirect"
                 ]
-                try:
+                with contextlib.suppress(ValueError):
                     idx = redirect_sects.index(section_id)
                     display_id = f"@redirect[{idx}]"
-                except ValueError:
-                    pass
 
             redirects.append(
                 FirewallRedirect(
@@ -379,8 +376,8 @@ class UbusFeaturesMixin:
             )
             if count and count.strip().isdigit():
                 status.blocked_domains = int(count.strip())
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("get_simple_adblock_status failed: %s", err or type(err).__name__)
         return status
 
     async def set_simple_adblock_enabled(self, enabled: bool) -> bool:

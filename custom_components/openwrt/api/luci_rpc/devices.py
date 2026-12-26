@@ -32,8 +32,8 @@ class LuciRpcDevicesMixin(LuciRpcDevicesExtraMixin):
                         leasefile = values.get("leasefile") or "/tmp/dhcp.leases"
                         domain = values.get("domain")
                         configs.append((leasefile, domain))
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("get_dnsmasq_lease_configs failed: %s", err or type(err).__name__)
         if not configs:
             configs.append(("/tmp/dhcp.leases", None))
         return configs
@@ -79,8 +79,8 @@ class LuciRpcDevicesMixin(LuciRpcDevicesExtraMixin):
             LuciRpcAuthError,
         ):
             raise
-        except LuciRpcError:
-            pass
+        except LuciRpcError as err:
+            _LOGGER.debug("get_connected_devices failed: %s", err or type(err).__name__)
 
         # 2. ARP Neighbors
         try:
@@ -92,8 +92,8 @@ class LuciRpcDevicesMixin(LuciRpcDevicesExtraMixin):
         if not arp:
             try:
                 arp = await self.execute_command("cat /proc/net/arp 2>/dev/null")
-            except Exception:
-                pass
+            except Exception as err:
+                _LOGGER.debug("get_connected_devices failed: %s", err or type(err).__name__)
 
         try:
             if arp:
@@ -120,8 +120,8 @@ class LuciRpcDevicesMixin(LuciRpcDevicesExtraMixin):
             LuciRpcAuthError,
         ):
             raise
-        except LuciRpcError:
-            pass
+        except LuciRpcError as err:
+            _LOGGER.debug("get_connected_devices failed: %s", err or type(err).__name__)
 
         # 3. Wireless Clients (iwinfo station dump)
         try:
@@ -186,8 +186,8 @@ class LuciRpcDevicesMixin(LuciRpcDevicesExtraMixin):
                                 dev.connection_type = "2.4GHz"
                             else:
                                 dev.connection_type = "wireless"
-                    except Exception:
-                        pass
+                    except Exception as err:
+                        _LOGGER.debug("get_connected_devices failed: %s", err or type(err).__name__)
         except (
             LuciRpcTimeoutError,
             LuciRpcConnectionError,
@@ -373,8 +373,8 @@ class LuciRpcDevicesMixin(LuciRpcDevicesExtraMixin):
             LuciRpcAuthError,
         ):
             raise
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("get_connected_devices failed: %s", err or type(err).__name__)
 
         # 5. Supplemental source: Bridge FDB (Forwarding Database)
         if self.trust_bridge_fdb:

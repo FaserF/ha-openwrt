@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import socket
 from collections.abc import Mapping
@@ -140,12 +141,10 @@ class DiscoveryProbeMixin:
         """Check if the host is reachable on the expected ports."""
         ports = [22] if connection_type == CONNECTION_TYPE_SSH else [80, 443]
         if ":" in host:
-            try:
+            with contextlib.suppress(ValueError):
                 host_part, port_str = host.split(":")
                 ports = [int(port_str)]
                 host = host_part
-            except ValueError:
-                pass
 
         for port in ports:
             try:
@@ -167,8 +166,8 @@ class DiscoveryProbeMixin:
                                 writer.close()
                                 await writer.wait_closed()
                                 continue
-                        except Exception:
-                            pass
+                        except Exception as err:
+                            _LOGGER.debug("_async_check_reachable failed: %s", err or type(err).__name__)
                     writer.close()
                     await writer.wait_closed()
                     return True

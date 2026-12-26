@@ -297,8 +297,8 @@ class SshClient(
                 loaded = await store.async_load()
                 if isinstance(loaded, dict):
                     pinned_data = loaded
-            except Exception:
-                pass
+            except Exception as err:
+                _LOGGER.debug("_connect failed: %s", err or type(err).__name__)
 
         new_keys: dict[str, str] = {}
         host_id = f"{self.host}:{self.port}"

@@ -35,11 +35,9 @@ class SshNetworkMixin(SshNetworkWirelessMixin):
             wan_iface = None
             if route_info and "dev " in route_info:
                 parts = route_info.split()
-                try:
+                with contextlib.suppress((ValueError, IndexError)):
                     dev_idx = parts.index("dev")
                     wan_iface = parts[dev_idx + 1]
-                except (ValueError, IndexError):
-                    pass
 
             # 2. Get interface dump
             status = await self._exec("ubus call network.interface dump 2>/dev/null")

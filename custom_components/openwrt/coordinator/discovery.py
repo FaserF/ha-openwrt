@@ -199,8 +199,8 @@ class DiscoveryMixin(_Base):
                             "retain": True,
                         },
                     )
-                except Exception:
-                    pass
+                except Exception as err:
+                    _LOGGER.debug("_async_discovery_mqtt_device_cleanup failed: %s", err or type(err).__name__)
 
         if mac in self._mqtt_discovered:
             self._mqtt_discovered.remove(mac)

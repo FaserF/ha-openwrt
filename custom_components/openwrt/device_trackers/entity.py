@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import sys
 from datetime import datetime, timedelta
@@ -310,15 +311,15 @@ class OpenWrtDeviceTracker(CoordinatorEntity[OpenWrtDataCoordinator], ScannerEnt
                     val = options.get(key)
                     if val is not None and type(val).__name__ != "MagicMock":
                         return val
-                except Exception:
-                    pass
+                except Exception as err:
+                    _LOGGER.debug("_config_get failed: %s", err or type(err).__name__)
             if data is not None and hasattr(data, "get"):
                 try:
                     val = data.get(key)
                     if val is not None and type(val).__name__ != "MagicMock":
                         return val
-                except Exception:
-                    pass
+                except Exception as err:
+                    _LOGGER.debug("_config_get failed: %s", err or type(err).__name__)
             return default
 
         trust_stale = _config_get(CONF_TRUST_STALE_ARP, True)
@@ -368,10 +369,8 @@ class OpenWrtDeviceTracker(CoordinatorEntity[OpenWrtDataCoordinator], ScannerEnt
 
         hist = getattr(self.coordinator, "_device_history", {}).get(self._mac)
         if isinstance(hist, dict) and hist.get("last_seen"):
-            try:
+            with contextlib.suppress((ValueError, OSError, OverflowError)):
                 candidates.append(datetime.fromtimestamp(hist["last_seen"]))
-            except (ValueError, OSError, OverflowError):
-                pass
 
         return max(candidates) if candidates else None
 

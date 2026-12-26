@@ -84,8 +84,8 @@ class SshFeaturesMixin(SshFeaturesServicesMixin):
                     f"{safe_svc} running && echo yes || echo no",
                 )
                 running = "yes" in running_check
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as err:
+                _LOGGER.debug("get_services failed: %s", err or type(err).__name__)
             services.append(
                 classify_service(
                     svc_name,

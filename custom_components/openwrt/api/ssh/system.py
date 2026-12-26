@@ -72,8 +72,8 @@ class SshSystemMixin(SshSystemDiagnosticsMixin):
                     )
                     if board_str:
                         info.board_name = board_str.strip()
-            except Exception:
-                pass
+            except Exception as err:
+                _LOGGER.debug("get_device_info failed: %s", err or type(err).__name__)
 
         if not info.hostname:
             try:
@@ -95,8 +95,8 @@ class SshSystemMixin(SshSystemDiagnosticsMixin):
                     host_str = await self._exec("hostname 2>/dev/null")
                     if host_str and host_str.strip() not in ["", "localhost"]:
                         info.hostname = host_str.strip()
-            except Exception:
-                pass
+            except Exception as err:
+                _LOGGER.debug("get_device_info failed: %s", err or type(err).__name__)
 
         if not info.hostname:
             try:
@@ -104,8 +104,8 @@ class SshSystemMixin(SshSystemDiagnosticsMixin):
                 info.hostname = (
                     await self._exec("uci get system.@system[0].hostname 2>/dev/null")
                 ).strip()
-            except Exception:
-                pass
+            except Exception as err:
+                _LOGGER.debug("get_device_info failed: %s", err or type(err).__name__)
 
         if not info.release_version:
             try:
@@ -122,8 +122,8 @@ class SshSystemMixin(SshSystemDiagnosticsMixin):
                 info.firmware_version = (
                     f"{info.release_version} ({info.release_revision})"
                 )
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as err:
+                _LOGGER.debug("get_device_info failed: %s", err or type(err).__name__)
 
         # Get MAC address from primary interface more robustly
         try:
@@ -136,8 +136,8 @@ class SshSystemMixin(SshSystemDiagnosticsMixin):
             )
             if mac_out and isinstance(mac_out, str) and ":" in mac_out:
                 info.mac_address = mac_out.strip().lower()
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("get_device_info failed: %s", err or type(err).__name__)
 
         # If MAC is still missing, try a different approach (ifconfig/ip)
         if not info.mac_address:
@@ -148,14 +148,14 @@ class SshSystemMixin(SshSystemDiagnosticsMixin):
                 if isinstance(ip_addr_out, str) and "link/ether" in ip_addr_out:
                     mac = ip_addr_out.split("link/ether")[1].strip().split()[0]
                     info.mac_address = mac.lower()
-            except Exception:
-                pass
+            except Exception as err:
+                _LOGGER.debug("get_device_info failed: %s", err or type(err).__name__)
 
         try:
             uptime_str = await self._exec("cat /proc/uptime")
             info.uptime = int(float(uptime_str.strip().split()[0]))
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as err:
+            _LOGGER.debug("get_device_info failed: %s", err or type(err).__name__)
 
         return info
 
@@ -275,8 +275,8 @@ class SshSystemMixin(SshSystemDiagnosticsMixin):
                                 IndexError,
                             ):
                                 continue
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as err:
+                _LOGGER.debug("get_system_resources failed: %s", err or type(err).__name__)
 
         # Memory fallback if needed (e.g. if /proc/meminfo was missing or empty)
         if resources.memory_total == 0:
@@ -295,8 +295,8 @@ class SshSystemMixin(SshSystemDiagnosticsMixin):
                         - resources.memory_cached
                         - resources.memory_buffered
                     )
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as err:
+                _LOGGER.debug("get_system_resources failed: %s", err or type(err).__name__)
 
         # 5. CPU Frequency
         try:
@@ -305,8 +305,8 @@ class SshSystemMixin(SshSystemDiagnosticsMixin):
             )
             if freq and freq.strip().isdigit():
                 resources.cpu_frequency = int(freq.strip()) / 1000.0
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("get_system_resources failed: %s", err or type(err).__name__)
 
         # 6. Dynamic Thermal Zones
         await self._fetch_dynamic_thermals_ssh(resources)
@@ -362,8 +362,8 @@ class SshSystemMixin(SshSystemDiagnosticsMixin):
                         return
                     resources.temperature = val
                     resources.temperatures["hwmon0"] = val
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("_fetch_dynamic_thermals_ssh failed: %s", err or type(err).__name__)
 
     async def _fetch_usb_devices_ssh(self, resources: SystemResources) -> None:
         """Fetch connected USB devices via SSH."""
@@ -390,8 +390,8 @@ class SshSystemMixin(SshSystemDiagnosticsMixin):
                                 product=parts[6] if len(parts) > 6 else "",
                             )
                         )
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("_fetch_usb_devices_ssh failed: %s", err or type(err).__name__)
 
     def _parse_lsusb_output(self, resources: SystemResources, stdout: str) -> None:
         """Parse verbose lsusb output."""
@@ -425,8 +425,8 @@ class SshSystemMixin(SshSystemDiagnosticsMixin):
             if not stdout:
                 return
             self._parse_top_output_ssh(resources, stdout)
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("_fetch_top_processes_ssh failed: %s", err or type(err).__name__)
 
     def _parse_top_output_ssh(self, resources: SystemResources, stdout: str) -> None:
         """Parse busybox top output from SSH."""

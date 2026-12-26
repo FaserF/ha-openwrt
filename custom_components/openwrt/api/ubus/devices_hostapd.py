@@ -1,8 +1,10 @@
+
 # mypy: disable-error-code="attr-defined,has-type"
 """Ubus hostapd fallback and wireless client merge helpers."""
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from ..base import ConnectedDevice
@@ -14,6 +16,8 @@ from .exceptions import (
     UbusSslError,
     UbusTimeoutError,
 )
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class UbusDevicesHostapdMixin:
@@ -96,8 +100,8 @@ class UbusDevicesHostapdMixin:
             UbusAuthError,
         ):
             raise
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("_process_hostapd_fallback failed: %s", err or type(err).__name__)
 
     def _merge_hostapd_clients(
         self, devices: dict[str, ConnectedDevice], clients: dict[str, Any], ifname: str

@@ -1,6 +1,7 @@
 # mypy: disable-error-code="attr-defined,has-type,assignment"
 from __future__ import annotations
 
+import contextlib
 import logging
 from functools import partial
 from typing import Any
@@ -64,7 +65,7 @@ class OptionsMqttFlowMixin:
         )
         if user_input is not None:
             if self._permissions is None:
-                try:
+                with contextlib.suppress((KeyError, AttributeError)):
                     coordinator = (
                         self.hass.data.get(DOMAIN, {})
                         .get(self._config_entry.entry_id, {})
@@ -72,8 +73,6 @@ class OptionsMqttFlowMixin:
                     )
                     if coordinator and coordinator.data:
                         self._permissions = coordinator.data.permissions
-                except (KeyError, AttributeError):
-                    pass
             if not user_input.get(CONF_MQTT_PRESENCE):
                 # Keep the saved login: the form may hold the password
                 # placeholder, or a login whose deploy just failed.

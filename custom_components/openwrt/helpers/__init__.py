@@ -1,7 +1,10 @@
+
 """Helper functions for OpenWrt integration."""
 
 from __future__ import annotations
 
+import contextlib
+import logging
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
@@ -16,6 +19,8 @@ from ..const import (
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def _use_hostname_as_name(entry: ConfigEntry) -> bool:
@@ -57,8 +62,8 @@ def _router_id(entry: ConfigEntry) -> str:
             from homeassistant.helpers import device_registry as dr
 
             return dr.format_mac(unique_id)
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("_router_id failed: %s", err or type(err).__name__)
     return str(unique_id or entry.data[CONF_HOST])
 
 
@@ -143,7 +148,7 @@ def normalize_band(band: str | None) -> str:
         return uci_band_aliases[freq_str]
 
     # Handle numeric MHz/GHz strings
-    try:
+    with contextlib.suppress(ValueError):
         # Remove units if present for numeric check
         clean_freq = freq_str.replace("ghz", "").replace("mhz", "").strip()
         if clean_freq.replace(".", "").isdigit():
@@ -162,8 +167,6 @@ def normalize_band(band: str | None) -> str:
                 return "5 GHz"
             if 5.9 < freq <= 7.2:
                 return "6 GHz"
-    except ValueError:
-        pass
 
     # Fallback to keyword matching
     if "2.4" in freq_str:
@@ -452,7 +455,7 @@ def resolve_device_network_info(
             break
 
     if matched_iface is None and dev_ip_str:
-        try:
+        with contextlib.suppress(ValueError):
             dev_ip = ipaddress.ip_address(dev_ip_str)
             for iface in net_ifaces:
                 addr = getattr(iface, "ipv4_address", "") or ""
@@ -462,18 +465,14 @@ def resolve_device_network_info(
                 if dev_ip in net:
                     matched_iface = iface
                     break
-        except ValueError:
-            pass
 
     if matched_iface is not None:
         if getattr(matched_iface, "name", ""):
             info["network"] = matched_iface.name
         addr = getattr(matched_iface, "ipv4_address", "") or ""
         if "/" in addr:
-            try:
+            with contextlib.suppress(ValueError):
                 info["subnet"] = str(ipaddress.ip_network(addr, strict=False))
-            except ValueError:
-                pass
 
     for candidate in (
         dev_iface,

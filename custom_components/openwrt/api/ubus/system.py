@@ -69,15 +69,15 @@ class UbusSystemMixin(UbusSystemExtraMixin, UbusSystemOpsMixin):
                     )
                     if model_data and isinstance(model_data, dict):
                         info.model = model_data.get("data", "").strip()
-            except Exception:
-                pass
+            except Exception as err:
+                _LOGGER.debug("get_device_info failed: %s", err or type(err).__name__)
 
         try:
             sys_info = await self._call("system", "info")
             info.uptime = sys_info.get("uptime", 0)
             info.local_time = str(sys_info.get("localtime", ""))
-        except UbusError:
-            pass
+        except UbusError as err:
+            _LOGGER.debug("get_device_info failed: %s", err or type(err).__name__)
 
         # Get MAC address from primary interface
         try:
@@ -86,8 +86,8 @@ class UbusSystemMixin(UbusSystemExtraMixin, UbusSystemOpsMixin):
                 if iface.name == "lan" or iface.device == "br-lan":
                     info.mac_address = iface.mac_address
                     break
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("get_device_info failed: %s", err or type(err).__name__)
 
         if not info.mac_address:
             # Robust fallback via shell command (often works even if ubus network fails)
@@ -97,8 +97,8 @@ class UbusSystemMixin(UbusSystemExtraMixin, UbusSystemOpsMixin):
                 )
                 if mac_out and ":" in mac_out:
                     info.mac_address = mac_out.strip().lower()
-            except Exception:
-                pass
+            except Exception as err:
+                _LOGGER.debug("get_device_info failed: %s", err or type(err).__name__)
 
         return info
 

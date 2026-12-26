@@ -67,8 +67,8 @@ class LuciRpcNetworkMixin(LuciRpcNetworkWirelessMixin):
                             n.neighbor_chassis = chassis.get("id", {}).get("value", "")
 
                             neighbors.append(n)
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("get_lldp_neighbors failed: %s", err or type(err).__name__)
         return neighbors
 
     async def get_external_ip(self) -> str | None:
@@ -86,11 +86,8 @@ class LuciRpcNetworkMixin(LuciRpcNetworkWirelessMixin):
                             ipv4_addrs = iface_data.get("ipv4-address", [])
                             if ipv4_addrs:
                                 return ipv4_addrs[0].get("address")
-        except (
-            LuciRpcError,
-            json.JSONDecodeError,
-        ):
-            pass
+        except (LuciRpcError, json.JSONDecodeError) as err:
+            _LOGGER.debug("get_external_ip failed: %s", err or type(err).__name__)
         return None
 
     async def get_upnp_mappings(self) -> list[UpnpMapping]:
@@ -233,8 +230,8 @@ class LuciRpcNetworkMixin(LuciRpcNetworkWirelessMixin):
                         )
                     interfaces.append(iface)
 
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as err:
+            _LOGGER.debug("get_network_interfaces failed: %s", err or type(err).__name__)
 
         # Fallback to UCI config if ubus dump produces no interfaces
         if not interfaces:
@@ -260,11 +257,11 @@ class LuciRpcNetworkMixin(LuciRpcNetworkWirelessMixin):
                                     )
                                     if mac and ":" in mac:
                                         iface.mac_address = mac.strip().lower()
-                                except Exception:
-                                    pass
+                                except Exception as err:
+                                    _LOGGER.debug("get_network_interfaces failed: %s", err or type(err).__name__)
                             interfaces.append(iface)
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as err:
+                _LOGGER.debug("get_network_interfaces failed: %s", err or type(err).__name__)
 
         # 3. Fetch device statistics and enrich interfaces (logical & physical)
         try:
@@ -333,8 +330,8 @@ class LuciRpcNetworkMixin(LuciRpcNetworkWirelessMixin):
                     iface.tx_dropped = stats.get("tx_dropped", 0)
 
                     interfaces.append(iface)
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as err:
+            _LOGGER.debug("get_network_interfaces failed: %s", err or type(err).__name__)
 
         return interfaces
 

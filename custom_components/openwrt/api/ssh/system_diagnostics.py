@@ -151,8 +151,8 @@ class SshSystemDiagnosticsMixin:
                     details=os_info if os_info else "No release info found.",
                 )
             )
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("perform_diagnostics failed: %s", err or type(err).__name__)
 
         # 2. Check Package Manager
         try:
@@ -226,7 +226,7 @@ class SshSystemDiagnosticsMixin:
                         details="\n".join(logs),
                     )
                 )
-        except Exception:
-            pass
+        except Exception as err:
+            _LOGGER.debug("perform_diagnostics failed: %s", err or type(err).__name__)
 
         return results

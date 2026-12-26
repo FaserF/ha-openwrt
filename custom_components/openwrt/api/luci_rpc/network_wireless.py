@@ -186,8 +186,8 @@ class LuciRpcNetworkWirelessMixin(LuciRpcWirelessControlMixin):
                         wifi = WirelessInterface(name=name, enabled=True, up=True)
                         interfaces.append(wifi)
                         iface_names.add(name)
-            except Exception:
-                pass
+            except Exception as err:
+                _LOGGER.debug("get_wireless_interfaces failed: %s", err or type(err).__name__)
 
         # 3. Populate metrics via ubus iwinfo info in parallel
         async def _fetch_metrics(wifi: WirelessInterface) -> None:

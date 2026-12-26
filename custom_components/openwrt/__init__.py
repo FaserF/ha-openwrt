@@ -13,6 +13,7 @@ Provides deep integration with OpenWrt routers including:
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import importlib
 import logging
 from typing import Any
@@ -234,10 +235,8 @@ async def _async_cleanup_disabled_features(
                 ent.entity_id,
                 ent_unique_id,
             )
-            try:
+            with contextlib.suppress(KeyError):
                 ent_reg.async_remove(ent.entity_id)
-            except KeyError:
-                pass
 
     # 2. Clean up device registry for tracked devices if device tracking is disabled
     if not track_devices:
