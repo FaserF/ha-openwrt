@@ -113,7 +113,10 @@ class UbusDevicesDiscoveryMixin(UbusDevicesHostapdMixin):
             pass
 
     async def _process_hostapd_clients(
-        self, devices: dict[str, ConnectedDevice], wireless_data: dict[str, Any]
+        self,
+        devices: dict[str, ConnectedDevice],
+        wireless_data: dict[str, Any],
+        iwinfo_signal_macs: set[str],
     ) -> None:
         """Fetch and merge hostapd client details (bytes/counters)."""
         for radio_data in wireless_data.values():
@@ -128,7 +131,9 @@ class UbusDevicesDiscoveryMixin(UbusDevicesHostapdMixin):
                     if hostapd_data and isinstance(hostapd_data, dict):
                         clients = hostapd_data.get("clients")
                         if isinstance(clients, dict):
-                            self._merge_hostapd_clients(devices, clients, ifname)
+                            self._merge_hostapd_clients(
+                                devices, clients, ifname, iwinfo_signal_macs
+                            )
                 except (
                     UbusTimeoutError,
                     UbusConnectionError,
@@ -366,6 +371,7 @@ class UbusDevicesDiscoveryMixin(UbusDevicesHostapdMixin):
                                 prev_dev.is_wireless
                                 and prev_dev.connected
                                 and prev_dev.interface == ifname
+                                and not self._is_known_wireless(devices, prev_dev.mac)
                             ):
                                 dev = devices.setdefault(
                                     prev_dev.mac,

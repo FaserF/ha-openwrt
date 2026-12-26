@@ -99,6 +99,15 @@ and IPv6 discovery can be less complete when native ubus data is insufficient.
 Package detection, command-based monitoring, controls and provisioning can also
 be unavailable. Denying execution may produce expected fallback failures.
 
+On releases where netifd handles Wi-Fi in ucode (seen on 25.12),
+`network.wireless.status` fails over HTTP with code 2 (invalid argument) for
+every login, including root, so no ACL change helps
+([openwrt#25315](https://github.com/openwrt/openwrt/issues/25315)). The
+integration then uses the UCI `wireless` config, which also contains the Wi-Fi
+keys. If you don't grant it, interfaces come from `iwinfo` and `hostapd.*` alone:
+SSID, band, signal and clients still work, but mode, encryption and disabled
+SSIDs are missing.
+
 **This subset does not guarantee a successful collector on every router.** An
 authorization error from an optional query, including wireless station or bridge
 queries, can propagate and abort client collection. The aggregator then keeps the
