@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   website:
-    uses: FaserF/repo-template/.github/workflows/reusable-website.yml@main
+    uses: FaserF/repo-template/.github/workflows/reusable-website.yml@v12.4.0
     with:
       deploy_target: github-pages
       live_url: "https://faserf.github.io/ha-openwrt/"
