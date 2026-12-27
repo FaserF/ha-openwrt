@@ -236,6 +236,15 @@ class UbusNetworkWirelessMixin:
                 except Exception as err:
                     _LOGGER.debug("get_wireless_interfaces failed: %s", err or type(err).__name__)
 
+            # BSSes netifd never lists (e.g. OWE transition) were there on the
+            # last poll; keep them through a reload, or their devices get removed.
+            data = getattr(self.coordinator, "data", None)
+            known = (
+                {w.name for w in data.wireless_interfaces if not w.section}
+                if data
+                else set()
+            )
+
             for name in candidates:
                 if skip_iwinfo_info or name in iface_names or name in radio_names:
                     continue
@@ -289,7 +298,7 @@ class UbusNetworkWirelessMixin:
                     except Exception as err:
                         _LOGGER.debug("get_wireless_interfaces failed: %s", err or type(err).__name__)
 
-                if not found_match and not reloading:
+                if not found_match and (not reloading or name in known):
                     # Found a new interface not in UCI status
                     wifi = WirelessInterface(name=name, enabled=True, up=True)
                     interfaces.append(wifi)

@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from custom_components.openwrt.api.base import WirelessInterface
 from custom_components.openwrt.api.ubus import UbusClient, UbusError
 
 
@@ -80,11 +81,22 @@ async def test_disabled_section_does_not_take_over_wifinet_section(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("pending", "added"), [(True, []), (False, ["phy1-ap2"])])
+@pytest.mark.parametrize(
+    ("pending", "last_poll", "added"),
+    [
+        (True, [], []),  # a leftover of a UCI network
+        (False, [], ["phy1-ap2"]),  # settled netifd: a BSS it never lists
+        (True, ["phy1-ap2"], ["phy1-ap2"]),  # never listed, kept during a reload
+    ],
+)
 async def test_leftover_bss_is_not_added_while_netifd_reconfigures(
-    ubus_client: UbusClient, pending: bool, added: list[str]
+    ubus_client: UbusClient, pending: bool, last_poll: list[str], added: list[str]
 ) -> None:
-    """Skip unknown kernel interfaces while the radio's status is pending."""
+    """Skip new unknown kernel interfaces while the radio's status is pending."""
+    ubus_client.coordinator = MagicMock()
+    ubus_client.coordinator.data.wireless_interfaces = [
+        WirelessInterface(name=name) for name in last_poll
+    ]
     uci = {
         "radio1": {".type": "wifi-device", "band": "5g"},
         "default_radio1": _section("radio1", "Main"),
