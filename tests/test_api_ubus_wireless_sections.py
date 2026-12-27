@@ -43,6 +43,8 @@ def _router(
             return {"devices": list(bsses)}
         if obj == "iwinfo" and method == "info":
             return bsses.get((params or {}).get("device", ""), {})
+        if obj.startswith("hostapd.") and method == "get_status":
+            return bsses.get(obj.removeprefix("hostapd."), {})
         return {}
 
     return call
@@ -82,20 +84,27 @@ async def test_disabled_section_does_not_take_over_wifinet_section(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("pending", "last_poll", "added"),
+    ("pending", "unlisted_before", "added"),
     [
-        (True, [], []),  # a leftover of a UCI network
-        (False, [], ["phy1-ap2"]),  # settled netifd: a BSS it never lists
-        (True, ["phy1-ap2"], ["phy1-ap2"]),  # never listed, kept during a reload
+        (True, [], []),  # only leftovers of UCI networks
+        (False, [], ["phy1-ap3", "phy1-ap2"]),  # settled netifd: both are new
+        (True, ["phy1-ap3"], ["phy1-ap3"]),  # never listed, kept during a reload
     ],
 )
 async def test_leftover_bss_is_not_added_while_netifd_reconfigures(
-    ubus_client: UbusClient, pending: bool, last_poll: list[str], added: list[str]
+    ubus_client: UbusClient,
+    pending: bool,
+    unlisted_before: list[str],
+    added: list[str],
 ) -> None:
-    """Skip new unknown kernel interfaces while the radio's status is pending."""
+    """Skip new unknown kernel interfaces while a radio's status is pending."""
+    # The last poll, before temp_radio1 was switched off.
     ubus_client.coordinator = MagicMock()
     ubus_client.coordinator.data.wireless_interfaces = [
-        WirelessInterface(name=name) for name in last_poll
+        WirelessInterface(name="phy1-ap0", section="default_radio1"),
+        WirelessInterface(name="phy1-ap1", section="temp_radio1"),
+        WirelessInterface(name="phy1-ap2", section="guest_radio1"),
+        *(WirelessInterface(name=name) for name in unlisted_before),
     ]
     uci = {
         "radio1": {".type": "wifi-device", "band": "5g"},
@@ -106,21 +115,28 @@ async def test_leftover_bss_is_not_added_while_netifd_reconfigures(
     # temp_radio1 was just disabled: netifd already lists Guest as phy1-ap1,
     # but hostapd still runs it as phy1-ap2.
     status = {
+        "radio0": {"pending": False, "interfaces": []},
         "radio1": {
             "pending": pending,
             "interfaces": [
                 _iface("default_radio1", "Main", "phy1-ap0"),
                 _iface("guest_radio1", "Guest", "phy1-ap1"),
             ],
-        }
+        },
     }
+    # phy1-ap3 is a BSS netifd never lists, here first in iwinfo's order.
     bsses = {
-        f"phy1-ap{index}": {
+        name: {
             "ssid": ssid,
-            "bssid": f"02:00:00:00:00:0{index}",
+            "bssid": f"02:00:00:00:00:0{name[-1]}",
             "frequency": 5180,
         }
-        for index, ssid in enumerate(("Main", "Temp", "Guest"))
+        for name, ssid in (
+            ("phy1-ap3", "Open"),
+            ("phy1-ap0", "Main"),
+            ("phy1-ap1", "Temp"),
+            ("phy1-ap2", "Guest"),
+        )
     }
 
     with patch.object(ubus_client, "_call", side_effect=_router(uci, status, bsses)):

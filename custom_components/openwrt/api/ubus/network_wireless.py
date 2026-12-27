@@ -299,8 +299,11 @@ class UbusNetworkWirelessMixin:
                         _LOGGER.debug("get_wireless_interfaces failed: %s", err or type(err).__name__)
 
                 if not found_match and (not reloading or name in known):
-                    # Found a new interface not in UCI status
-                    wifi = WirelessInterface(name=name, enabled=True, up=True)
+                    # Found a new interface not in UCI status. Its ifname stops a
+                    # later candidate's hostapd match from taking it over.
+                    wifi = WirelessInterface(
+                        name=name, ifname=name, enabled=True, up=True
+                    )
                     interfaces.append(wifi)
                     iface_names.add(name)
         except Exception as err:
