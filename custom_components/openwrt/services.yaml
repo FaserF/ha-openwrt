@@ -55,16 +55,10 @@ manage_service:
             - "enable"
             - "disable"
 
-wake_on_lan:
-  description: Sends a Wake on LAN magic packet to a device via the OpenWrt router.
-  fields:
-    target:
-      description: The config entry ID of the OpenWrt router.
-      example: 1234567890abcdef1234567890abcdef
-      required: true
-      selector:
-        config_entry:
-          integration: openwrt
+create_backup:
+  name: Create Backup
+  description: Create a configuration or state backup archive under /config/backups.
+  fields: {}integration: openwrt
     mac:
       description: The MAC address of the device to wake up.
       example: "AA:BB:CC:DD:EE:FF"

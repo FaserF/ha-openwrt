@@ -133,7 +133,7 @@ class OpenWrtUpdateEntity(
     @property
     def supported_features(self) -> UpdateEntityFeature:
         """Return supported features."""
-        features = UpdateEntityFeature.RELEASE_NOTES
+        features = UpdateEntityFeature.RELEASE_NOTES | UpdateEntityFeature.BACKUP
         data = self.coordinator.data
         if not data:
             return features
