@@ -146,7 +146,7 @@ Ready-to-use YAML blueprints cover weekly reboots, WAN disconnect and error aler
 
 See all examples in [Automation Examples](docs/automations.md).
 
-## Firmware Updates
+## 🔄 Firmware Updates
 
 The firmware update entity supports official OpenWrt releases, snapshots, Attended Sysupgrade (ASU), automated pre-update backups with retention pruning, SHA256 checksum verification, and custom GitHub Release repositories.
 
@@ -229,7 +229,7 @@ make check
 
 </div>
 
-More sponsorship options: [https://github.com/sponsors/FaserF](https://github.com/sponsors/FaserF)
+More sponsorship options: [https://github.com/sponsors/FaserF](https://github.com/sponsors/FaserF) · [Support & Credits](docs/support.md)
 <!-- readme:support-end -->
 
 <!-- readme:footer-start -->
