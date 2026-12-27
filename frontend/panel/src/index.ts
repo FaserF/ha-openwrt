@@ -38,6 +38,7 @@ import {
 import { getStrings, resolvePanelLang } from "./i18n";
 import {
   OPENWRT_TOP_ICON,
+  type NetworkSubTab,
   type OpenWrtHass,
   type TabId,
   buildPanelTabs,
@@ -72,6 +73,7 @@ export class OpenWrtPanel extends LitElement {
   @property({ type: Boolean }) public narrow = false;
 
   @state() private _tab: TabId = "overview";
+  @state() private _networkSubTab: NetworkSubTab = "wifi";
   @state() private _sysTab: "config" | "about" = "config";
   @state() private _snap?: XraySnapshot;
   @state() private _filter = "";
@@ -338,7 +340,14 @@ export class OpenWrtPanel extends LitElement {
                     this._busy,
                     t,
                     reloadAll,
-                    (tab) => (this._tab = tab as TabId),
+                    (tab) => {
+                      if (tab === "wifi" || tab === "dhcp" || tab === "dns") {
+                        this._tab = "network";
+                        this._networkSubTab = tab;
+                      } else {
+                        this._tab = tab as TabId;
+                      }
+                    },
                   ),
                 },
               )
@@ -351,15 +360,26 @@ export class OpenWrtPanel extends LitElement {
                   (q) => (this._filter = q),
                   (b) => (this._band = b),
                 )
-              : this._tab === "wifi"
-                ? html`${picker}${renderOpenWrtWifi(this._snap?.wireless ?? [], this._entryId, t)}`
-                : this._tab === "dhcp" || this._tab === "dns"
-                  ? html`
-                      ${picker}
-                      ${this._tab === "dhcp"
+              : this._tab === "network"
+                ? html`
+                    <div class="ha-subtabs">
+                      <button class="ha-subtab ${this._networkSubTab === "wifi" ? "active" : ""}" @click=${() => (this._networkSubTab = "wifi")}>
+                        ${t.wifi}
+                      </button>
+                      <button class="ha-subtab ${this._networkSubTab === "dhcp" ? "active" : ""}" @click=${() => (this._networkSubTab = "dhcp")}>
+                        ${t.dhcp}
+                      </button>
+                      <button class="ha-subtab ${this._networkSubTab === "dns" ? "active" : ""}" @click=${() => (this._networkSubTab = "dns")}>
+                        ${t.dns}
+                      </button>
+                    </div>
+                    ${picker}
+                    ${this._networkSubTab === "wifi"
+                      ? renderOpenWrtWifi(this._snap?.wireless ?? [], this._entryId, t)
+                      : this._networkSubTab === "dhcp"
                         ? html`<openwrt-dhcp-tab .hass=${this.hass} .entryId=${this._entryId}></openwrt-dhcp-tab>`
                         : html`<openwrt-dns-tab .hass=${this.hass} .entryId=${this._entryId}></openwrt-dns-tab>`}
-                    `
+                  `
                   : this._tab === "router_sys"
                     ? html`
                         ${picker}

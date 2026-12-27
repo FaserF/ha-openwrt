@@ -8,6 +8,7 @@ export function resolvePanelLang(hass?: { locale?: { language?: string }; langua
 const EN = {
   overview: "Overview",
   clients: "Clients",
+  network: "Network",
   wifi: "Wi-Fi",
   dhcp: "DHCP",
   dns: "DNS",
@@ -76,6 +77,7 @@ const EN = {
 const DE: typeof EN = {
   overview: "Übersicht",
   clients: "Geräte",
+  network: "Netzwerk",
   wifi: "WLAN",
   dhcp: "DHCP",
   dns: "DNS",
