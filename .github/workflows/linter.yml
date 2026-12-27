@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   lint:
-    uses: FaserF/repo-template/.github/workflows/reusable-linter.yml@v12.4.0
+    uses: FaserF/repo-template/.github/workflows/reusable-linter.yml@v12
     with:
-      template_ref: "v12.4.0"
+      template_ref: "v12"
       strict_security: true

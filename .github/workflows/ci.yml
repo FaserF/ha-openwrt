@@ -47,12 +47,12 @@ permissions:
 
 jobs:
   ci:
-    uses: FaserF/repo-template/.github/workflows/reusable-ci.yml@v12.4.0
+    uses: FaserF/repo-template/.github/workflows/reusable-ci.yml@v12
     with:
       project_type: "ha-integration"
       tier: ${{ github.event.inputs.tier || 'auto' }}
       run_live_e2e: ${{ github.event.inputs.run_live_e2e || 'auto' }}
       min_coverage: 65
-      template_ref: "v12.4.0"
+      template_ref: "v12"
       strict_security: true
     secrets: inherit

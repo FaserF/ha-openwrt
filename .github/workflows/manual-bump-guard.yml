@@ -21,8 +21,8 @@ permissions:
 
 jobs:
   guard:
-    uses: FaserF/repo-template/.github/workflows/reusable-manual-bump-guard.yml@v12.4.0
+    uses: FaserF/repo-template/.github/workflows/reusable-manual-bump-guard.yml@v12
     with:
       release_workflow: "release.yml"
-      template_ref: "v12.4.0"
+      template_ref: "v12"
     secrets: inherit
