@@ -55,11 +55,6 @@ manage_service:
             - "enable"
             - "disable"
 
-create_backup:
-  name: Create Backup
-  description: Create a configuration or state backup archive under /config/backups.
-  fields: {}
-
 wake_on_lan:
   description: Sends a Wake on LAN magic packet to a device via the OpenWrt router.
   fields:
