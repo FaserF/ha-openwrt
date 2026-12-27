@@ -69,37 +69,13 @@
       "macaddress": "D4BC52*"
     },
     {
-      "macaddress": "E848B8*"
-    },
-    {
       "macaddress": "000C43*"
     },
     {
       "macaddress": "B0B98A*"
     },
     {
-      "macaddress": "D85D4C*"
-    },
-    {
-      "macaddress": "E45F01*"
-    },
-    {
-      "macaddress": "B827EB*"
-    },
-    {
-      "macaddress": "14CC20*"
-    },
-    {
       "macaddress": "C9D3C3*"
-    },
-    {
-      "macaddress": "B04E26*"
-    },
-    {
-      "macaddress": "30055C*"
-    },
-    {
-      "macaddress": "04BF6D*"
     }
   ],
   "documentation": "https://faserf.github.io/ha-openwrt/",
@@ -116,12 +92,6 @@
     "faserf-ha-templates@https://github.com/FaserF/repo-template/releases/download/v9.2.1/faserf_ha_templates-9.2.1-py3-none-any.whl"
   ],
   "ssdp": [
-    {
-      "st": "urn:schemas-upnp-org:device:InternetGatewayDevice:1"
-    },
-    {
-      "st": "urn:schemas-upnp-org:device:InternetGatewayDevice:2"
-    },
     {
       "manufacturer": "OpenWrt*"
     },

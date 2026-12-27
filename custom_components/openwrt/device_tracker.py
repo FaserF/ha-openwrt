@@ -42,6 +42,7 @@ from .const import (
     DOMAIN,
 )
 from .coordinator import OpenWrtDataCoordinator
+from .device_identity import RouterPeerBridge
 from .device_trackers import OpenWrtDeviceTracker, compute_device_tracker_attrs
 from .helpers import get_via_device_id, is_random_mac, resolve_client_name
 from .helpers.mac_vendor import get_mac_vendor_info
@@ -190,11 +191,30 @@ async def async_setup_entry(
                     unique_devices[mac_lower] = None
 
         # An access point has no DHCP data, so fall back to the hostname another
-        # config entry resolved. Without this its trackers are named by MAC.
+        # config entry or router peer (e.g. Speedport) resolved. Without this its trackers are named by MAC.
         shared_hostnames = hass.data.get(DOMAIN, {}).get("hostname_registry", {})
         for mac_lower, hostname in unique_devices.items():
             if not hostname or hostname == "*":
-                unique_devices[mac_lower] = shared_hostnames.get(mac_lower) or hostname
+                unique_devices[mac_lower] = (
+                    shared_hostnames.get(mac_lower)
+                    or RouterPeerBridge.resolve_hostname(
+                        hass, mac_lower, exclude_domain=DOMAIN
+                    )
+                    or hostname
+                )
+
+        # Publish OpenWrt as primary LAN tracker so peer router integrations (e.g. Speedport)
+        # can enrich hostnames and avoid creating duplicate device_tracker entities.
+        RouterPeerBridge.publish(
+            hass,
+            domain=DOMAIN,
+            entry_id=entry.entry_id,
+            role="primary_lan_tracker",
+            macs=set(unique_devices.keys()),
+            hostnames={
+                m: h for m, h in unique_devices.items() if h and h != "*"
+            },
+        )
 
         own_macs = (
             coordinator._get_own_macs(coordinator.data) if coordinator.data else set()
@@ -295,6 +315,9 @@ async def async_setup_entry(
     _async_add_new_devices()
 
     entry.async_on_unload(coordinator.async_add_listener(_async_add_new_devices))
+    entry.async_on_unload(
+        lambda: RouterPeerBridge.unregister(hass, DOMAIN, entry.entry_id)
+    )
 
 
 __all__ = [
