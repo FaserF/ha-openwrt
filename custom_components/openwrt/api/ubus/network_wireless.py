@@ -33,6 +33,7 @@ class UbusNetworkWirelessMixin:
         interfaces: list[WirelessInterface] = []
         iface_names: set[str] = set()
         radio_names: set[str] = set()
+        reloading = False
         skip_iwinfo_info = self._ubus_path.rstrip("/") == "/cgi-bin/luci/admin/ubus"
 
         # 1. Primary source: network.wireless status
@@ -41,6 +42,12 @@ class UbusNetworkWirelessMixin:
                 wireless_data = await self._call("network.wireless", "status")
                 if wireless_data and isinstance(wireless_data, dict):
                     radio_names.update(wireless_data)
+                    # While netifd reconfigures a radio, its status gives no
+                    # ifname, or the next one, for BSSes hostapd still runs.
+                    reloading = any(
+                        isinstance(radio_data, dict) and radio_data.get("pending")
+                        for radio_data in wireless_data.values()
+                    )
                     for radio_name, radio_data in wireless_data.items():
                         if not isinstance(radio_data, dict):
                             continue
@@ -141,6 +148,9 @@ class UbusNetworkWirelessMixin:
                         configured_enabled = not (radio_disabled or iface_disabled)
 
                         anon_name = f"wifinet{wifi_iface_count}"
+                        if anon_name in vals:
+                            # A real section by that name owns its status entry.
+                            anon_name = ""
                         existing = (
                             by_section.get(sect_name)
                             or by_section.get(anon_name)
@@ -279,7 +289,7 @@ class UbusNetworkWirelessMixin:
                     except Exception as err:
                         _LOGGER.debug("get_wireless_interfaces failed: %s", err or type(err).__name__)
 
-                if not found_match:
+                if not found_match and not reloading:
                     # Found a new interface not in UCI status
                     wifi = WirelessInterface(name=name, enabled=True, up=True)
                     interfaces.append(wifi)

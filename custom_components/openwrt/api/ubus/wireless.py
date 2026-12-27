@@ -242,7 +242,8 @@ class UbusWirelessMixin:
             await self._reload_wireless()
             self._invalidate_slow_poll()
             return True
-        except UbusError:
+        except UbusError as err:
+            _LOGGER.error("Failed to change wireless state of %s: %s", interface, err)
             if not committed:
                 await self._revert_wireless_changes()
             return False
@@ -319,7 +320,8 @@ class UbusWirelessMixin:
             await self._reload_wireless()
             self._invalidate_slow_poll()
             return True
-        except UbusError:
+        except UbusError as err:
+            _LOGGER.error("Failed to change wireless state of %s: %s", interface, err)
             if not committed:
                 await self._revert_wireless_changes()
             return False
