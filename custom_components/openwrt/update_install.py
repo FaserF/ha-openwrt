@@ -4,9 +4,11 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 import re
 import shlex
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -186,6 +188,25 @@ class FirmwareInstallMixin:
             )
             if success:
                 _LOGGER.info("Backup successfully saved to: %s", local_path)
+                try:
+                    raw = await asyncio.to_thread(Path(local_path).read_bytes)
+                    self.hass.bus.async_fire(
+                        "faserf_backup_created",
+                        {
+                            "domain": "openwrt",
+                            "filename": local_filename,
+                            "relative_path": f"backups/openwrt/{local_filename}",
+                            "path": local_path,
+                            "size_bytes": len(raw),
+                            "sha256": hashlib.sha256(raw).hexdigest(),
+                            "created_at": datetime.now(UTC).isoformat(),
+                            "pre_update": True,
+                            "cloud_native": False,
+                            "metadata": {"source": "sysupgrade"},
+                        },
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    _LOGGER.debug("Could not emit backup created event: %s", exc)
                 # Cleanup remote file
                 await self.coordinator.client.execute_command(
                     f"rm {shlex.quote(remote_path)}"

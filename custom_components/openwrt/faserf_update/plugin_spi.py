@@ -12,13 +12,14 @@ from typing import Any, Literal, Protocol, runtime_checkable
 
 log = logging.getLogger(__name__)
 
-UpdateOrigin = Literal["local", "remote_mqtt", "homeassistant", "server", "plugin_js"]
+UpdateOrigin = Literal["local", "remote_mqtt", "homeassistant", "jellyfin", "server", "plugin_js"]
 
 CATEGORY_SYSTEM_PLAY = "system_play"
 CATEGORY_APPS = "apps"
 CATEGORY_MORPHE = "morphe"
 CATEGORY_CUSTOM = "custom"
 CATEGORY_HOME_ASSISTANT = "home_assistant"
+CATEGORY_JELLYFIN = "jellyfin"
 CATEGORY_PLUGINS = "plugins"
 
 _DEFAULT_CATEGORY_LABELS: dict[str, str] = {
@@ -27,6 +28,7 @@ _DEFAULT_CATEGORY_LABELS: dict[str, str] = {
     CATEGORY_MORPHE: "Morphe",
     CATEGORY_CUSTOM: "Custom",
     CATEGORY_HOME_ASSISTANT: "Home Assistant",
+    CATEGORY_JELLYFIN: "Jellyfin",
     CATEGORY_PLUGINS: "Plugins",
 }
 
@@ -405,3 +407,14 @@ class UpdateEngine:
         if provider is None:
             return None
         return await provider.fetch_release_notes(item)
+
+    async def execute_provider_action(
+        self, provider_id: str, action_id: str, params: dict[str, Any] | None = None
+    ) -> UpdateActionResult:
+        provider = self._providers.get(provider_id)
+        if provider is None:
+            return UpdateActionResult(ok=False, error=f"Provider '{provider_id}' not registered")
+        fn = getattr(provider, "execute_provider_action", None)
+        if fn is None:
+            return UpdateActionResult(ok=False, error=f"Provider '{provider_id}' does not support actions")
+        return await fn(action_id, params or {})
