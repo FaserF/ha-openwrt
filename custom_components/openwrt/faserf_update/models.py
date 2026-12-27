@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 Channel = Literal["stable", "beta", "dev"]
-SourceKind = Literal["api", "atom", "raw", "cache"]
+SourceKind = Literal["api", "atom", "raw", "cache", "webhook"]
 CheckStatus = Literal["available", "up_to_date", "failed"]
 InstallPhase = Literal[
     "idle",
