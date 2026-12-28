@@ -60,11 +60,12 @@ class FirmwareReleaseNotesMixin:
                 "custom repository.\n\n"
             )
         else:
+            release_series = ".".join(latest.split(".")[:2]) if latest.count(".") >= 2 else latest
             notes = f"## OpenWrt {latest}\n\n"
             notes += "A new official OpenWrt release is available.\n\n"
             notes += (
                 f"Visit the [OpenWrt release page]"
-                f"(https://openwrt.org/releases/{latest}) for details.\n\n"
+                f"(https://openwrt.org/releases/{release_series}/start) for details.\n\n"
             )
         return notes
 

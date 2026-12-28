@@ -14,10 +14,10 @@ from email.utils import parsedate_to_datetime
 from typing import Any
 
 from .assets import select_asset
-from .atom import parse_releases_atom
+from .atom import fetch_atom_expanded_assets, parse_releases_atom
 from .cache import RepoCacheEntry, UpdateCacheStore
 from .changelog import releases_from_changelog, supplement_bodies_from_changelog
-from .channel import select_candidate
+from .channel import channel_allows, classify_release, select_candidate
 from .github_api import GitHubApiClient, SentinelProxyFn
 from .models import Channel, CheckResult, ReleaseInfo
 from .transport import HttpResponse, HttpTransport
@@ -137,6 +137,7 @@ class UpdateChecker:
         owner_repo: str,
         *,
         installed_version: str,
+        installed_published: str | None = None,
         channel: Channel = "stable",
         force: bool = False,
         require_asset: bool = False,
@@ -145,7 +146,15 @@ class UpdateChecker:
         skip_version: str | None = None,
     ) -> CheckResult:
         """Run a single-flight update check for owner_repo and channel."""
-        key = (owner_repo, channel)
+        key = (
+            owner_repo,
+            channel,
+            installed_version,
+            installed_published or "",
+            require_asset,
+            exact_asset or "",
+            skip_version or "",
+        )
         existing = self._inflight.get(key)
         if existing is not None:
             return await existing
@@ -153,6 +162,7 @@ class UpdateChecker:
             self._check_impl(
                 owner_repo,
                 installed_version=installed_version,
+                installed_published=installed_published,
                 channel=channel,
                 force=force,
                 require_asset=require_asset,
@@ -172,6 +182,7 @@ class UpdateChecker:
         entry: RepoCacheEntry,
         *,
         installed_version: str,
+        installed_published: str | None = None,
         channel: Channel,
         require_asset: bool,
         exact_asset: str | None,
@@ -194,20 +205,18 @@ class UpdateChecker:
             entry.releases,
             channel=channel,
             installed_version=installed_version,
+            installed_published=installed_published,
             require_asset=require_asset,
             asset_matcher=_matcher if (exact_asset or asset_patterns) else None,
             skip_version=skip_version,
         )
         if target is None:
-            return CheckResult(
-                status="up_to_date",
-                installed_version=installed_version,
-                source=entry.source,
-                stale=stale,
-                checked_at=entry.fetched_at or now,
-                next_allowed_at=entry.next_allowed_at,
-                skipped_version=skipped,
-            )
+            if require_asset and skipped is None:
+                non_asset, _, _ = select_candidate(entry.releases, channel=channel, installed_version=installed_version, installed_published=installed_published, require_asset=False, skip_version=skip_version)
+                if non_asset is not None:
+                    reason = "fallback_missing_assets" if entry.source in ("atom", "raw") else "no_matching_asset"
+                    return CheckResult(status="failed", installed_version=installed_version, source=entry.source, stale=stale, checked_at=entry.fetched_at or now, next_allowed_at=entry.next_allowed_at, target=non_asset, reason=reason, retryable=True)
+            return CheckResult(status="up_to_date", installed_version=installed_version, source=entry.source, stale=stale, checked_at=entry.fetched_at or now, next_allowed_at=entry.next_allowed_at, skipped_version=skipped)
         sel = (
             select_asset(target, exact_name=exact_asset, patterns=asset_patterns)
             if (exact_asset or asset_patterns)
@@ -274,32 +283,24 @@ class UpdateChecker:
         return None
 
     async def _try_fallbacks(
-        self,
-        owner_repo: str,
-        *,
-        existing_releases: list[ReleaseInfo] | None = None,
+        self, owner_repo: str, *, channel: Channel = "stable", existing_releases: list[ReleaseInfo] | None = None
     ) -> tuple[list[ReleaseInfo], str] | None:
         if existing_releases and any(r.assets for r in existing_releases):
             return None
         atom_url = f"https://github.com/{owner_repo}/releases.atom"
         raw_url = f"https://raw.githubusercontent.com/{owner_repo}/{self._default_branch}/CHANGELOG.md"
-
         atom_resp = await self._fetch_with_single_retry(atom_url, self._headers())
-        atom_releases: list[ReleaseInfo] = []
-        if atom_resp is not None and atom_resp.status == 200:
-            atom_releases = parse_releases_atom(atom_resp.text)
-
+        atom_releases = parse_releases_atom(atom_resp.text) if atom_resp is not None and atom_resp.status == 200 else []
         raw_text = ""
         if not atom_releases or any(not r.body.strip() for r in atom_releases):
             raw_resp = await self._fetch_with_single_retry(raw_url, self._headers())
             if raw_resp is not None and raw_resp.status == 200:
                 raw_text = raw_resp.text
-
         if atom_releases:
             if raw_text:
                 supplement_bodies_from_changelog(atom_releases, raw_text)
+            await fetch_atom_expanded_assets(lambda u: self._fetch_with_single_retry(u, self._headers()), owner_repo, atom_releases, allows_fn=lambda r: channel_allows(channel, classify_release(r)))
             return atom_releases, "atom"
-
         if raw_text:
             raw_releases = releases_from_changelog(raw_text, owner_repo=owner_repo)
             if raw_releases:
@@ -311,6 +312,7 @@ class UpdateChecker:
         owner_repo: str,
         *,
         installed_version: str,
+        installed_published: str | None = None,
         channel: Channel,
         force: bool,
         require_asset: bool,
@@ -322,20 +324,27 @@ class UpdateChecker:
         entry = await asyncio.to_thread(self._cache.get, owner_repo)
         age = (now - entry.fetched_at) if entry.fetched_at > 0 else float("inf")
 
-        blocked = False
-        if entry.next_allowed_at > now:
-            blocked = True
-        elif force and entry.releases and age < self._manual_cooldown:
-            blocked = True
-        elif not force and entry.releases and age < self._ttl:
-            blocked = True
+        bypass_fallback = force and bool(entry.releases) and entry.source != "api" and not any(r.assets for r in entry.releases)
+        blocked = entry.next_allowed_at > now or (force and entry.releases and age < self._manual_cooldown and not bypass_fallback) or (not force and entry.releases and age < self._ttl)
 
         if blocked:
+            if not entry.releases and entry.next_allowed_at > now:
+                return CheckResult(
+                    status="failed",
+                    installed_version=installed_version,
+                    source="cache",
+                    stale=True,
+                    checked_at=entry.fetched_at or now,
+                    next_allowed_at=entry.next_allowed_at,
+                    reason=entry.last_error or "backoff",
+                    retryable=True,
+                )
             stale = age >= self._ttl
             return await self._resolve_asset_sha256(
                 self._build_result(
                     entry,
                     installed_version=installed_version,
+                    installed_published=installed_published,
                     channel=channel,
                     require_asset=require_asset,
                     exact_asset=exact_asset,
@@ -364,6 +373,7 @@ class UpdateChecker:
                 self._build_result(
                     entry,
                     installed_version=installed_version,
+                    installed_published=installed_published,
                     channel=channel,
                     require_asset=require_asset,
                     exact_asset=exact_asset,
@@ -400,6 +410,7 @@ class UpdateChecker:
                         self._build_result(
                             entry,
                             installed_version=installed_version,
+                            installed_published=installed_published,
                             channel=channel,
                             require_asset=require_asset,
                             exact_asset=exact_asset,
@@ -427,7 +438,7 @@ class UpdateChecker:
             reason = f"http_{resp.status}" if resp is not None else "network_error"
         entry.last_error = reason
 
-        fb = await self._try_fallbacks(owner_repo, existing_releases=entry.releases)
+        fb = await self._try_fallbacks(owner_repo, channel=channel, existing_releases=entry.releases)
         if fb is not None:
             fb_releases, fb_source = fb
             if not (
@@ -443,6 +454,7 @@ class UpdateChecker:
                     self._build_result(
                         entry,
                         installed_version=installed_version,
+                        installed_published=installed_published,
                         channel=channel,
                         require_asset=require_asset,
                         exact_asset=exact_asset,
@@ -463,6 +475,7 @@ class UpdateChecker:
                 self._build_result(
                     stale_entry,
                     installed_version=installed_version,
+                    installed_published=installed_published,
                     channel=channel,
                     require_asset=require_asset,
                     exact_asset=exact_asset,

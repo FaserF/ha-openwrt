@@ -315,11 +315,11 @@ class OpenWrtUpdateEntity(
                     )
                     raise HomeAssistantError(msg)
 
-            # Check for auto-backup option
+            # Check for explicit backup flag or auto-backup option
             auto_backup = self.coordinator.config_entry.options.get(
                 CONF_AUTO_BACKUP, True
             )
-            if auto_backup:
+            if backup or auto_backup:
                 await self._async_perform_backup()
 
             if mode == INSTALL_ASU:
@@ -388,12 +388,16 @@ class OpenWrtPackageUpdateEntity(
 
     @property
     def _update_available_hint(self) -> bool:
-        """Return True if the coordinator determined a firmware upgrade is available."""
-        return bool(self.coordinator.data and self.coordinator.data.firmware_upgradable)
+        """Return True only if this package is still listed as upgradeable."""
+        if self.coordinator.data is None:
+            return False
+        return self._package_name in self.coordinator.data.upgradeable_packages
 
     @property
     def installed_version(self) -> str | None:
-        """Return the installed version."""
+        """Return the installed version marker (or latest when no longer upgradeable)."""
+        if self.coordinator.data is not None and self._package_name not in self.coordinator.data.upgradeable_packages:
+            return self._latest_version
         return "outdated"
 
     @property

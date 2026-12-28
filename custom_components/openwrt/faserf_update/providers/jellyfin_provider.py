@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import fnmatch
 import logging
+import re
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -26,6 +27,27 @@ from ..version import compare_versions, normalize_version
 
 log = logging.getLogger(__name__)
 JELLYFIN_GITHUB_LATEST_URL = "https://api.github.com/repos/jellyfin/jellyfin/releases/latest"
+
+
+_GH_REL_DL_RE = re.compile(r"^https?://github\.com/([^/]+/[^/]+)/releases/download/([^/]+)/", re.IGNORECASE)
+_GH_RAW_RE = re.compile(r"^https?://raw\.githubusercontent\.com/([^/]+/[^/]+)/", re.IGNORECASE)
+
+
+def _derive_release_url(overview: str, repo_url: str, source_url: str) -> str:
+    """Return a human-readable release/changelog URL instead of a raw manifest.json link."""
+    if overview.startswith(("http://", "https://")) and not overview.lower().endswith("/manifest.json"):
+        return overview
+    src = source_url.strip()
+    if m := _GH_REL_DL_RE.match(src):
+        return f"https://github.com/{m.group(1)}/releases/tag/{m.group(2)}"
+    if m := _GH_RAW_RE.match(src):
+        return f"https://github.com/{m.group(1)}/releases"
+    repo = repo_url.strip()
+    if m := _GH_RAW_RE.match(repo):
+        return f"https://github.com/{m.group(1)}/releases"
+    if repo.lower().endswith("/manifest.json"):
+        return repo.rsplit("/", 1)[0]
+    return repo or src
 
 
 def _norm_guid(raw: str | None) -> str:
@@ -209,7 +231,8 @@ class JellyfinUpdateProvider:
             repo_url = str((best or {}).get("repositoryUrl") or (pkg or {}).get("repositoryUrl") or "").strip()
             repo_name = str((best or {}).get("repositoryName") or "").strip()
             overview = str((pkg or {}).get("overview") or "")
-            release_url = overview if overview.startswith(("http://", "https://")) else repo_url
+            source_url = str((best or {}).get("sourceUrl") or "")
+            release_url = _derive_release_url(overview, repo_url, source_url)
 
             item_id = f"jellyfin:{server.server_id}:plugin:{norm_id}"
             skipped = self._skipped_versions.get(item_id, "")

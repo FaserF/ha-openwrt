@@ -13,18 +13,29 @@ _HEADING_RE = re.compile(
     r"^##\s+\[?v?([0-9][0-9A-Za-z._-]*)\]?(?:\s*[-–—]\s*(\d{4}-\d{2}-\d{2}))?.*$",
     re.MULTILINE,
 )
+_UNRELEASED_HEADING_RE = re.compile(
+    r"(?i)\b(unreleased|tbd|tba|wip|next|20\dx-xx-xx|xxxx-xx-xx|xx-xx)\b"
+)
 _PRERELEASE_RE = re.compile(r"-(alpha|a|beta|b|rc|dev)([-.]?\d+)?", re.IGNORECASE)
 
 
-def parse_changelog_sections(markdown_text: str) -> dict[str, tuple[str, str]]:
+def parse_changelog_sections(
+    markdown_text: str,
+    *,
+    include_version: str | None = None,
+) -> dict[str, tuple[str, str]]:
     """Return {normalized_version: (date_str, body_markdown)} from CHANGELOG.md."""
     if not markdown_text:
         return {}
+    norm_include = normalize_version(include_version) if include_version else ""
     matches = list(_HEADING_RE.finditer(markdown_text))
     sections: dict[str, tuple[str, str]] = {}
     for idx, match in enumerate(matches):
         ver = normalize_version(match.group(1))
         if not ver or ver.lower() == "unreleased":
+            continue
+        heading_line = match.group(0)
+        if _UNRELEASED_HEADING_RE.search(heading_line) and ver != norm_include:
             continue
         date_str = (match.group(2) or "").strip()
         start = match.end()
