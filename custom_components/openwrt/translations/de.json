@@ -1248,6 +1248,10 @@
           }
         }
       }
+    },
+    "addon_stopped": {
+      "title": "Zugehöriges Add-on {addon_name} ist {state}",
+      "description": "Das zugehörige Home-Assistant-Add-on **{addon_name}** (`{addon_slug}`) ist aktuell **{state}**. Die Integration bleibt sauber eingerichtet und läuft automatisch weiter, sobald das Add-on unter **Einstellungen → Add-ons** gestartet wird."
     }
   },
   "services": {

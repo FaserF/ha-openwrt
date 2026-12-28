@@ -53,9 +53,10 @@ export const haChatStyles = [
       padding: 7px 10px;
       font: inherit;
       font-size: 0.82rem;
-      outline: none;
     }
-    .ha-chat-sidebar-search input:focus {
+    .ha-chat-sidebar-search input:focus-visible {
+      outline: 2px solid var(--faserf-focus-ring, Highlight);
+      outline-offset: 2px;
       border-color: color-mix(in srgb, var(--accent) 55%, var(--ha-ui-glass-border));
     }
     .ha-chat-sidebar-filters {
@@ -413,7 +414,11 @@ export const haChatStyles = [
       font: inherit;
       font-size: 0.88rem;
       padding: 6px 8px;
-      outline: none;
+    }
+    .ha-chat-input:focus-visible {
+      outline: 2px solid var(--faserf-focus-ring, Highlight);
+      outline-offset: 2px;
+      border-radius: 6px;
     }
   `,
 ];

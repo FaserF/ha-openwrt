@@ -3,27 +3,11 @@
  * Harvested from ha-sentinel/frontend/panel/src/report-issue-tab.ts.
  */
 import { css, html, nothing, type TemplateResult } from "lit";
+import { buildRedactedIssueUrl, redactSecrets } from "@faserf/ui-core";
 
-const REDACT_PATTERNS: ReadonlyArray<[RegExp, string]> = [
-  [/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g, "[REDACTED_PRIVATE_KEY]"],
-  [/\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{20,255}\b|\bgithub_pat_[A-Za-z0-9_]{20,255}\b/g, "[REDACTED_TOKEN]"],
-  [/\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, "[REDACTED_TOKEN]"],
-  [/((?:Authorization|X-Api-Key|X-Auth-Token|Cookie|Set-Cookie)\s*[:=]\s*(?:(?:Bearer|Basic|Token)\s+)?)([^\s;"']+)/gi, "$1[REDACTED_TOKEN]"],
-  [/(\bBearer\s+)([A-Za-z0-9._~+/=-]{8,})/gi, "$1[REDACTED_TOKEN]"],
-  [/\b([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)([^:@/\s]+):([^@/\s]+)@/g, "$1[REDACTED_CRED]@"],
-  [/((?:password|passwd|pwd|secret|token|api[_-]?key|access_token|refresh_token|client_secret|pin|passphrase|session_id|session_token|cookie)\s*[:=]\s*['"]?)([^\s'",;}\]]+)/gi, "$1[REDACTED_SECRET]"],
-  [/\b[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\.[a-zA-Z0-9-]+)*\.(?:ts\.net|local|lan|home\.arpa|internal|fritz\.box)\b/gi, "[REDACTED_HOST]"],
-  [/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, "[REDACTED_EMAIL]"],
-  [/\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g, "[REDACTED_IP]"],
-  [/\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b/g, "[REDACTED_MAC]"],
-];
-
+/** Shared canonical diagnostic secret redactor (from @faserf/ui-core & shared/issue-reporter/redactor-rules.json). */
 export function redactDiagnosticsText(input: string): string {
-  let out = String(input ?? "");
-  for (const [re, replacement] of REDACT_PATTERNS) {
-    out = out.replace(re, replacement);
-  }
-  return out;
+  return redactSecrets(input);
 }
 
 export function buildGitHubIssueUrl(
@@ -32,12 +16,7 @@ export function buildGitHubIssueUrl(
   body: string,
   labels: ReadonlyArray<string> = [],
 ): string {
-  const safeRepo = githubRepo.replace(/^\/+|\/+$/g, "");
-  const params = new URLSearchParams();
-  if (title.trim()) params.set("title", redactDiagnosticsText(title.trim()));
-  if (body.trim()) params.set("body", redactDiagnosticsText(body.trim()).slice(0, 6000));
-  if (labels.length > 0) params.set("labels", labels.join(","));
-  return `https://github.com/${safeRepo}/issues/new?${params.toString()}`;
+  return buildRedactedIssueUrl(githubRepo, title, body, labels);
 }
 
 export interface IssueReporterCardOptions {

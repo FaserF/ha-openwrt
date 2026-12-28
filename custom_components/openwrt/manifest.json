@@ -89,7 +89,7 @@
   "requirements": [
     "paramiko==5.1.0",
     "segno==1.6.6",
-    "faserf-ha-templates@https://github.com/FaserF/repo-template/releases/download/v9.2.1/faserf_ha_templates-9.2.1-py3-none-any.whl"
+    "faserf-ha-templates@https://github.com/FaserF/repo-template/releases/download/v12.5.3/faserf_ha_templates-12.5.3-py3-none-any.whl"
   ],
   "ssdp": [
     {

@@ -9,7 +9,7 @@ import logging
 import re
 import xml.etree.ElementTree as ET
 
-from .models import ReleaseInfo
+from .models import ReleaseAsset, ReleaseInfo
 
 _LOGGER = logging.getLogger(__name__)
 _ATOM_NS = {"a": "http://www.w3.org/2005/Atom"}
@@ -30,8 +30,12 @@ def parse_releases_atom(xml_text: str) -> list[ReleaseInfo]:
     """Parse GitHub releases.atom XML into ReleaseInfo records."""
     if not xml_text or not xml_text.strip():
         return []
+    upper = xml_text.upper()
+    if "<!DOCTYPE" in upper or "<!ENTITY" in upper:
+        _LOGGER.debug("Rejected releases.atom XML containing DTD/entity declaration")
+        return []
     try:
-        root = ET.fromstring(xml_text)  # noqa: S314 - trusted GitHub Atom fallback, no DTD eval
+        root = ET.fromstring(xml_text)  # noqa: S314  # nosec B314 - DTD/entity rejected above
     except ET.ParseError as exc:
         _LOGGER.debug("Failed to parse releases.atom XML: %s", exc)
         return []
@@ -79,3 +83,49 @@ def parse_releases_atom(xml_text: str) -> list[ReleaseInfo]:
             )
         )
     return results
+
+
+def parse_expanded_assets_html(html_text: str, owner_repo: str) -> list[ReleaseAsset]:
+    """Parse GitHub releases/expanded_assets HTML fragment into ReleaseAsset records."""
+    escaped = re.escape(owner_repo)
+    pattern = re.compile(rf'href="(/{escaped}/releases/download/[^"/]+/([^"?#]+))"')
+    seen: set[str] = set()
+    assets: list[ReleaseAsset] = []
+    for match in pattern.finditer(html_text):
+        rel_path, name = match.group(1), match.group(2)
+        if rel_path in seen or not name:
+            continue
+        seen.add(rel_path)
+        assets.append(
+            ReleaseAsset(
+                name=name,
+                size=0,
+                digest=None,
+                browser_download_url=f"https://github.com{rel_path}",
+            )
+        )
+    return assets
+
+
+async def fetch_atom_expanded_assets(
+    fetch_fn: object,
+    owner_repo: str,
+    releases: list[ReleaseInfo],
+    *,
+    allows_fn: object,
+    max_releases: int = 5,
+) -> None:
+    """Populate missing assets on eligible Atom releases via expanded_assets HTML."""
+    fetched = 0
+    for rel in releases:
+        if rel.draft or rel.assets or fetched >= max_releases:
+            continue
+        if not allows_fn(rel):  # type: ignore[operator]
+            continue
+        fetched += 1
+        url = f"https://github.com/{owner_repo}/releases/expanded_assets/{rel.tag_name}"
+        resp = await fetch_fn(url)  # type: ignore[operator]
+        if resp is not None and resp.status == 200 and resp.text:
+            assets = parse_expanded_assets_html(resp.text, owner_repo)
+            if assets:
+                rel.assets = assets
