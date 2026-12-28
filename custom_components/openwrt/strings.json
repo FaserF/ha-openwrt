@@ -1248,6 +1248,10 @@
           }
         }
       }
+    },
+    "addon_stopped": {
+      "title": "Paired add-on {addon_name} is {state}",
+      "description": "The paired Home Assistant add-on **{addon_name}** (`{addon_slug}`) is currently **{state}**. This integration stays configured safely and resumes automatically once the add-on is started in **Settings → Add-ons**."
     }
   },
   "services": {

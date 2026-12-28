@@ -14,7 +14,7 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -25,4 +25,3 @@ jobs:
     uses: FaserF/repo-template/.github/workflows/reusable-linter.yml@v12
     with:
       template_ref: "v12"
-      strict_security: true

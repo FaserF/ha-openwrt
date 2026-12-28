@@ -232,7 +232,7 @@ export function renderBriefingStrip(items: ReadonlyArray<BriefingItem>): Templat
           <span style="flex:1;min-width:0;">
             <span>${item.text}</span>
             ${item.actionLabel
-              ? html` <strong style="color:var(--accent);white-space:nowrap;">${item.actionLabel} â€º</strong>`
+              ? html` <strong style="color:var(--accent);white-space:nowrap;">${item.actionLabel} ›</strong>`
               : nothing}
           </span>
         `;
@@ -241,6 +241,77 @@ export function renderBriefingStrip(items: ReadonlyArray<BriefingItem>): Templat
           : html`<div class="ha-briefing-item">${body}</div>`;
       })}
     </div>
+  `;
+}
+
+export interface DisclosureOptions {
+  summary: string;
+  badge?: string | number;
+  open?: boolean;
+  content: TemplateResult;
+  onToggle?: (open: boolean) => void;
+}
+
+/** Render a calm collapsible disclosure section using `.ha-disclosure` styles. */
+export function renderDisclosure(opts: DisclosureOptions): TemplateResult {
+  return html`
+    <details
+      class="ha-disclosure"
+      ?open=${Boolean(opts.open)}
+      @toggle=${(ev: Event) => {
+        const el = ev.currentTarget as HTMLDetailsElement;
+        opts.onToggle?.(el.open);
+      }}
+    >
+      <summary>
+        <span>${opts.summary}</span>
+        ${opts.badge !== undefined && opts.badge !== ""
+          ? html`<span class="ha-status-pill" style="padding:2px 8px;font-size:0.72rem;">${opts.badge}</span>`
+          : nothing}
+      </summary>
+      <div style="padding-top:8px;">${opts.content}</div>
+    </details>
+  `;
+}
+
+export interface EntityBadgeOptions {
+  label: string;
+  logoUrl?: string | null;
+  fallbackText?: string;
+  size?: number;
+}
+
+/** Render an initials or logo badge with graceful fallback when logoUrl fails to load. */
+export function renderEntityBadge(opts: EntityBadgeOptions): TemplateResult {
+  const size = opts.size ?? 32;
+  const initials = (opts.fallbackText || opts.label || "?")
+    .trim()
+    .split(/[\s\-_]+/)
+    .slice(0, 2)
+    .map((p) => p[0] ?? "")
+    .join("")
+    .toUpperCase() || "?";
+  return html`
+    <span
+      class="ha-brand-badge"
+      style="width:${size}px;height:${size}px;min-width:${size}px;font-size:${Math.max(10, Math.round(size * 0.34))}px;"
+      title=${opts.label}
+      aria-hidden="true"
+    >
+      ${opts.logoUrl
+        ? html`<img
+            src=${opts.logoUrl}
+            alt=""
+            style="width:100%;height:100%;object-fit:cover;display:block;"
+            @error=${(ev: Event) => {
+              const img = ev.currentTarget as HTMLImageElement;
+              const parent = img.parentElement;
+              img.remove();
+              if (parent) parent.textContent = initials;
+            }}
+          />`
+        : initials}
+    </span>
   `;
 }
 
