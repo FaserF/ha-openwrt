@@ -214,7 +214,17 @@ async def test_full_user_flow_with_check_errors(hass, run_step) -> None:
 
     assert result["step_id"] == "mqtt_presence"
 
-    # 5. MQTT Presence -> Create Entry
+    # 5. Turning it on is refused, as the permissions are unknown
+    result = await flow.async_step_mqtt_presence(
+        {
+            CONF_MQTT_PRESENCE: True,
+            "mqtt_broker": "mqtt.example.com",
+            "mqtt_port": 1883,
+        },
+    )
+    assert result["errors"] == {"base": "mqtt_permission_missing"}
+
+    # 6. MQTT Presence off -> Create Entry
     with patch.object(flow, "_create_entry", return_value={"type": "create_entry"}):
         result = await flow.async_step_mqtt_presence({CONF_MQTT_PRESENCE: False})
         assert result["type"].lower() == "create_entry"
