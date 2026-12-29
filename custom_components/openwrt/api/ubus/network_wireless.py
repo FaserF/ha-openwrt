@@ -39,7 +39,13 @@ class UbusNetworkWirelessMixin:
         # 1. Primary source: network.wireless status
         if self.packages.wireless is not False:
             try:
-                wireless_data = await self._call("network.wireless", "status")
+                try:
+                    wireless_data = await self._call("network.wireless", "status")
+                except UbusError:
+                    # netifd on 25.12 rejects the ubus_rpc_session uhttpd adds to
+                    # HTTP calls; rpcd-mod-luci returns the same status.
+                    # TODO: drop once openwrt/openwrt#25315 is fixed in releases.
+                    wireless_data = await self._call("luci-rpc", "getWirelessDevices")
                 if wireless_data and isinstance(wireless_data, dict):
                     radio_names.update(wireless_data)
                     # While netifd reconfigures a radio, its status gives no

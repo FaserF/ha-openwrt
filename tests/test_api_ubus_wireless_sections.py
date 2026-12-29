@@ -30,12 +30,19 @@ def _iface(section: str, ssid: str, ifname: str) -> dict[str, Any]:
 
 
 def _router(
-    uci: dict[str, Any], status: dict[str, Any], bsses: dict[str, dict[str, Any]]
+    uci: dict[str, Any],
+    status: dict[str, Any],
+    bsses: dict[str, dict[str, Any]],
+    rejected: bool = False,
 ):
-    """Simulate a router's ubus replies."""
+    """Simulate a router's ubus replies; `rejected` is OpenWrt 25.12 over HTTP."""
 
     async def call(obj: str, method: str, params: dict[str, Any] | None = None):
         if obj == "network.wireless" and method == "status":
+            if rejected:
+                raise UbusError("Ubus call failed with code 2")
+            return status
+        if obj == "luci-rpc" and method == "getWirelessDevices":
             return status
         if obj == "uci" and method == "get":
             return {"values": uci}
@@ -51,8 +58,9 @@ def _router(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("rejected", [False, True])
 async def test_disabled_section_does_not_take_over_wifinet_section(
-    ubus_client: UbusClient,
+    ubus_client: UbusClient, rejected: bool
 ) -> None:
     """A disabled section at position N must leave section wifinetN alone."""
     uci = {
@@ -71,14 +79,14 @@ async def test_disabled_section_does_not_take_over_wifinet_section(
         }
     }
 
-    with patch.object(ubus_client, "_call", side_effect=_router(uci, status, {})):
+    router = _router(uci, status, {}, rejected)
+    with patch.object(ubus_client, "_call", side_effect=router):
         interfaces = await ubus_client.get_wireless_interfaces()
 
-    enabled = {w.section: (w.ssid, w.interface_enabled) for w in interfaces}
-    assert enabled == {
-        "default_radio0": ("Main", True),
-        "wifinet2": ("Guest", True),
-        "temp_radio0": ("Temp", False),
+    assert {w.section: (w.ssid, w.ifname, w.interface_enabled) for w in interfaces} == {
+        "default_radio0": ("Main", "phy0-ap0", True),
+        "wifinet2": ("Guest", "phy0-ap1", True),
+        "temp_radio0": ("Temp", "", False),
     }
 
 
@@ -91,8 +99,10 @@ async def test_disabled_section_does_not_take_over_wifinet_section(
         (True, ["phy1-ap3"], ["phy1-ap3"]),  # never listed, kept during a reload
     ],
 )
+@pytest.mark.parametrize("rejected", [False, True])
 async def test_leftover_bss_is_not_added_while_netifd_reconfigures(
     ubus_client: UbusClient,
+    rejected: bool,
     pending: bool,
     unlisted_before: list[str],
     added: list[str],
@@ -139,7 +149,8 @@ async def test_leftover_bss_is_not_added_while_netifd_reconfigures(
         )
     }
 
-    with patch.object(ubus_client, "_call", side_effect=_router(uci, status, bsses)):
+    router = _router(uci, status, bsses, rejected)
+    with patch.object(ubus_client, "_call", side_effect=router):
         interfaces = await ubus_client.get_wireless_interfaces()
 
     assert [w.name for w in interfaces if not w.section] == added
