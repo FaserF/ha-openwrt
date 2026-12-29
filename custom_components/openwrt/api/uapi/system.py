@@ -142,7 +142,10 @@ class UapiSystemMixin:
 
     async def execute_command(self, command: str) -> str:
         """uapi does not support arbitrary shell command execution."""
-        _LOGGER.debug("execute_command is not supported via uapi: %s", command)
+        _LOGGER.debug(
+            "execute_command is not supported via uapi (command_len=%d)",
+            len(command),
+        )
         return ""
 
     async def install_firmware(

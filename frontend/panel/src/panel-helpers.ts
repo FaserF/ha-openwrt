@@ -3,7 +3,8 @@ import type { HaLogEntry, HaNavItem, LogLevel, OverviewHassApi } from "@faserf/h
 import type { getStrings } from "./i18n";
 import type { XraySnapshot } from "./types";
 
-export type TabId = "overview" | "clients" | "wifi" | "dhcp" | "dns" | "router_sys" | "system";
+export type TabId = "overview" | "clients" | "network" | "router_sys" | "system";
+export type NetworkSubTab = "wifi" | "dhcp" | "dns";
 
 export interface OpenWrtHass {
   locale?: { language?: string };
@@ -41,20 +42,10 @@ export function buildPanelTabs(
       icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>`,
     },
     {
-      id: "wifi",
-      label: t.wifi,
+      id: "network",
+      label: t.network,
       badge: snap?.wireless?.length || undefined,
       icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg>`,
-    },
-    {
-      id: "dhcp",
-      label: t.dhcp,
-      icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="4" rx="1"/><rect x="3" y="10" width="18" height="4" rx="1"/><rect x="3" y="16" width="18" height="4" rx="1"/></svg>`,
-    },
-    {
-      id: "dns",
-      label: t.dns,
-      icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`,
     },
     {
       id: "router_sys",

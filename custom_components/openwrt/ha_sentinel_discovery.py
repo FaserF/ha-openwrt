@@ -14,6 +14,8 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 SENTINEL_DOMAIN = "ha_sentinel"
 SENTINEL_REPO_URL = "https://github.com/FaserF/ha-sentinel"
+SENTINEL_DOCS_URL = "https://faserf.github.io/ha-sentinel/"
+HA_STORE_URL = "https://faserf.github.io/hassio-addons/store/"
 CONF_SENTINEL_ISSUES_OPT_IN = "sentinel_issues_opt_in"
 CONF_SENTINEL_ANALYTICS_OPT_IN = "sentinel_analytics_opt_in"
 _NOTIFIED_KEY = "_ha_sentinel_notified_domains"
@@ -115,7 +117,9 @@ __all__ = [
     "CONF_SENTINEL_ANALYTICS_OPT_IN",
     "CONF_SENTINEL_ISSUES_OPT_IN",
     "SENTINEL_DOMAIN",
+    "SENTINEL_DOCS_URL",
     "SENTINEL_REPO_URL",
+    "HA_STORE_URL",
     "async_register_with_ha_sentinel",
     "default_anonymous_counters",
     "is_ha_sentinel_installed",

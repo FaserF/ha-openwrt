@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import threading
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -35,7 +36,7 @@ class RepoCacheEntry:
         raw_source = str(data.get("source") or "api")
         source: SourceKind = (
             raw_source  # type: ignore[assignment]
-            if raw_source in ("api", "atom", "raw", "cache")
+            if raw_source in ("api", "atom", "raw", "cache", "webhook")
             else "api"
         )
         raw_releases = data.get("releases") or []
@@ -149,3 +150,62 @@ class UpdateCacheStore:
             else:
                 self._repos.pop(repo, None)
             self._save_locked()
+
+    def upsert_webhook_release(
+        self,
+        repo: str,
+        release: ReleaseInfo,
+        *,
+        now: float | None = None,
+        max_releases: int = 30,
+    ) -> RepoCacheEntry:
+        """Insert or update a release from a verified webhook event (0 API calls)."""
+        ts = time.time() if now is None else now
+        norm_repo = repo.strip().lower()
+        with self._lock:
+            self._load_locked()
+            entry = self._repos.get(norm_repo) or RepoCacheEntry()
+            filtered = [r for r in entry.releases if r.tag_name != release.tag_name]
+            entry.releases = [release, *filtered][:max_releases]
+            entry.fetched_at = ts
+            entry.next_allowed_at = 0.0
+            entry.backoff_step = 0
+            entry.source = "webhook"
+            entry.last_error = None
+            self._repos[norm_repo] = entry
+            self._save_locked()
+            return RepoCacheEntry.from_dict(entry.to_dict())
+
+    def record_webhook_heartbeat(
+        self,
+        repo: str,
+        *,
+        now: float | None = None,
+    ) -> None:
+        """Record a non-release webhook heartbeat to keep stale-fallback healthy."""
+        ts = time.time() if now is None else now
+        norm_repo = repo.strip().lower()
+        with self._lock:
+            self._load_locked()
+            entry = self._repos.get(norm_repo) or RepoCacheEntry()
+            entry.fetched_at = max(entry.fetched_at, ts)
+            if not entry.releases:
+                entry.source = "webhook"
+            self._repos[norm_repo] = entry
+            self._save_locked()
+
+    def last_webhook_at(self, repo: str | None = None) -> float | None:
+        """Return latest fetched_at across webhook-sourced entries (or a specific repo)."""
+        with self._lock:
+            self._load_locked()
+            if repo is not None:
+                entry = self._repos.get(repo.strip().lower())
+                if entry and entry.source == "webhook" and entry.fetched_at > 0:
+                    return entry.fetched_at
+                return None
+            timestamps = [
+                e.fetched_at
+                for e in self._repos.values()
+                if e.source == "webhook" and e.fetched_at > 0
+            ]
+            return max(timestamps) if timestamps else None

@@ -8,7 +8,7 @@ This document provides ready-to-post announcement copy for introducing the Home 
 
 Hi everyone,
 
-If you run OpenWrt routers or access points alongside Home Assistant, check out **[FaserF/ha-openwrt](https://github.com/FaserF/ha-openwrt)** — a custom integration for monitoring and managing OpenWrt devices directly from Home Assistant.
+If you run OpenWrt routers or access points alongside Home Assistant, check out **[FaserF/ha-openwrt](https://faserf.github.io/ha-openwrt/)** — a custom integration for monitoring and managing OpenWrt devices directly from Home Assistant.
 
 ### Highlights
 
@@ -20,7 +20,7 @@ If you run OpenWrt routers or access points alongside Home Assistant, check out 
 
 ### Links
 
-- **GitHub Repository**: <https://github.com/FaserF/ha-openwrt>
+- **GitHub Repository**: <https://faserf.github.io/ha-openwrt/>
 - **Documentation**: <https://faserf.github.io/ha-openwrt/>
 - **Bug Reports & Feature Requests**: <https://github.com/FaserF/ha-openwrt/issues>
 

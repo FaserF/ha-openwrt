@@ -25,3 +25,4 @@ jobs:
     uses: FaserF/repo-template/.github/workflows/reusable-linter.yml@v12
     with:
       template_ref: "v12"
+      strict_security: true

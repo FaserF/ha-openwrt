@@ -11,8 +11,11 @@ from __future__ import annotations
 import inspect
 import json
 import logging
+import re
 import shutil
 import tempfile
+import zipfile
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -29,9 +32,9 @@ try:
         async_download_verified,
         atomic_swap_dir,
         clamp_latest,
+        compare_versions,
         extract_release_summary,
         extract_zip_safe,
-        is_newer,
         normalize_version,
         rollback_dir_swap,
     )
@@ -46,9 +49,9 @@ except ImportError:
         async_download_verified,
         atomic_swap_dir,
         clamp_latest,
+        compare_versions,
         extract_release_summary,
         extract_zip_safe,
-        is_newer,
         normalize_version,
         rollback_dir_swap,
     )
@@ -70,8 +73,11 @@ def version_is_newer(
         return False
     if not latest_version or not installed_version:
         return bool(has_update_hint)
-    if is_newer(latest_version, installed_version):
+    cmp_val = compare_versions(latest_version, installed_version)
+    if cmp_val == 1:
         return True
+    if cmp_val == -1:
+        return False
     if has_update_hint is not None:
         return has_update_hint
     return False
@@ -359,6 +365,75 @@ async def async_install_integration_release(
         zip_path.unlink(missing_ok=True)
 
 
+_SECURITY_TEXT_RE = re.compile(
+    r"CVE-\d{4}-\d+|GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}"
+    r"|\bsecurity\s+(fix|patch|update|advisory|vulnerability)\b"
+    r"|\bvulnerabilit(y|ies)\b|\bRCE\b|\bprivilege\s+escalation\b|\bzero[- ]day\b",
+    re.IGNORECASE,
+)
+
+
+def is_security_release_text(text: str | None) -> bool:
+    """Return True if release notes or summary indicate a security fix."""
+    return bool(text and _SECURITY_TEXT_RE.search(text))
+
+
+def backup_component_dir_sync(
+    config_dir: Path,
+    domain: str,
+    installed_version: str,
+    *,
+    retention_days: int = 30,
+) -> dict[str, Any] | None:
+    """Snapshot custom_components/<domain> to backups/<domain>/<domain>-<ver>-<ts>.zip."""
+    import hashlib
+    import time
+
+    src_dir = config_dir / "custom_components" / domain
+    if not src_dir.is_dir():
+        return None
+    safe_ver = re.sub(r"[^A-Za-z0-9._-]+", "_", installed_version or "unknown").strip("._-") or "unknown"
+    now = datetime.now(UTC)
+    ts = now.strftime("%Y%m%d-%H%M%S")
+    backup_dir = config_dir / "backups" / domain
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    filename = f"{domain}-{safe_ver}-{ts}.zip"
+    dst_zip = backup_dir / filename
+    tmp_zip = backup_dir / f".{filename}.tmp"
+    with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for item in sorted(src_dir.rglob("*")):
+            if not item.is_file() or "__pycache__" in item.parts or item.suffix == ".pyc":
+                continue
+            rel = item.relative_to(src_dir).as_posix()
+            zf.write(item, f"custom_components/{domain}/{rel}")
+    tmp_zip.replace(dst_zip)
+    digest = hashlib.sha256(dst_zip.read_bytes()).hexdigest()
+    size = dst_zip.stat().st_size
+    if retention_days > 0:
+        files = sorted(
+            (p for p in backup_dir.iterdir() if p.is_file() and not p.name.endswith(".tmp")),
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
+        cutoff = time.time() - (retention_days * 86400)
+        for idx, fpath in enumerate(files):
+            if idx >= 1 and fpath.stat().st_mtime < cutoff:
+                fpath.unlink(missing_ok=True)
+    return {
+        "domain": domain,
+        "filename": filename,
+        "relative_path": f"backups/{domain}/{filename}",
+        "path": str(dst_zip),
+        "size_bytes": size,
+        "sha256": digest,
+        "created_at": now.isoformat(),
+        "pre_update": True,
+        "retention_days": retention_days,
+        "cloud_native": False,
+        "metadata": {"installed_version": installed_version},
+    }
+
+
 def rollback_integration_install(config_dir: Path, domain: str) -> bool:
     """Roll back the last self-update swap for domain."""
     return rollback_dir_swap(
@@ -404,10 +479,12 @@ __all__ = [
     "GitHubReleaseCache",
     "async_fetch_github_release",
     "async_install_integration_release",
+    "backup_component_dir_sync",
     "clamp_latest_version",
     "extract_release_summary",
     "format_aggregated_release_notes",
     "format_fallback_release_notes",
+    "is_security_release_text",
     "normalize_version",
     "rollback_integration_install",
     "version_is_newer",
