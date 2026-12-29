@@ -16,7 +16,7 @@ TESTS_DIR = str(Path(__file__).resolve().parent)
 if TESTS_DIR not in sys.path:
     sys.path.insert(0, TESTS_DIR)
 
-from win32_compat import install_win32_shims, install_win32_socket_guard
+from win32_compat import install_win32_shims, install_win32_socket_guard  # noqa: E402
 
 install_win32_shims()
 
@@ -369,6 +369,9 @@ sys.modules["homeassistant.exceptions"].ServiceValidationError = type(
     "ServiceValidationError", (MockException,), {}
 )
 sys.modules["homeassistant.helpers.update_coordinator"].UpdateFailed = UpdateFailed
+sys.modules[
+    "homeassistant.helpers.update_coordinator"
+].UpdateFailedUnreachable = UpdateFailed
 
 
 # Constants and Enums
