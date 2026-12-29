@@ -1,5 +1,6 @@
 """Pytest configuration and fixtures for the OpenWrt integration tests."""
 
+# mypy: ignore-errors
 import asyncio
 import importlib.machinery
 import sys
