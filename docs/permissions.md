@@ -83,7 +83,7 @@ complete ACL profile:
 | Source | Methods and resources |
 | --- | --- |
 | Static leases and dnsmasq leasefile location | `uci.get`; `read.uci` includes `dhcp` |
-| Wireless configuration and interfaces | `network.wireless.status` or, on OpenWrt 25.12, `luci-rpc.getWirelessDevices`; `uci.get` with `wireless` read access |
+| Wireless configuration and interfaces | `network.wireless.status` or, on OpenWrt 25.12, `luci-rpc.getWirelessDevices` (from `rpcd-mod-luci`, installed with LuCI); `uci.get` with `wireless` read access |
 | Wireless stations and AP details | `iwinfo.devices/info/assoclist`; `hostapd.*.get_clients/get_status` |
 | odhcpd leases | `dhcp.ipv4leases/ipv6leases`, when available |
 | dnsmasq leases | `file.read` and read permission on the configured leasefile; default `/tmp/dhcp.leases` |
