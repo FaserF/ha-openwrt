@@ -103,7 +103,8 @@ class LuciRpcWirelessControlMixin:
             await self.execute_command(cmd)
             self._invalidate_slow_poll()
             return True
-        except Exception:
+        except Exception as err:
+            _LOGGER.error("Failed to change wireless state of %s: %s", interface, err)
             return False
 
     async def set_wireless_network_enabled(
@@ -131,7 +132,8 @@ class LuciRpcWirelessControlMixin:
             await self.execute_command(" && ".join(commands))
             self._invalidate_slow_poll()
             return True
-        except Exception:
+        except Exception as err:
+            _LOGGER.error("Failed to change wireless state of %s: %s", interface, err)
             return False
 
     async def trigger_wps_push(self, interface: str) -> bool:
