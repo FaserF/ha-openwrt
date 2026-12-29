@@ -122,11 +122,10 @@ async def test_leftover_bss_is_not_added_while_netifd_reconfigures(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("reply", "success"),
+    ("reply", "success", "reason"),
     [
-        ({"return_value": "__HA_RC__0\n"}, True),
-        # Refused by sys.exec and file.exec alike.
-        ({"side_effect": LuciRpcError("Access denied")}, False),
+        ({"return_value": "__HA_RC__0\n"}, True, ""),
+        ({"side_effect": LuciRpcError("Access denied")}, False, "Access denied"),
     ],
 )
 async def test_refused_wireless_state_change_is_logged(
@@ -134,6 +133,7 @@ async def test_refused_wireless_state_change_is_logged(
     caplog: pytest.LogCaptureFixture,
     reply: dict[str, Any],
     success: bool,
+    reason: str,
 ) -> None:
     """A toggle returns False and logs an error when the router refuses it."""
     with patch.object(luci_client, "_rpc_call", new_callable=AsyncMock, **reply):
@@ -145,35 +145,29 @@ async def test_refused_wireless_state_change_is_logged(
             is success
         )
 
-    errors = [r for r in caplog.records if r.levelname == "ERROR"]
+    errors = [r.getMessage() for r in caplog.records if r.levelname == "ERROR"]
     assert len(errors) == (0 if success else 2)
+    assert all(reason in error for error in errors)
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("sys_exec", [True, False])
 async def test_router_shell_error_is_logged(
     luci_client: LuciRpcClient,
     caplog: pytest.LogCaptureFixture,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
-    sys_exec: bool,
 ) -> None:
-    """The message of a failing uci reaches the log over both exec paths."""
+    """The message of a failing uci reaches the log, its argument unmangled."""
     uci = tmp_path / "uci"
     uci.write_text('#!/bin/sh\necho "uci: Entry not found: $2" >&2\nexit 1\n')
     uci.chmod(0o755)
     monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
 
-    async def rpc_call(endpoint: str, method: str, params: list[Any]) -> Any:
-        if endpoint == "sys" and not sys_exec:
-            raise LuciRpcError("Access denied")
-        command = params[0] if endpoint == "sys" else params[2]["params"][1]
+    async def rpc_call(endpoint: str, method: str, params: list[str]) -> str:
         done = subprocess.run(
-            ["/bin/sh", "-c", command], capture_output=True, text=True, check=False
+            ["/bin/sh", "-c", params[0]], capture_output=True, text=True, check=False
         )
-        if endpoint == "sys":
-            return done.stdout
-        return {"stdout": done.stdout, "stderr": done.stderr}
+        return done.stdout
 
     with patch.object(luci_client, "_rpc_call", side_effect=rpc_call):
         assert not await luci_client.set_wireless_enabled("wifinet0", False)

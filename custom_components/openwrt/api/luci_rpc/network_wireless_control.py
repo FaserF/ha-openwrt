@@ -92,14 +92,13 @@ class LuciRpcWirelessControlMixin:
 
     async def _exec_wireless_mutation(self, commands: list[str]) -> None:
         """Execute wireless commands and raise when the router reports a failure."""
-        # exec 2>&1: the file.exec fallback would otherwise drop the error text.
-        script = f"exec 2>&1; {' && '.join(commands)}"
-        result = await self.file_exec("/bin/sh", ["-c", script])
-        # A refused call comes back empty, without a code.
-        if result.get("code") != 0:
-            raise LuciRpcError(
-                result.get("stdout") or result.get("stderr") or "no output"
-            )
+        # sys.exec directly: execute_command turns a refused call into "", losing
+        # the reason, and its file.exec fallback has no LuCI RPC endpoint.
+        script = f"{{ {' && '.join(commands)}; }} 2>&1; echo __HA_RC__$?"
+        output = await self._rpc_call("sys", "exec", [script]) or ""
+        body, marker, code = output.rpartition("__HA_RC__")
+        if not marker or code.strip() != "0":
+            raise LuciRpcError((body if marker else output).strip() or "no output")
 
     async def set_wireless_enabled(self, interface: str, enabled: bool) -> bool:
         """Enable or disable a wireless radio via UCI."""
