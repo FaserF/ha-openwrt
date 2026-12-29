@@ -90,17 +90,29 @@ class LuciRpcWirelessControlMixin:
         match = re.match(r"^wifinet(\d+)$", interface, re.IGNORECASE)
         return f"@wifi-iface[{match.group(1)}]" if match else interface
 
+    async def _exec_wireless_mutation(self, commands: list[str]) -> None:
+        """Execute wireless commands and raise when the router reports a failure."""
+        # exec 2>&1: the file.exec fallback would otherwise drop the error text.
+        script = f"exec 2>&1; {' && '.join(commands)}"
+        result = await self.file_exec("/bin/sh", ["-c", script])
+        # A refused call comes back empty, without a code.
+        if result.get("code") != 0:
+            raise LuciRpcError(
+                result.get("stdout") or result.get("stderr") or "no output"
+            )
+
     async def set_wireless_enabled(self, interface: str, enabled: bool) -> bool:
         """Enable or disable a wireless radio via UCI."""
         try:
             target = await self._resolve_wireless_section_luci(interface)
             action = "0" if enabled else "1"
-            cmd = (
-                f"uci set {shlex.quote(f'wireless.{target}.disabled={action}')} && "
-                "uci commit wireless && "
-                "wifi reload"
+            await self._exec_wireless_mutation(
+                [
+                    f"uci set {shlex.quote(f'wireless.{target}.disabled={action}')}",
+                    "uci commit wireless",
+                    "wifi reload",
+                ]
             )
-            await self.execute_command(cmd)
             self._invalidate_slow_poll()
             return True
         except Exception as err:
@@ -129,7 +141,7 @@ class LuciRpcWirelessControlMixin:
                 assignments.append(f"wireless.{radio}.disabled=1")
             commands = [f"uci set {shlex.quote(value)}" for value in assignments]
             commands.extend(("uci commit wireless", "wifi reload"))
-            await self.execute_command(" && ".join(commands))
+            await self._exec_wireless_mutation(commands)
             self._invalidate_slow_poll()
             return True
         except Exception as err:
