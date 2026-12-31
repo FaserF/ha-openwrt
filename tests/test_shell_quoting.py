@@ -280,8 +280,8 @@ async def test_luci_interface_wireless_and_firewall() -> None:
     await client.set_firewall_rule_enabled(H, True)
     await client.set_firewall_redirect_enabled(H, False)
     await client.set_led(H, 1)
-    assert len(commands(client.execute_command)) == 9
-    assert_quoted(client.execute_command)
+    assert len(commands(client.execute_command, client._rpc_call)) == 9
+    assert_quoted(client.execute_command, client._rpc_call)
 
     async def no_wps_start(cmd):
         if "wps_start" in cmd:

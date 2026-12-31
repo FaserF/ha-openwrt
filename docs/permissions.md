@@ -83,7 +83,7 @@ complete ACL profile:
 | Source | Methods and resources |
 | --- | --- |
 | Static leases and dnsmasq leasefile location | `uci.get`; `read.uci` includes `dhcp` |
-| Wireless configuration and interfaces | `network.wireless.status`, `uci.get` with `wireless` read access |
+| Wireless configuration and interfaces | `network.wireless.status` or, on OpenWrt 25.12, `luci-rpc.getWirelessDevices` (from `rpcd-mod-luci`, installed with LuCI); `uci.get` with `wireless` read access |
 | Wireless stations and AP details | `iwinfo.devices/info/assoclist`; `hostapd.*.get_clients/get_status` |
 | odhcpd leases | `dhcp.ipv4leases/ipv6leases`, when available |
 | dnsmasq leases | `file.read` and read permission on the configured leasefile; default `/tmp/dhcp.leases` |
@@ -115,7 +115,7 @@ fallbacks and optional controls:
 | --- | --- | --- |
 | Identity and resources | `system.info/board` | `system.reboot` |
 | Interfaces and topology | `network.device.status/fdb`, `network.interface.dump`, `lldp.show` | `network.interface.up/down` |
-| Wi-Fi and clients | `network.wireless.status`, `iwinfo.devices/info/assoclist`, `hostapd.*.get_clients/get_status/wps_status` | `network.wireless.notify`, `hostapd.*.del_client/wps_start/wps_cancel/wps_push` |
+| Wi-Fi and clients | `network.wireless.status`, `luci-rpc.getWirelessDevices`, `iwinfo.devices/info/assoclist`, `hostapd.*.get_clients/get_status/wps_status` | `network.wireless.notify`, `hostapd.*.del_client/wps_start/wps_cancel/wps_push` |
 | DHCP | `dhcp.ipv4leases/ipv6leases` | Static lease controls use native `uci` writes to `dhcp` and `rc.init` (`reload`) |
 | Configuration | `uci.get/changes` | `uci.add/set/delete/commit/revert` |
 | Sessions and permission checks | `session.access/list` | — |

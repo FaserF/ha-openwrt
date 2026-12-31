@@ -20,6 +20,7 @@
         "adblock": ["status"],
         "nlbwmon": ["get_data"],
         "luci": ["getMountPoints"],
+        "luci-rpc": ["getWirelessDevices"],
         "file": ["read", "list", "stat"]
       },
       "uci": [

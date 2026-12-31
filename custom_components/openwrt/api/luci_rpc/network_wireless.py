@@ -22,6 +22,7 @@ class LuciRpcNetworkWirelessMixin(LuciRpcWirelessControlMixin):
         """Get wireless interfaces via ubus iwinfo and UCI."""
         interfaces: list[WirelessInterface] = []
         iface_names: set[str] = set()
+        reloading = False
 
         # 1. Primary source: network.wireless status (UCI state)
         if self.packages.wireless is not False:
@@ -31,6 +32,12 @@ class LuciRpcNetworkWirelessMixin(LuciRpcWirelessControlMixin):
                 )
                 if wireless_data and wireless_data.strip().startswith("{"):
                     data = json.loads(wireless_data)
+                    # While netifd reconfigures a radio, its status gives no
+                    # ifname, or the next one, for BSSes hostapd still runs.
+                    reloading = any(
+                        isinstance(radio_data, dict) and radio_data.get("pending")
+                        for radio_data in data.values()
+                    )
                     for radio_name, radio_data in data.items():
                         if not isinstance(radio_data, dict):
                             continue
@@ -181,8 +188,16 @@ class LuciRpcNetworkWirelessMixin(LuciRpcWirelessControlMixin):
                 )
                 if iw_devs_str and iw_devs_str.strip().startswith("{"):
                     iw_devs = set(json.loads(iw_devs_str).get("devices", []))
+                # BSSes netifd never lists (e.g. OWE transition) were there on
+                # the last poll; keep them through a reload.
+                previous = getattr(self.coordinator, "data", None)
+                known = (
+                    {w.name for w in previous.wireless_interfaces if not w.section}
+                    if previous
+                    else set()
+                )
                 for name in iw_devs:
-                    if name not in iface_names:
+                    if name not in iface_names and (not reloading or name in known):
                         wifi = WirelessInterface(name=name, enabled=True, up=True)
                         interfaces.append(wifi)
                         iface_names.add(name)

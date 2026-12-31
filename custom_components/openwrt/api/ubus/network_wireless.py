@@ -33,14 +33,27 @@ class UbusNetworkWirelessMixin:
         interfaces: list[WirelessInterface] = []
         iface_names: set[str] = set()
         radio_names: set[str] = set()
+        reloading = False
         skip_iwinfo_info = self._ubus_path.rstrip("/") == "/cgi-bin/luci/admin/ubus"
 
         # 1. Primary source: network.wireless status
         if self.packages.wireless is not False:
             try:
-                wireless_data = await self._call("network.wireless", "status")
+                try:
+                    wireless_data = await self._call("network.wireless", "status")
+                except UbusError:
+                    # netifd on 25.12 rejects the ubus_rpc_session uhttpd adds to
+                    # HTTP calls; rpcd-mod-luci returns the same status.
+                    # TODO: drop once openwrt/openwrt#25315 is fixed in releases.
+                    wireless_data = await self._call("luci-rpc", "getWirelessDevices")
                 if wireless_data and isinstance(wireless_data, dict):
                     radio_names.update(wireless_data)
+                    # While netifd reconfigures a radio, its status gives no
+                    # ifname, or the next one, for BSSes hostapd still runs.
+                    reloading = any(
+                        isinstance(radio_data, dict) and radio_data.get("pending")
+                        for radio_data in wireless_data.values()
+                    )
                     for radio_name, radio_data in wireless_data.items():
                         if not isinstance(radio_data, dict):
                             continue
@@ -141,6 +154,9 @@ class UbusNetworkWirelessMixin:
                         configured_enabled = not (radio_disabled or iface_disabled)
 
                         anon_name = f"wifinet{wifi_iface_count}"
+                        if anon_name in vals:
+                            # A real section by that name owns its status entry.
+                            anon_name = ""
                         existing = (
                             by_section.get(sect_name)
                             or by_section.get(anon_name)
@@ -226,6 +242,15 @@ class UbusNetworkWirelessMixin:
                 except Exception as err:
                     _LOGGER.debug("get_wireless_interfaces failed: %s", err or type(err).__name__)
 
+            # BSSes netifd never lists (e.g. OWE transition) were there on the
+            # last poll; keep them through a reload, or their devices get removed.
+            data = getattr(self.coordinator, "data", None)
+            known = (
+                {w.name for w in data.wireless_interfaces if not w.section}
+                if data
+                else set()
+            )
+
             for name in candidates:
                 if skip_iwinfo_info or name in iface_names or name in radio_names:
                     continue
@@ -279,9 +304,12 @@ class UbusNetworkWirelessMixin:
                     except Exception as err:
                         _LOGGER.debug("get_wireless_interfaces failed: %s", err or type(err).__name__)
 
-                if not found_match:
-                    # Found a new interface not in UCI status
-                    wifi = WirelessInterface(name=name, enabled=True, up=True)
+                if not found_match and (not reloading or name in known):
+                    # Found a new interface not in UCI status. Its ifname stops a
+                    # later candidate's hostapd match from taking it over.
+                    wifi = WirelessInterface(
+                        name=name, ifname=name, enabled=True, up=True
+                    )
                     interfaces.append(wifi)
                     iface_names.add(name)
         except Exception as err:

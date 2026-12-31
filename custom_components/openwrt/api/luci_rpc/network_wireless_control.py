@@ -90,20 +90,32 @@ class LuciRpcWirelessControlMixin:
         match = re.match(r"^wifinet(\d+)$", interface, re.IGNORECASE)
         return f"@wifi-iface[{match.group(1)}]" if match else interface
 
+    async def _exec_wireless_mutation(self, commands: list[str]) -> None:
+        """Execute wireless commands and raise when the router reports a failure."""
+        # sys.exec directly: execute_command turns a refused call into "", losing
+        # the reason, and its file.exec fallback has no LuCI RPC endpoint.
+        script = f"{{ {' && '.join(commands)}; }} 2>&1; echo __HA_RC__$?"
+        output = await self._rpc_call("sys", "exec", [script]) or ""
+        body, marker, code = output.rpartition("__HA_RC__")
+        if not marker or code.strip() != "0":
+            raise LuciRpcError((body if marker else output).strip() or "no output")
+
     async def set_wireless_enabled(self, interface: str, enabled: bool) -> bool:
         """Enable or disable a wireless radio via UCI."""
         try:
             target = await self._resolve_wireless_section_luci(interface)
             action = "0" if enabled else "1"
-            cmd = (
-                f"uci set {shlex.quote(f'wireless.{target}.disabled={action}')} && "
-                "uci commit wireless && "
-                "wifi reload"
+            await self._exec_wireless_mutation(
+                [
+                    f"uci set {shlex.quote(f'wireless.{target}.disabled={action}')}",
+                    "uci commit wireless",
+                    "wifi reload",
+                ]
             )
-            await self.execute_command(cmd)
             self._invalidate_slow_poll()
             return True
-        except Exception:
+        except Exception as err:
+            _LOGGER.error("Failed to change wireless state of %s: %s", interface, err)
             return False
 
     async def set_wireless_network_enabled(
@@ -128,10 +140,11 @@ class LuciRpcWirelessControlMixin:
                 assignments.append(f"wireless.{radio}.disabled=1")
             commands = [f"uci set {shlex.quote(value)}" for value in assignments]
             commands.extend(("uci commit wireless", "wifi reload"))
-            await self.execute_command(" && ".join(commands))
+            await self._exec_wireless_mutation(commands)
             self._invalidate_slow_poll()
             return True
-        except Exception:
+        except Exception as err:
+            _LOGGER.error("Failed to change wireless state of %s: %s", interface, err)
             return False
 
     async def trigger_wps_push(self, interface: str) -> bool:
