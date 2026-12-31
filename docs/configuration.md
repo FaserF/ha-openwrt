@@ -129,3 +129,43 @@ You can control how the integration handles network clients (PCs, phones, IoT de
 - **Custom Firmware Repo**: Provide a GitHub repo (e.g., `owner/repo`) if you use custom OpenWrt community builds to check for updates.
 - **Attended Sysupgrade Server**: Configure the URL for the ASU server (default: `https://sysupgrade.openwrt.org`).
 - **Enable NLBWMon Top Hosts Sensor** (default: off): When enabled, creates a sensor that ranks the top 5 bandwidth-consuming hosts using the `nlbw` CLI. Requires `nlbwmon` to be installed on the router and `file.exec` rpcd permission for `/usr/sbin/nlbw`. The integration automatically checks for availability at startup and skips entity creation if the binary is not found.
+
+### Syslog and NetFlow Receivers
+
+The router can send its log and its traffic data to Home Assistant by itself, so that events arrive at once instead of with the next poll. Both receivers are off by default. They use [aio-syslog-netflow](https://github.com/johnnyh1975/aio-syslog-netflow).
+
+| Option | Default | Effect |
+|:--- |:--- |:--- |
+| **Enable UDP Syslog Push Receiver** | off | Fires `openwrt_syslog_event` for lines that mean something, see below. |
+| **UDP Syslog Port** | 5514 | |
+| **Fire an Event for Every Syslog Line** | off | Also fires `openwrt_syslog_received` for each line. The recorder stores every event, so exclude this one there if the router logs a lot. |
+| **Enable NetFlow/IPFIX Push Receiver** | off | Fires `openwrt_netflow_summary` once a minute with `flows`, `packets`, `bytes`, `missing_flows` and `protocols`. Needs an exporter such as `softflowd` on the router. |
+| **UDP NetFlow/IPFIX Port** | 2055 | |
+
+- **Several routers can use the same port.** Each entry only receives the messages of its own router, and other integrations that use the library can share the port too. If something else holds the port, a repair issue says so.
+- **Only the configured router is accepted**, by the address or host name of its entry. A router that sends from another of its addresses is not heard.
+- **NetFlow records with running totals are left out** of the summary. Some IPFIX exporters send the bytes since a flow began instead of the bytes since the last record, which must not be added up.
+- **UDP senders can be forged.** Treat an event as a hint, not as proof.
+
+To send the log, on the router (or in LuCI under **System > System > Logging**):
+
+```sh
+uci set system.@system[0].log_ip='192.0.2.10'   # Home Assistant
+uci set system.@system[0].log_port='5514'
+uci set system.@system[0].log_proto='udp'
+uci commit system
+service log restart
+```
+
+`openwrt_syslog_event` has a `type`, and `state` and `previous_state` where something changes between two states. Depending on the line it also has `client_mac`, `client_ip`, `client_name`, `interface`, `user`, `src_ip` and others, and always the `message` itself.
+
+| `type` | Meaning |
+|:--- |:--- |
+| `wifi_client` | A Wi-Fi client is `connected` or `disconnected`, per radio |
+| `dhcp_lease` | A client got a new address, which is the `state` |
+| `ssh_login`, `ssh_login_failed`, `web_login`, `web_login_failed` | A login over SSH or in LuCI, or a refused one |
+| `interface_status`, `wan_status` | A network, or an internet connection of mwan3, is `up` or `down` |
+| `denied_traffic` | An address had 20 packets refused by the firewall within a minute |
+| `address_blocked` | banIP blocked an address |
+| `vpn_tunnel`, `vpn_login_failed` | OpenVPN and strongSwan |
+| `radar_detected`, `out_of_memory` | A radio has to change its channel; the router ran out of memory |

@@ -45,6 +45,7 @@ ISSUE_WAN_DOWN = "wan_down_{entry_id}"
 ISSUE_MISSING_PACKAGES = "missing_packages_{entry_id}"
 ISSUE_FIRMWARE_OUTDATED = "firmware_outdated_{entry_id}"
 ISSUE_CONNECTION_LOST = "connection_lost_{entry_id}"
+ISSUE_RECEIVER_PORT = "receiver_port_{kind}_{entry_id}"
 ISSUE_STALE_PERMISSIONS = "stale_permissions_{entry_id}"
 
 
@@ -83,6 +84,8 @@ def async_delete_entry_repairs(hass: HomeAssistant, entry_id: str) -> None:
         "missing_packages_",
         "firmware_outdated_",
         "connection_lost_",
+        "receiver_port_syslog_",
+        "receiver_port_netflow_",
     ):
         ir.async_delete_issue(hass, DOMAIN, f"{prefix}{entry_id}")
 
@@ -96,6 +99,8 @@ def async_prune_orphaned_repairs(hass: HomeAssistant) -> None:
         "missing_packages_",
         "firmware_outdated_",
         "connection_lost_",
+        "receiver_port_syslog_",
+        "receiver_port_netflow_",
     )
     for domain, issue_id in list(ir.async_get(hass).issues):
         if domain != DOMAIN:
@@ -190,6 +195,46 @@ def async_delete_wan_down_repair(
         hass,
         DOMAIN,
         ISSUE_WAN_DOWN.format(entry_id=entry.entry_id),
+    )
+
+
+@callback
+def async_create_receiver_port_repair(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    kind: str,
+    port: int,
+    error: str,
+) -> None:
+    """Create a repair issue for a syslog or NetFlow port that cannot be opened."""
+    _async_create_issue(
+        hass,
+        DOMAIN,
+        ISSUE_RECEIVER_PORT.format(kind=kind, entry_id=entry.entry_id),
+        config_entry_id=entry.entry_id,
+        is_fixable=False,
+        is_persistent=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=f"receiver_port_{kind}",
+        translation_placeholders={
+            "entry_title": entry.title,
+            "port": str(port),
+            "error": error,
+        },
+    )
+
+
+@callback
+def async_delete_receiver_port_repair(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    kind: str,
+) -> None:
+    """Remove the port issue once the port is open or no longer wanted."""
+    ir.async_delete_issue(
+        hass,
+        DOMAIN,
+        ISSUE_RECEIVER_PORT.format(kind=kind, entry_id=entry.entry_id),
     )
 
 

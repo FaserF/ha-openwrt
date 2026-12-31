@@ -34,6 +34,7 @@ from ..const import (
     CONF_REVERSE_DNS,
     CONF_SHOW_IN_SIDEBAR,
     CONF_SKIP_RANDOM_MAC,
+    CONF_SYSLOG_ALL_MESSAGES,
     CONF_SYSLOG_PORT,
     CONF_TARGET_OVERRIDE,
     CONF_TRACK_DEVICES,
@@ -173,6 +174,10 @@ class OpenWrtOptionsFlow(
                 CONF_SYSLOG_PORT,
                 default=current.get(CONF_SYSLOG_PORT, 5514),
             ): vol.All(vol.Coerce(int), vol.Range(min=1024, max=65535)),
+            vol.Optional(
+                CONF_SYSLOG_ALL_MESSAGES,
+                default=current.get(CONF_SYSLOG_ALL_MESSAGES, False),
+            ): bool,
             vol.Optional(
                 CONF_ENABLE_NETFLOW_RECEIVER,
                 default=current.get(CONF_ENABLE_NETFLOW_RECEIVER, False),
