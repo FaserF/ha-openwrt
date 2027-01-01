@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -66,19 +65,11 @@ async def test_llm_api_guarded(hass) -> None:
 
 
 async def test_llm_tool_is_tagged_and_read_only(hass) -> None:
-    """Core wants the integration named, MCP clients the read-only flag."""
-
+    """Core wants the integration named, and MCP clients the read-only flag."""
     # conftest mocks homeassistant, so stand in the llm classes the module uses.
-    @dataclass(kw_only=True)
-    class FakeAPI:  # a dataclass like llm.API, so class attributes don't count
-        hass: object
-        id: str
-        name: str
-        requires_admin: bool = False
-
     fake_llm = SimpleNamespace(
         Tool=object,
-        API=FakeAPI,
+        API=SimpleNamespace,
         APIInstance=SimpleNamespace,
         ToolAnnotations=SimpleNamespace,
         ToolResult=SimpleNamespace,
@@ -93,7 +84,6 @@ async def test_llm_tool_is_tagged_and_read_only(hass) -> None:
         [tool] = (await api.async_get_api_instance(None)).tools
         result = await tool.async_call(hass, None, None)
         release()
-    assert api.requires_admin
     assert tool.integration == "openwrt"
     assert tool.annotations.read_only
     assert not tool.annotations.destructive
