@@ -113,6 +113,9 @@ class UbusDevicesMixin(UbusDevicesNeighborsMixin, UbusDevicesDiscoveryMixin):
             # Fallback: scan all interfaces for iwinfo if network.wireless is missing
             await self._process_iwinfo_fallback(devices)
 
+        # hostapd is merged below and must not replace these signals
+        iwinfo_signal_macs = {mac for mac, dev in devices.items() if dev.signal}
+
         # 4. Process IP neighbor (ARP/NDP) findings
         await self._merge_neighbor_data(devices)
 
@@ -137,7 +140,10 @@ class UbusDevicesMixin(UbusDevicesNeighborsMixin, UbusDevicesDiscoveryMixin):
                             clients = hostapd_data.get("clients")
                             if isinstance(clients, dict):
                                 self._merge_hostapd_clients(
-                                    devices, clients, wifi_iface.name or ifname
+                                    devices,
+                                    clients,
+                                    wifi_iface.name or ifname,
+                                    iwinfo_signal_macs,
                                 )
                                 found_hostapd = True
                                 if clients:
@@ -157,7 +163,9 @@ class UbusDevicesMixin(UbusDevicesNeighborsMixin, UbusDevicesDiscoveryMixin):
                     scanned_wireless_candidates.update(c for c in candidate_names if c)
 
             # Discover and poll any supplemental hostapd objects directly before coordinator fallback
-            await self._process_hostapd_fallback(devices, scanned_wireless_candidates)
+            await self._process_hostapd_fallback(
+                devices, iwinfo_signal_macs, scanned_wireless_candidates
+            )
 
             # Wireless coordinator fallback:
             # If neither iwinfo nor hostapd succeeded for an interface (e.g. transient RPC failure),
@@ -228,6 +236,7 @@ class UbusDevicesMixin(UbusDevicesNeighborsMixin, UbusDevicesDiscoveryMixin):
                             and prev_dev.connected
                             and prev_dev.interface in candidate_names
                             and not _is_cand_scanned(prev_dev.interface)
+                            and not self._is_known_wireless(devices, prev_dev.mac)
                         ):
                             dev = devices.setdefault(
                                 prev_dev.mac,
@@ -256,7 +265,9 @@ class UbusDevicesMixin(UbusDevicesNeighborsMixin, UbusDevicesDiscoveryMixin):
                             dev.rx_rate = prev_dev.rx_rate or dev.rx_rate
                             dev.tx_rate = prev_dev.tx_rate or dev.tx_rate
         elif wireless_data and self.packages.wireless is not False:
-            await self._process_hostapd_clients(devices, wireless_data)
+            await self._process_hostapd_clients(
+                devices, wireless_data, iwinfo_signal_macs
+            )
 
         # 6. Supplemental source: Bridge FDB (Forwarding Database)
         # This helps identifying which physical port a wired device is on
