@@ -69,8 +69,6 @@ async def async_setup_llm_api(hass: HomeAssistant) -> CALLBACK_TYPE | None:
             return llm.ToolResult(data={"routers": out})
 
     class _OpenWrtAPI(llm.API):
-        requires_admin = True
-
         async def async_get_api_instance(
             self, llm_context: llm.LLMContext
         ) -> llm.APIInstance:
@@ -85,9 +83,9 @@ async def async_setup_llm_api(hass: HomeAssistant) -> CALLBACK_TYPE | None:
     async with lock:
         refs = hass.data.get(DATA_LLM_REFS, 0)
         if refs == 0:
-            hass.data[DATA_LLM_UNLOAD] = llm.async_register_api(
-                hass, _OpenWrtAPI(hass=hass, id=DOMAIN, name="OpenWrt")
-            )
+            # llm.API is a dataclass: a class attribute would not set requires_admin.
+            api = _OpenWrtAPI(hass=hass, id=DOMAIN, name="OpenWrt", requires_admin=True)
+            hass.data[DATA_LLM_UNLOAD] = llm.async_register_api(hass, api)
         hass.data[DATA_LLM_REFS] = refs + 1
 
     @callback
