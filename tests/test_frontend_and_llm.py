@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from custom_components.openwrt import llm_api, ws_api
@@ -61,6 +62,32 @@ async def test_llm_api_guarded(hass) -> None:
     """LLM API skips cleanly on older HA."""
     with patch.object(llm_api, "TOOLS_SUPPORTED", False):
         assert await llm_api.async_setup_llm_api(hass) is None
+
+
+async def test_llm_tool_is_tagged_and_read_only(hass) -> None:
+    """Core wants the integration named, and MCP clients the read-only flag."""
+    # conftest mocks homeassistant, so stand in the llm classes the module uses.
+    fake_llm = SimpleNamespace(
+        Tool=object,
+        API=SimpleNamespace,
+        APIInstance=SimpleNamespace,
+        ToolAnnotations=SimpleNamespace,
+        ToolResult=SimpleNamespace,
+        async_register_api=MagicMock(),
+    )
+    with (
+        patch.object(llm_api, "TOOLS_SUPPORTED", True),
+        patch.object(llm_api, "llm", fake_llm),
+    ):
+        release = await llm_api.async_setup_llm_api(hass)
+        api = fake_llm.async_register_api.call_args.args[1]
+        [tool] = (await api.async_get_api_instance(None)).tools
+        result = await tool.async_call(hass, None, None)
+        release()
+    assert tool.integration == "openwrt"
+    assert tool.annotations.read_only
+    assert not tool.annotations.destructive
+    assert result.data == {"routers": []}
 
 
 async def test_ws_api_idempotent(hass) -> None:
