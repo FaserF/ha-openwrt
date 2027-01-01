@@ -33,13 +33,17 @@ async def async_setup_llm_api(hass: HomeAssistant) -> CALLBACK_TYPE | None:
             "Get status, CPU/RAM load, and client counts for all OpenWrt routers."
         )
         parameters: Any = vol.Schema({})
+        integration = DOMAIN
+        annotations = llm.ToolAnnotations(
+            read_only=True, destructive=False, idempotent=True, open_world=False
+        )
 
         async def async_call(
             self,
             hass: HomeAssistant,
             tool_input: llm.ToolInput,
             llm_context: llm.LLMContext,
-        ) -> Any:
+        ) -> llm.ToolResult:
             entries = {e.entry_id: e for e in hass.config_entries.async_entries(DOMAIN)}
             out = []
             for eid, edata in hass.data.get(DOMAIN, {}).items():
@@ -62,7 +66,7 @@ async def async_setup_llm_api(hass: HomeAssistant) -> CALLBACK_TYPE | None:
                         "clients": len(getattr(data, "connected_devices", []) or []),
                     }
                 )
-            return {"routers": out}
+            return llm.ToolResult(data={"routers": out})
 
     class _OpenWrtAPI(llm.API):
         requires_admin = True
