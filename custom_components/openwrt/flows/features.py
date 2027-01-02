@@ -351,7 +351,7 @@ class FeaturesFlowMixin:
 
             if not errors:
                 if self._permissions is None:
-                    from .api.base import OpenWrtPermissions
+                    from ..api.base import OpenWrtPermissions
 
                     self._permissions = OpenWrtPermissions()
                 if self._permissions and not self._permissions.write_mqtt:
